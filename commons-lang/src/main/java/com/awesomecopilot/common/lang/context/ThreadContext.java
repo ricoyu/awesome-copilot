@@ -28,7 +28,7 @@ public final class ThreadContext {
 	 */
 	private static final Logger logger = LoggerFactory.getLogger(ThreadContext.class);
 
-	private static final ThreadLocal<Map<Object, Object>> resources = new TransmittableThreadLocalMap<>();
+	private static final ThreadLocal<Map<Object, Object>> threadLocal = new TransmittableThreadLocalMap<>();
 
 	/**
 	 * 默认的无参构造器。
@@ -47,10 +47,10 @@ public final class ThreadContext {
 	 * @return 已绑定资源 Map 的拷贝（没有任何绑定时返回不可变的空 Map）
 	 */
 	public static Map<Object, Object> getResources() {
-		if (resources.get() == null) {
+		if (threadLocal.get() == null) {
 			return Collections.emptyMap();
 		} else {
-			return new HashMap<Object, Object>(resources.get());
+			return new HashMap<Object, Object>(threadLocal.get());
 		}
 	}
 
@@ -72,8 +72,8 @@ public final class ThreadContext {
 			return;
 		}
 		ensureResourcesInitialized();
-		resources.get().clear();
-		resources.get().putAll(newResources);
+		threadLocal.get().clear();
+		threadLocal.get().putAll(newResources);
 	}
 
 	/**
@@ -86,13 +86,13 @@ public final class ThreadContext {
 	 * @since 1.0
 	 */
 	private static Object getValue(Object key) {
-		Map<Object, Object> perThreadResources = resources.get();
+		Map<Object, Object> perThreadResources = threadLocal.get();
 		return perThreadResources != null ? perThreadResources.get(key) : null;
 	}
 
 	private static void ensureResourcesInitialized() {
-		if (resources.get() == null) {
-			resources.set(new HashMap<Object, Object>());
+		if (threadLocal.get() == null) {
+			threadLocal.set(new HashMap<Object, Object>());
 		}
 	}
 
@@ -145,7 +145,7 @@ public final class ThreadContext {
 		}
 
 		ensureResourcesInitialized();
-		resources.get().put(key, value);
+		threadLocal.get().put(key, value);
 
 		if (logger.isTraceEnabled()) {
 			String msg = "Bound value of type [" + value.getClass().getName() + "] for key [" +
@@ -161,7 +161,7 @@ public final class ThreadContext {
 	 * @return 被解绑的对象；若指定 <tt>key</tt> 下没有绑定内容则返回 <tt>null</tt>。
 	 */
 	public static Object remove(Object key) {
-		Map<Object, Object> perThreadResources = resources.get();
+		Map<Object, Object> perThreadResources = threadLocal.get();
 		Object value = perThreadResources != null ? perThreadResources.remove(key) : null;
 
 		if ((value != null) && logger.isTraceEnabled()) {
@@ -182,7 +182,7 @@ public final class ThreadContext {
 	 * @since 1.0
 	 */
 	public static void remove() {
-		resources.remove();
+		threadLocal.remove();
 	}
 
 	private static final class TransmittableThreadLocalMap<T extends Map<Object, Object>>
