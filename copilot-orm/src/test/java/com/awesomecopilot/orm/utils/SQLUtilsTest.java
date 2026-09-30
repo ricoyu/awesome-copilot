@@ -9,6 +9,8 @@ import static com.awesomecopilot.orm.utils.SQLUtils.build;
 import static com.awesomecopilot.orm.utils.SQLUtils.generateCountSql;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class SQLUtilsTest {
@@ -725,5 +727,355 @@ public class SQLUtilsTest {
 		String countSql = generateCountSql("select * from emp order by id limit 10 offset 5");
 		assertEquals("select count(*) from (SELECT * FROM emp) copilot_count_t",
 				countSql, "最外层 order by/limit/offset 应被剥离");
+	}
+
+	/**
+	 * 评审2 P0-1: normalizeWhitespace 把换行折成空格后, `--` 行注释会把下一行的 WHERE
+	 * 条件并进注释里, 数据库端条件失效、查询范围悄悄扩大。期望: 注释与其结尾换行原样
+	 * 保留, 注释后面的条件仍在注释作用范围之外。
+	 */
+	@Test
+	@Order(55)
+	public void testLineCommentDoesNotSwallowFollowingCondition() {
+		// 评审2 P0-1 修复: 行注释整行删除(注释不影响查询结果), 其后的条件重新相接,
+		// 不会再有"换行被折成空格后条件并进注释"的空间
+		String out = build("select * from book where price > 10 -- SQL分页支持\n  and stock > 0");
+		assertEquals("select * from book where price > 10 and stock > 0", out);
+	}
+
+	/**
+	 * 评审2 P0-1 同族: MySQL 的 `#` 行注释同样按行生效, 折叠换行会把注释后面的条件并进注释里。
+	 */
+	@Test
+	@Order(56)
+	public void testHashCommentDoesNotSwallowFollowingCondition() {
+		String out = build("select * from t # note\n where x = 1");
+		assertEquals("select * from t where x = 1", out);
+	}
+
+	/**
+	 * 评审2 P0-1 同族: 块注释里常是优化器 hint(如 Oracle 的加号提示),
+	 * 其中出现的关键字/AND 不能被修复管线改写。
+	 */
+	@Test
+	@Order(57)
+	public void testBlockCommentContentPreserved() {
+		// 块注释里的 WHERE 大写词是故意放的: 旧管线会把它一起小写化(hint 内容被改写)
+		String out = build("select /*+ INDEX(t WHERE test) */ * from t where a = 1 and");
+		assertTrue(out.contains("/*+ INDEX(t WHERE test) */"), "块注释内容必须原样保留: " + out);
+		assertTrue(!out.trim().endsWith("and"), "尾部多余的 and 应被修掉: " + out);
+	}
+
+	/**
+	 * 边界: 注释在语句结尾(后面没有内容), 原样保留即可。
+	 */
+	@Test
+	@Order(58)
+	public void testTrailingLineCommentRemovedNotFolded() {
+		// 语句结尾的行注释: 整行删除, 条件完整保留、不带悬空 and
+		String out = build("select * from t where a = 1 -- WHERE done");
+		assertEquals("select * from t where a = 1", out);
+	}
+
+	/**
+	 * 边界: 字符串字面量里的 -- 不是注释, 不能被当注释遮蔽(遮蔽顺序: 先字面量后注释)。
+	 */
+	@Test
+	@Order(59)
+	public void testDoubleDashInsideLiteralNotTreatedAsComment() {
+		String out = build("select * from t where a = '--x' and b = 1 and");
+		assertTrue(out.contains("'--x'"), "字面量里的 -- 应原样保留: " + out);
+		assertTrue(out.contains("and b = 1") || out.contains("and b=1"), "字面量后的条件不能被当成注释丢掉: " + out);
+	}
+
+	/**
+	 * 独立评审(问题1)回归: 块注释在语句末尾——占位符不得被 trim 剥掉边界后以控制字符
+	 * 残骸泄漏进产物, 也不得被条件切分器当成一个独立条件而在前面补 and
+	 */
+	@Test
+	@Order(60)
+	public void testTrailingBlockCommentNoPlaceholderLeak() {
+		String out = build("select * from t where a = 1 /*+ hint */");
+		assertTrue(out.contains("a = 1 /*+ hint */"), "结尾块注释应原样归位且不被补 and: " + out.replace('\u0001', '#').replace('\u0002', '#'));
+		assertFalse(out.contains("and /*"), "注释前不该多出 and: " + out);
+	}
+
+	/**
+	 * 独立评审(问题1)回归: 块注释在语句开头——占位符前导哨兵被 trim 剥掉后
+	 * 会漏出裸数字+孤立哨兵(实测旧输出以 "0\u0002 " 开头), 注释本体丢失
+	 */
+	@Test
+	@Order(61)
+	public void testLeadingBlockCommentPreservedAtStart() {
+		String out = build("/*+ INDEX(t) */ select * from t where a = 1");
+		assertTrue(out.startsWith("/*+ INDEX(t) */ select"), "开头块注释必须完整保留在最前面: " + out.replace('\u0001', '#').replace('\u0002', '#'));
+	}
+
+	/**
+	 * 独立评审(问题1)回归: 块注释夹在两个条件之间——前后都不补 and, 注释归位
+	 */
+	@Test
+	@Order(62)
+	public void testBlockCommentBetweenConditions() {
+		String out = build("select * from t where a = 1 /* c */ and b = 2");
+		assertTrue(out.contains("a = 1 /* c */ and b = 2"), "句中块注释原样归位, 不粘连 and: " + out.replace('\u0001', '#').replace('\u0002', '#'));
+	}
+
+	/**
+	 * 独立评审(问题2)回归: 反引号标识符里的 # 不是注释起点,
+	 * 整句不能被截断(旧实现把 # 后直到行尾全部丢弃, 条件无声消失)
+	 */
+	@Test
+	@Order(63)
+	public void testHashInsideBacktickNotComment() {
+		String out = build("select `a#b` from t where z = 1");
+		assertTrue(out.contains("`a#b`"), "反引号标识符必须完整: " + out);
+		assertTrue(out.contains("z = 1"), "where 条件不能丢: " + out);
+	}
+
+	/**
+	 * 独立评审(问题2)回归: 双引号串里的 # 同样不是注释(MySQL 默认模式下双引号是字符串)
+	 */
+	@Test
+	@Order(64)
+	public void testHashInsideDoubleQuoteNotComment() {
+		String out = build("select * from t where name = \"#x\" and b = 1");
+		assertTrue(out.contains("\"#x\""), "双引号值必须完整: " + out);
+		assertTrue(out.contains("b = 1"), "and 条件不能丢: " + out);
+	}
+
+	/**
+	 * 独立评审(问题4)回归: 行注释里的英文撇号不得把其后的引号配对搅乱——
+	 * 注释整体先按词法识别, 注释内容不参与字符串配对
+	 */
+	@Test
+	@Order(65)
+	public void testApostropheInsideLineCommentNotBreakLiteralPairing() {
+		String out = build("select * from t where a = 1 -- don't\n and b = 'x'");
+		assertTrue(out.contains("b = 'x'"), "注释后的字符串条件必须保住: " + out.replace('\u0001', '#').replace('\u0002', '#'));
+		assertTrue(!out.contains("don"), "行注释应被删除: " + out);
+	}
+
+	/**
+	 * 独立评审(问题3)回归: 单独 \r 作行结束符(老 Mac/混合换行)时行注释也要正确止步,
+	 * 不得按"到文本结尾"把注释之后的全部语句丢弃
+	 */
+	@Test
+	@Order(66)
+	public void testLoneCarriageReturnEndsLineComment() {
+		String out = build("select * from t where a = 1 -- c\r and b = 2");
+		assertTrue(out.contains("and b = 2"), "\r 之后的条件不能被丢: " + out);
+	}
+
+	/**
+	 * 覆盖独立评审探针场景: 减号连写不后跟空白时不是注释,
+	 * a=-1--2 这类表达式不能被当注释截断
+	 */
+	@Test
+	@Order(67)
+	public void testDoubleDashNotFollowedBySpaceIsNotComment() {
+		String out = build("select * from t where a = -1--2 and b = 1 and");
+		assertTrue(out.contains("-1--2"), "a=-1--2 不是注释, 必须原样保留: " + out);
+		assertTrue(out.contains("b = 1"), "后续条件不能丢: " + out);
+	}
+
+	/**
+	 * 覆盖实际部署形态: 模板文件常以 \r\n 换行, 行注释删除要正确止步于 \r\n 行尾
+	 */
+	@Test
+	@Order(68)
+	public void testCrlfTemplateLineComment() {
+		String out = build("select * from book where price > 10 -- 分页支持\r\n  and stock > 0");
+		assertEquals("select * from book where price > 10 and stock > 0", out);
+	}
+
+	/**
+	 * 独立评审问题1 的总不变量: 无论注释形态多刁钻(未闭合块注释、开头/结尾块注释、
+	 * 撇号行注释混合), 发给数据库的产物里不允许出现任何占位符哨兵/控制字符残骸
+	 */
+	@Test
+	@Order(69)
+	public void testNoControlCharLeaksForCommentShapes() {
+		String[] inputs = {
+				"select * from t where a = 1 /*+ hint */",
+				"/*+ INDEX(t) */ select * from t where a = 1",
+				"select * from t where a = 1 /* 未闭合",
+				"select * from t where a = 1 -- don't\n and b = 'x'",
+				"select /*+ A and WHERE */ * from t where x = 1 and",
+				"select * from t where `Order` = 1 and",
+		};
+		for (String in : inputs) {
+			String out = build(in);
+			for (char ch : new char[] {'\u0001', '\u0002', '\uE000', '\uE001'}) {
+				assertFalse(out.indexOf(ch) >= 0,
+						"产物不得含哨兵字符 U+" + Integer.toHexString(ch) + " (输入: " + in + ") 实际: " + out);
+			}
+		}
+	}
+
+	/**
+	 * 评审2 P1-3: MySQL 默认模式下 \' 是合法转义, 遮蔽器过去只认 ''(两个单引号),
+	 * 把被转义的引号当成字面量结束, 从这往后字符串边界全部错位——查询条件值被改写
+	 * 后才发给数据库, 语法合法、结果悄悄错。
+	 */
+	@Test
+	@Order(70)
+	public void testMysqlBackslashEscapeLiteralNotBroken() {
+		String out = build("select * from t where a = 'it\\'s' and b = 'x'");
+		assertTrue(out.contains("'it\\'s'"), "反斜杠转义引号必须原样保留, 实际: " + out);
+		assertTrue(out.contains("'x'"), "第二个字面量的边界不能错位, 实际: " + out);
+		assertFalse(out.contains("'it\\' and s'"), "旧缺陷形态(边界错位后拼出的怪值)不得出现: " + out);
+	}
+
+	/** 评审2 P1-3: \\ 是转义的反斜杠本身, 其后的引号仍是字面量结束。 */
+	@Test
+	@Order(71)
+	public void testDoubleBackslashBeforeQuoteStillClosesLiteral() {
+		String out = build("select * from t where a = 'c:\\\\' and b = 'x'");
+		assertTrue(out.contains("and b = 'x'"), "路径值以双反斜杠结尾时后面条件必须完好: " + out);
+	}
+
+	/** 评审2 P1-3: \' 识别后, Oracle 风格 ''(两个单引号)转义不能退化。 */
+	@Test
+	@Order(72)
+	public void testOracleDoubleQuoteEscapeStillWorks() {
+		String out = build("select * from t where a = 'it''s' and b = 'x'");
+		assertTrue(out.contains("'it''s'"), "'' 转义必须继续原样保留, 实际: " + out);
+		assertTrue(out.contains("b = 'x'"), "实际: " + out);
+	}
+
+	/**
+	 * 评审2 P1-4: 反引号标识符是"原样保留大小写"的语法, 关键字小写规则不该把它改小写
+	 * (Linux 上 lower_case_table_names=0 的 MySQL 会因此查不到表)。
+	 */
+	@Test
+	@Order(73)
+	public void testBacktickIdentifierCasePreserved() {
+		String out = build("select id from `ORDER`");
+		assertTrue(out.contains("`ORDER`"), "反引号标识符大小写必须保留, 实际: " + out);
+	}
+
+	/** 评审2 P1-4: 反引号表名 + 需要修复的语句, 修复照常做, 标识符大小写照旧保留。 */
+	@Test
+	@Order(74)
+	public void testBacktickIdentifierCaseKeptWhileFixing() {
+		String out = build("select * from `Order` name='rico'");
+		assertTrue(out.contains("`Order` where name='rico'"), "补的 where 要有, 反引号大小写要留, 实际: " + out);
+	}
+
+	/** 评审2 P1-4: 反引号标识符内部的空格/关键字样文本不参与修复(它整体是一个标识符)。 */
+	@Test
+	@Order(75)
+	public void testBacktickIdentifierInnerTextUntouched() {
+		String out = build("select * from `my from tbl` where x=1");
+		assertTrue(out.contains("`my from tbl`"), "反引号内的 from 不能当关键字处理, 实际: " + out);
+	}
+
+	/**
+	 * 评审2 P2-1: 派生表 + as 别名 + 悬空 and ——旧实现直接放弃修复(原样返回坏 SQL),
+	 * 且修复失败时会比原样更错。允许两种正确结果: 修对, 或原样返回坏 SQL 交给数据库
+	 * 报语法错; 绝不接受"改得更错"(比如把别名挤掉、把条件拆开)。
+	 */
+	@Test
+	@Order(76)
+	public void testDerivedTableAliasDanglingAndNotMadeWorse() {
+		String in = "select * from (select id from t) as x where and y = 1";
+		String out = build(in);
+		assertTrue(out.contains("y = 1"), "条件本体不能丢, 实际: " + out);
+		assertFalse(out.contains(") where x where"), "旧缺陷: 别名 x 被挤进条件区, 实际: " + out);
+		assertFalse(out.contains("as x where and"), "要么修掉悬空 and, 要么别改: " + out);
+	}
+
+	/** 评审2 P2-1: 派生表 + 别名(无 as) + 悬空 and, 与上一条处理思路相同。 */
+	@Test
+	@Order(77)
+	public void testDerivedTableAliasNoAsDanglingAnd() {
+		String in = "select * from (select id from t) x where and y = 1";
+		String out = build(in);
+		assertTrue(out.contains("y = 1"), "条件本体不能丢, 实际: " + out);
+		assertFalse(out.contains(") where x where"), "别名不能被挤进条件区: " + out);
+	}
+
+	/** 评审2 P2-1: join 语句尾部多余 and, 修不掉就原样返回, 不许改得更错。 */
+	@Test
+	@Order(78)
+	public void testJoinTrailingAndNotMadeWorse() {
+		String in = "select * from t join u on t.id = u.tid where x = 1 and";
+		String out = build(in);
+		assertTrue(out.contains("x = 1"), "条件不能丢: " + out);
+		assertTrue(out.contains("join u on t.id = u.tid"), "join 结构不能被破坏: " + out);
+		// 修好 = 尾部 and 去掉; 修不动 = 原样。两者都算不恶化
+		assertTrue(out.equals(in) || !out.trim().toLowerCase().endsWith(" and"),
+				"尾部悬空 and 要么被修掉, 要么保持原样, 不许多出别的东西: " + out);
+	}
+
+	/**
+	 * 评审2 P2-1 守卫: 修复器对"能修的形态"仍要能修——简单表 + 别名 + 悬空 and 是
+	 * 原本就支持的场景, 新逻辑不许把它退化。
+	 */
+	@Test
+	@Order(79)
+	public void testSimpleAliasedTableStillFixed() {
+		String out = build("select * from t x where and y = 1");
+		assertEquals("select * from t x where y = 1", out);
+	}
+
+	/** 评审2 P1-3 联动 P0-1: 字面量里的 \' 与注释符混在一起, 两边判定都不能错。 */
+	@Test
+	@Order(80)
+	public void testEscapeAndCommentMixed() {
+		String out = build("select * from t where a = '-- x' -- 行注释\n and b = 'y\\'z'");
+		assertTrue(out.contains("'-- x'"), "值里的 -- 不是注释: " + out);
+		assertTrue(out.contains("'y\\'z'"), "转义引号值原样保留: " + out);
+		assertTrue(out.contains("and b = "), "行注释后的条件不能并进注释: " + out);
+	}
+
+	/** 评审2 P1-3: 含反斜杠转义但引号本来就不配对的输入, 不得把 SQL 改得更错。 */
+	@Test
+	@Order(81)
+	public void testUnbalancedQuoteWithBackslashNoWorse() {
+		String in = "select * from t where a = 'it\\'s";
+		String out = build(in);
+		assertTrue(out.contains("select * from t"), "主干不能丢: " + out);
+		assertFalse(out.indexOf('\u0001') >= 0 || out.indexOf('\uE000') >= 0,
+				"占位符不得泄漏: " + out);
+	}
+
+	/**
+	 * 独立评审(第二轮)问题①：反引号列名遮蔽成占位符后，条件区扫描必须把它整体当
+	 * 一个列名处理。回归形态：where `Order` = 1 and 曾产出 where `Order` and = 1（坏 SQL）。
+	 */
+	@Test
+	@Order(82)
+	public void testBacktickedColumnAtConditionStartSurvivesFix() {
+		String out = build("select * from t where `Order` = 1 and");
+		assertTrue(out.contains("where `Order` = 1"), "反引号列名+比较符不能被拆开重排: " + out);
+		assertFalse(out.contains("`Order` and ="), "旧回归形态: " + out);
+	}
+
+	@Test
+	@Order(83)
+	public void testBacktickedColumnAfterMissingWhereFix() {
+		String out = build("select * from t and `Order` = 1");
+		assertTrue(out.contains("where `Order` = 1"), "补 where 后反引号列名完整: " + out);
+	}
+
+	@Test
+	@Order(84)
+	public void testBacktickedColumnWithLikeAndTrailingAnd() {
+		String out = build("select * from t where `name` like 'x' and");
+		assertTrue(out.contains("where `name` like 'x'"), "like 条件不能被重排: " + out);
+		assertFalse(out.trim().toLowerCase().endsWith(" and"), "尾部悬空 and 要删掉: " + out);
+	}
+
+	/**
+	 * 独立评审(第二轮)问题④：maskComments 的双引号串分支要和单引号同款——MySQL 默认
+	 * 模式下 \" 是串内转义, 不能被当成串尾, 否则串尾之后的 -- 会被当行注释、条件消失。
+	 */
+	@Test
+	@Order(85)
+	public void testDoubleQuotedStringBackslashEscapeNotTreatedAsComment() {
+		String out = build("select * from t where a = \"x\\\" -- y\" and b = 1");
+		assertTrue(out.contains("and b = 1"), "双引号串里转义后的 -- 之后仍是值, 条件不能丢: " + out);
 	}
 }

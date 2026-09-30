@@ -386,6 +386,26 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 		StringBuilder removed = new StringBuilder();
 		while (end < sql.length()) {
 			char c = sql.charAt(end);
+			if (Character.isWhitespace(c)) {
+				// 评审2 P1-5: 空白后先前瞻下一个词——for/lock/fetch 是 limit 之后的独立
+				// 子句(锁语意), 不是 limit 表达式的部分, 停在这里保留它们;
+				// 旧实现逐字符删除到底, 'limit 10 for update' 的行锁子句被一起删掉且不报错
+				int w = end;
+				while (w < sql.length() && Character.isWhitespace(sql.charAt(w))) {
+					w++;
+				}
+				int wEnd = w;
+				while (wEnd < sql.length() && Character.isLetter(sql.charAt(wEnd))) {
+					wEnd++;
+				}
+				String nextWord = sql.substring(w, wEnd).toLowerCase(Locale.ROOT);
+				if (STOP_AFTER_LIMIT.contains(nextWord)) {
+					// 独立评审问题③: union/intersect/except 也是 limit 之后的独立子句,
+					// 停点名单不能只有 for/lock/fetch——否则 limit 10 union select ... 的
+					// union 分支被当 limit 表达式一路删到语句尾, 少查一半数据且不报错
+					break;
+				}
+			}
 			removed.append(c);
 			if (Character.isLetterOrDigit(c) || c == ':' || c == '?' || c == ',' || c == '.'
 					|| Character.isWhitespace(c)) {
@@ -430,7 +450,9 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 			if (wantedOrders.isEmpty()) {
 				if (!this.orders.isEmpty()) {
 					wantedOrders.addAll(this.orders);
-				} else {
+				} else if (lastTopLevelSetOperator(rawQuery.toUpperCase(Locale.ROOT), rawQuery) < 0) {
+					// 独立评审问题③连带: 顶层 union 查询默认按 create_time 倒序是单表思路,
+					// 该列属于哪个分支、两边是否都有都不可知, 不再注入默认排序(显式给了排序仍照用户意图)
 					page.setOrder(DFAULT_ORDER);
 					wantedOrders.add(DFAULT_ORDER);
 				}
@@ -618,35 +640,25 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 			//已有最外层 ORDER BY: 把新字段用逗号追加进既有排序列表,
 			//插入点 = 既有排序段的末尾(下一个顶层 LIMIT/OFFSET/锁子句之前)。
 			//只有插入点后面紧跟着非空白字符时才补空格, 防止 "DESClimit" 粘连又不留多余尾空格
-			int insertAt = findTailClauseStart(upper, sql, topOrderByIdx + "ORDER BY".length());
+			//复审问题③: 排序若归 set 运算整体管, 同样推进到最后一个分支的尾部子句之前
+		int insertAt = tailPastSetOperators(upper, sql,
+			findTailClauseStart(upper, sql, topOrderByIdx + "ORDER BY".length()));
 			queryString.insert(insertAt, padIfNeeded(", " + clause, sql, insertAt));
 			return;
 		}
 		//没有最外层 ORDER BY: 在尾部 LIMIT/OFFSET/FOR UPDATE 等子句之前插入整段
 		int insertAt = findTailClauseStart(upper, sql, 0);
+		/*
+		 * 独立评审问题③连带: 语句里有顶层 UNION/INTERSECT/EXCEPT 时, 最外层排序只能
+		 * 放在整条语句末尾(最后一个分支的尾部子句之前); 插在第一个分支后面是语法错误。
+		 */
+		insertAt = tailPastSetOperators(upper, sql, insertAt);
 		if (insertAt == 0) {
 			queryString.append(" ORDER BY ").append(clause);
 		} else {
 			queryString.insert(insertAt, padIfNeeded(" ORDER BY " + clause, sql, insertAt));
 		}
 	}
-
-	/**
-	 * 拼接文本要插到 sql 的 pos 处时, 若 pos 处不是空白/串尾, 补一个空格再插,
-	 * 避免和后面的关键字粘成一个词
-	 */
-	private String padIfNeeded(String toInsert, String sql, int pos) {
-		if (pos < sql.length() && !Character.isWhitespace(sql.charAt(pos))) {
-			return toInsert + " ";
-		}
-		return toInsert;
-	}
-
-	/**
-	 * 顶层子句关键字: 出现在 ORDER BY 之后、不属于排序表达式本身, 遇到它们必须停
-	 */
-	private static final String[] TAIL_CLAUSES = {
-			"LIMIT", "OFFSET", "FOR UPDATE", "LOCK IN SHARE MODE", "FETCH FIRST", "FETCH NEXT", "UNION"};
 
 	/**
 	 * 在括号深度为 0、引号外的范围里找 keyword(大小写不敏感、词边界), 找不到返回 -1。
@@ -755,6 +767,84 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 		return !Character.isLetterOrDigit(next) && next != '_';
 	}
 
+	/**
+	 * 最后一个顶层(括号深度0、引号外) set 操作符 UNION/INTERSECT/EXCEPT 的起点; 没有返回 -1。
+	 */
+	private int lastTopLevelSetOperator(String upperSql, String rawSql) {
+		int best = -1;
+		for (String kw : new String[]{"UNION", "INTERSECT", "EXCEPT"}) {
+			int from = 0;
+			while (true) {
+				int idx = indexOfTopLevel(upperSql, rawSql, kw, from);
+				if (idx < 0) {
+					break;
+				}
+				if (idx > best) {
+					best = idx;
+				}
+				from = idx + kw.length();
+			}
+		}
+		return best;
+	}
+	
+	/**
+	 * 拼接文本要插到 sql 的 pos 处时, 若 pos 处不是空白/串尾, 补一个空格再插,
+	 * 避免和后面的关键字粘成一个词
+	 */
+	private String padIfNeeded(String toInsert, String sql, int pos) {
+		if (pos < sql.length() && !Character.isWhitespace(sql.charAt(pos))) {
+			return toInsert + " ";
+		}
+		return toInsert;
+	}
+
+	/**
+	 * 顶层子句关键字: 出现在 ORDER BY 之后、不属于排序表达式本身, 遇到它们必须停
+	 */
+		/** limit 表达式扫描的词级停点名单(独立评审问题③补齐) */
+	private static final java.util.Set<String> STOP_AFTER_LIMIT = java.util.Set.of(
+			"for", "lock", "fetch", "union", "intersect", "except");
+
+private static final String[] TAIL_CLAUSES = {
+			"LIMIT", "OFFSET", "FOR UPDATE", "LOCK IN SHARE MODE", "FETCH FIRST",
+				"FETCH NEXT", "UNION", "INTERSECT", "EXCEPT"};
+
+	/**
+	 * 把排序插入点推进到最后一个顶层 set 操作符之后(复审问题③): 停点后面还有 set
+	 * 操作符, 说明排序还插在某个分支里面, 跨过最近的那个操作符(从它的词尾起)重找
+	 * 尾部子句, 循环到停点后面不再有操作符为止。第一分支自带 LIMIT 会先把停点挡在
+	 * 操作符前面, 所以判断基准是“停点之后还有没有操作符”, 而不是停点本身。
+	 */
+	private int tailPastSetOperators(String upperSql, String rawSql, int pos) {
+		int idx = findTailClauseStart(upperSql, rawSql, pos);
+		int guard = 0;
+		while (guard++ < 64) {
+			int end = nextSetOperatorEnd(upperSql, rawSql, idx);
+			if (end < 0) {
+				break;
+			}
+			int next = findTailClauseStart(upperSql, rawSql, end);
+			if (next <= idx) {
+				break;
+			}
+			idx = next;
+		}
+		return idx;
+	}
+	
+	/** idx 处或之后最近的顶层 set 操作符的词尾位置; 后面没有操作符返回 -1。 */
+	private int nextSetOperatorEnd(String upperSql, String rawSql, int idx) {
+		int best = -1;
+		for (String kw : new String[]{"UNION", "INTERSECT", "EXCEPT"}) {
+			int at = indexOfTopLevel(upperSql, rawSql, kw, idx);
+			if (at >= 0 && (best < 0 || at < best)) {
+				best = at + kw.length();
+			}
+		}
+		return best;
+	}
+	
 	/**
 	 * 老入口: doFindList 走这里。两个 addOrder 版本都改成调用 appendOrderBy,
 	 * 排序拼接只留一处实现, 不再各写各的

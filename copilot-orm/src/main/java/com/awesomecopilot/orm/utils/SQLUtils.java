@@ -78,6 +78,19 @@ public class SQLUtils {
 	 * 字面量占位符哨兵字符(不会出现在正常SQL/空白里), build 内部用
 	 */
 	private static final char LITERAL_MARK = '\u0001';
+	/**
+	 * 注释占位符哨兵字符, 与 LITERAL_MARK 区分两类遮蔽。
+	 * 必须是码位 > U+0020 的非空白字符: String.trim()/Character.isWhitespace 会剥掉
+	 * \u0000-\u0020, 用控制字符当哨兵时占位符在管线尾部会被 trim 削掉边界、
+	 * 展开后漏出裸数字+孤立哨兵(独立评审问题1)。私用区字符不撞任何 SQL 文本。
+	 */
+	private static final char COMMENT_MARK = '\uE000';
+	/**
+	 * 反引号标识符整段占位符（评审2 P1-4）：``xxx`` 语法意思是“这个标识笯原样保留（含大小写）”，
+	 * 不能被修复管线的小写化/替换改动。整段（连反引号）换成占位符，unmask 时厘样展开。
+	 * 也用私用区字符：正常 SQL/模板产物不含它，也不会被 trim/\s 处理。
+	 */
+	private static final char IDENT_MARK = '\uE001';
 	
 	public static String build(String rawSql) {
 		//Caffeine 的 get(key, loader) 原子加载, 消灭原 containsKey+get+put 的竞态
@@ -89,12 +102,25 @@ public class SQLUtils {
 		/*
 		 * ① 字符串字面量保护: 'xxx' 的内容(含其中的 select/from/and 等单词、多余空格)先换成
 		 * 占位符再进修复管线, 结尾还原。否则关键字小写/替换会改写字面量数据本身。
+		 * ①b 注释处理(评审2 P0-1): `--`/`#` 行注释的生效范围是"到本行行尾", 而管线的
+		 * normalizeWhitespace 会把换行折成空格——不先处理注释的话, 折叠后注释会把它后面的
+		 * WHERE 条件并进注释里, 发给数据库后条件失效、查询悄悄返回多余数据(README 示例
+		 * 模板就带 -- 行注释)。行注释整行删除(注释不影响查询结果, 语义等价);
+		 * 块注释常装优化器 hint, 不能丢——遮蔽为占位符, 修复产物在结尾原样展开。
 		 */
+		// 顺序: 先注释、后字面量。行注释整段删除后, 注释里的撇号(如 "don't")就
+		// 不会再干扰字面量的引号配对(独立评审问题4); maskComments 内部按引号区间
+		// 跳过, 值里的 '-- x' 也不会被误判成注释(独立评审问题2 的引号防护同理)。
+		List<String> comments = new ArrayList<>();
+		String masked = maskComments(rawSql, comments);
 		List<String> literals = new ArrayList<>();
-		String masked = maskStringLiterals(rawSql, literals);
+		masked = maskStringLiterals(masked, literals);
+		// ②c 反引号标识符整段遮蔽（评审2 P1-4）: 放在字面量之后——此时文本里已无 '...'段，反引号配对不会被值内容带歪
+		List<String> identifiers = new ArrayList<>();
+		masked = maskIdentifiers(masked, identifiers);
 		
-		String result = unmask(fixMaskedSql(masked), literals);
-		String normalizedOriginal = unmask(normalizeWhitespace(masked), literals);
+		String result = unmask(fixMaskedSql(masked), literals, comments, identifiers);
+		String normalizedOriginal = unmask(normalizeWhitespace(masked), literals, comments, identifiers);
 		
 		/*
 		 * ② 冒烟校验: 只有当"原始SQL本身合法、修复结果反而解析失败"时才判定是修复把SQL改坏,
@@ -110,7 +136,7 @@ public class SQLUtils {
 	}
 	
 	/**
-	 * 对"字面量已遮蔽"的SQL执行修复管线(不含缓存/遮蔽/还原/校验), 子查询递归也走这里,
+	 * 对"字面量、注释均已遮蔽"的SQL执行修复管线(不含缓存/遮蔽/还原/校验), 子查询递归也走这里,
 	 * 保证占位符只在最外层 build() 被还原一次。
 	 */
 	private static String fixMaskedSql(String maskedSql) {
@@ -125,7 +151,7 @@ public class SQLUtils {
 		} else if (!hasAsAfterParen) {
 			result = processJoinSql(sql);
 		} else {
-			result = sql;
+			result = processDerivedTableSql(sql);
 		}
 		
 		// 最终统一格式：去重空格 + 关键字小写
@@ -143,7 +169,8 @@ public class SQLUtils {
 	
 	/**
 	 * 把每个 '...' 字符串字面量的内容替换为占位符 \u0001N\u0001(引号保留), 原文按序收集进
-	 * literals。支持 '' 转义(Oracle风格双单引号)。未闭合的引号不遮蔽(尽力而为)。
+	 * literals。支持两种转义: ''(Oracle 风格双单引号)和 \\x(MySQL 默认模式反斜杠，含 \\' 与 \\\\ 成对消费)。
+	 * 未闭合的引号不遮蔽(尽力而为)。
 	 */
 	private static String maskStringLiterals(String sql, List<String> literals) {
 		StringBuilder sb = new StringBuilder(sql.length());
@@ -161,6 +188,13 @@ public class SQLUtils {
 			boolean closed = false;
 			while (j < n) {
 				char cj = sql.charAt(j);
+				if (cj == '\\' && j + 1 < n) {
+					// MySQL 默认模式下反斜杠是转义符: \' \ \\ 等转义对整体属于字面量内容,
+					// 被转义的引号不是结束（评审2 P1-3：过去只认 '' 转义，'it\\'s' 的边界从这里全错）
+					content.append(cj).append(sql.charAt(j + 1));
+					j += 2;
+					continue;
+				}
 				if (cj == '\'') {
 					if (j + 1 < n && sql.charAt(j + 1) == '\'') {
 						content.append("''");
@@ -186,27 +220,78 @@ public class SQLUtils {
 		return sb.toString();
 	}
 	
-	private static String unmask(String masked, List<String> literals) {
-		if (literals.isEmpty()) {
+	/**
+	 * 把整段反引号标识符（连反引号在内）换成占位符（评审2 P1-4）。反引号的语法意义就是
+	 * “标识符原样保留（含大小写，允许空格）”，不能被修复管线的关键字小写化/
+	 * 空白归一改动。支持反引号双写转义；未闭合的反引号不遮蔽（尽力而为）。
+	 */
+	private static String maskIdentifiers(String sql, List<String> identifiers) {
+		StringBuilder sb = new StringBuilder(sql.length());
+		int i = 0;
+		int n = sql.length();
+		while (i < n) {
+			if (sql.charAt(i) != '`') {
+				sb.append(sql.charAt(i));
+				i++;
+				continue;
+			}
+			int j = i + 1;
+			boolean closed = false;
+			while (j < n) {
+				if (sql.charAt(j) == '`') {
+					if (j + 1 < n && sql.charAt(j + 1) == '`') {
+						j += 2;
+						continue;
+					}
+					closed = true;
+					break;
+				}
+				j++;
+			}
+			if (!closed) {
+				sb.append(sql.charAt(i));
+				i++;
+				continue;
+			}
+			sb.append(IDENT_MARK).append(identifiers.size()).append(IDENT_MARK);
+			identifiers.add(sql.substring(i, j + 1));
+			i = j + 1;
+		}
+		return sb.toString();
+	}
+
+	private static String unmask(String masked, List<String> literals, List<String> comments,
+				List<String> identifiers) {
+		if (literals.isEmpty() && comments.isEmpty() && identifiers.isEmpty()) {
 			return masked;
 		}
 		StringBuilder sb = new StringBuilder(masked.length());
 		int i = 0;
 		while (i < masked.length()) {
 			char c = masked.charAt(i);
+			List<String> pool;
 			if (c == LITERAL_MARK) {
-				int end = masked.indexOf(LITERAL_MARK, i + 1);
-				if (end != -1) {
-					try {
-						int idx = Integer.parseInt(masked.substring(i + 1, end));
-						if (idx >= 0 && idx < literals.size()) {
-							sb.append(literals.get(idx));
-							i = end + 1;
-							continue;
-						}
-					} catch (NumberFormatException ignore) {
-						// 落单/被改写的占位符, 原样输出
+				pool = literals;
+			} else if (c == COMMENT_MARK) {
+				pool = comments;
+			} else if (c == IDENT_MARK) {
+				pool = identifiers;
+			} else {
+				sb.append(c);
+				i++;
+				continue;
+			}
+			int end = masked.indexOf(c, i + 1);
+			if (end != -1) {
+				try {
+					int idx = Integer.parseInt(masked.substring(i + 1, end));
+					if (idx >= 0 && idx < pool.size()) {
+						sb.append(pool.get(idx));
+						i = end + 1;
+						continue;
 					}
+				} catch (NumberFormatException ignore) {
+					// 落单/被改写的占位符, 原样输出
 				}
 			}
 			sb.append(c);
@@ -224,12 +309,162 @@ public class SQLUtils {
 		}
 	}
 	
+	/**
+	 * 注释处理(在字面量遮蔽之前执行; 自身按引号区间跳过——值里的 '-- x'/# 不会误判):
+	 * <ul>
+	 * <li>`-- `(后跟空白或到文本结尾, MySQL 规范)和 `#` 行注释: <b>整行删除</b>。
+	 * 行注释的语义等价于一个分隔符, 删除后注释前后的 SQL 文本以一个空格相接,
+	 * 查询结果不受影响; 不删除的话, 管线的 normalizeWhitespace 把换行折成空格,
+	 * 注释就会把它后面的 WHERE 条件并进注释里, 数据库端条件失效、查询悄悄返回
+	 * 多余数据(评审2 P0-1, README 示例模板就带 -- 行注释);</li>
+	 * <li>块注释 /* ... *&#47;: 常装优化器 hint, 有语义, 不能删——遮蔽为
+	 * 空格+COMMENT_MARK+序号+COMMENT_MARK+空格 的占位符(两侧真实空白防止管线的
+	 * 逐词扫描把占位符粘进前后 token), 修复产物在 unmask 时原样展开;
+	 * 未闭合的块注释不遮蔽(留给管线尽力处理);</li>
+	 * <li>单引号字面量、反引号标识符、双引号串内部不做注释识别(独立评审问题2):
+	 * `a#b` 列名与 "#x" 值里的 # 不是注释起点。</li>
+	 * </ul>
+	 */
+	private static String maskComments(String sql, List<String> comments) {
+		StringBuilder sb = new StringBuilder(sql.length());
+		int i = 0;
+		int n = sql.length();
+		while (i < n) {
+			char c = sql.charAt(i);
+			if (c == '`' || c == '"') {
+				// 反引号标识符/双引号串(MySQL 默认模式 " 是字符串):
+				// 整段原样抄, 段内的 # 与 -- 不做注释识别(独立评审问题2);
+				// 双引号串按反斜杠转义配对(独立评审第二轮问题④: 串内 \" 不是
+				// 串尾, 旧版 indexOf 就近配对应把串后同段的 -- 误判成行注释删掉)
+				int j = i + 1;
+				boolean closedQ = false;
+				while (j < n) {
+					char cj = sql.charAt(j);
+					if (cj == '\\' && c == '"' && j + 1 < n) {
+						j += 2;
+						continue;
+					}
+					if (cj == c) {
+						if (c == '`' && j + 1 < n && sql.charAt(j + 1) == '`') {
+							j += 2;
+							continue;
+						}
+						closedQ = true;
+						break;
+					}
+					j++;
+				}
+				if (!closedQ) {
+					sb.append(c);
+					i++;
+					continue;
+				}
+				sb.append(sql, i, j + 1);
+				i = j + 1;
+				continue;
+			}
+			if (c == '\'') {
+				// 单引号字面量: 按 '' 转义找到闭合引号, 段内原样抄(与后续
+				// maskStringLiterals 的配对规则一致, 保证引号里的 -- 不算注释)
+				int j = i + 1;
+				boolean closed = false;
+				while (j < n) {
+					if (sql.charAt(j) == '\\' && j + 1 < n) {
+						// 与 maskStringLiterals 同款规则(MySQL 反斜杠转义, 评审2 P1-3): 整对跳过
+						j += 2;
+						continue;
+					}
+					if (sql.charAt(j) == '\'') {
+						if (j + 1 < n && sql.charAt(j + 1) == '\'') {
+							j += 2;
+							continue;
+						}
+						closed = true;
+						break;
+					}
+					j++;
+				}
+				if (!closed) {
+					sb.append(c);
+					i++;
+					continue;
+				}
+				sb.append(sql, i, j + 1);
+				i = j + 1;
+				continue;
+			}
+			if (c == '-' && i + 1 < n && sql.charAt(i + 1) == '-'
+					&& (i + 2 >= n || Character.isWhitespace(sql.charAt(i + 2)))) {
+				// 行注释: 删到行尾(\n、\r、\r\n 都算行尾, 独立评审问题3); 留一个空格分隔前后文本
+				int j = lineCommentEnd(sql, i, n);
+				if (j >= 0) {
+					sb.append(' ');
+					i = j + 1;
+				} else {
+					i = n;
+				}
+				continue;
+			}
+			if (c == '#') {
+				int j = lineCommentEnd(sql, i, n);
+				if (j >= 0) {
+					sb.append(' ');
+					i = j + 1;
+				} else {
+					i = n;
+				}
+				continue;
+			}
+			if (c == '/' && i + 1 < n && sql.charAt(i + 1) == '*') {
+				int end = sql.indexOf("*/", i + 2);
+				if (end == -1) {
+					sb.append(c);
+					i++;
+					continue;
+				}
+				sb.append(' ').append(COMMENT_MARK).append(comments.size()).append(COMMENT_MARK).append(' ');
+				comments.add(sql.substring(i, end + 2));
+				i = end + 2;
+				continue;
+			}
+			sb.append(c);
+			i++;
+		}
+		return sb.toString();
+	}
+
+	/** 行注释的结束位置: 返回 \n 或 \r 的下标(\r\n 返回 \n 的下标, 一次跳净); 无行尾返回 -1 */
+	private static int lineCommentEnd(String sql, int start, int n) {
+		for (int j = start; j < n; j++) {
+			char cj = sql.charAt(j);
+			if (cj == '\n') {
+				return j;
+			}
+			if (cj == '\r') {
+				return (j + 1 < n && sql.charAt(j + 1) == '\n') ? j + 1 : j;
+			}
+		}
+		return -1;
+	}
+	
 	private static String processJoinSql(String sql) {
 		String cleaned = sql.replaceAll("(?i)where\\s+and\\s+", "where ")
 				.replaceAll("(?i)where\\s+or\\s+", "where ");
 		cleaned = cleaned.replaceAll("(?i)where\\s+(order by|group by|having|limit|union)\\s+", " $1 ");
 		cleaned = cleaned.replaceAll("(?i)\\s+where\\s*$", "");
+		// 评审2 P2-1: 尾部悬空 and/or(模板最后一个 #if 渲染为空)删掉; 旧实现原样发给数据库报语法错
+		cleaned = cleaned.replaceAll("(?i)\\s+(and|or)\\s*$", "");
 		return cleaned;
+	}
+
+	/**
+	 * 派生表 + `) as 别名` 形态（评审2 P2-1）：旧实现直接原样返回，悬空 and/or 完全不修。
+	 * 这里只做有把握的最小清理——where 后紧跟的连接词、语句尾部悬空连接词；复杂结构
+	 * （列扫描/别名挪位）风险高，宁可少修也不改出比输入更错的 SQL；实在修坏有冒烟校验回退原文。
+	 */
+	private static String processDerivedTableSql(String sql) {
+		return sql.replaceAll("(?i)\\bwhere\\s+(and|or)\\b\\s*", "where ")
+			.replaceAll("(?i)\\s+(and|or)\\s*$", "");
 	}
 	
 	private static String processSimpleSql(String sql) {
@@ -312,6 +547,25 @@ public class SQLUtils {
 			tableEnd++;
 		}
 		tableEnd = skipSpaces(sql, tableEnd);
+		/*
+		 * 评审2 P2-1: 表名位置是括号包着的派生表时(子查询此前已被 extractSubqueries
+		 * 换成 (@subN) 占位), 先跳过整段括号再认别名。旧实现停在 '(' 上认不出别名,
+		 * 条件区把别名 x 当第一个条件起点, 拼出 (…) where x where … 这种比输入更错的 SQL。
+		 */
+		if (tableEnd < sql.length() && sql.charAt(tableEnd) == '(') {
+			int depth = 0;
+			while (tableEnd < sql.length()) {
+				char ch = sql.charAt(tableEnd);
+				if (ch == '(') {
+					depth++;
+				} else if (ch == ')' && --depth == 0) {
+					tableEnd++;
+					break;
+				}
+				tableEnd++;
+			}
+			tableEnd = skipSpaces(sql, tableEnd);
+		}
 		int aliasEnd = tableEnd;
 		boolean hasAlias = false;
 		if (aliasEnd < sql.length()) {
@@ -489,6 +743,28 @@ public class SQLUtils {
 			i = skipSpaces(conds, i);
 			if (i >= conds.length()) break;
 			
+			/*
+			 * 块注释占位符(独立评审问题1): 它不是一个条件。直接"贴"到已输出内容的尾部
+			 * (条件区开头时放最前), 继续扫描——若当条件处理, 后面的分支会给它前面补 and,
+			 * 产物变成"条件 and 注释 and 条件"这种多接了 and 的坏 SQL。
+			 */
+			if (conds.charAt(i) == COMMENT_MARK || conds.charAt(i) == IDENT_MARK) {
+				// 注释/反引号标识符的占位符都不是条件本体: 整段贴回输出流(独立评审问题①:
+				// IDENT_MARK 走通用扫描会被'取到空白为止'的值分支整段拿走, = 被当第二个条件,
+				// 产出 where `Order` and = 1 这种坏 SQL)
+				char mk = conds.charAt(i);
+				int e = conds.indexOf(mk, i + 1);
+				if (e > i) {
+					if (sb.length() > 0) {
+						sb.append(' ');
+					}
+					// 贴回后补一个空格: 占位符与下一个 token(= , like)之间原有一个空白,
+					// 不补会拼成 `Order`= 1 这种粘连文本(最终统一格式对空白不敏感, 多一个空格无害)
+					sb.append(conds, i, e + 1).append(' ');
+					i = e + 1;
+					continue;
+				}
+			}			
 			String connector = null;
 			while (i < conds.length()) {
 				if (isKeyword(conds, i, "and")) {
@@ -518,7 +794,7 @@ public class SQLUtils {
 			// Parse column/identifier
 			while (i < conds.length() && (Character.isLetterOrDigit(conds.charAt(i)) ||
 					conds.charAt(i) == '_' || conds.charAt(i) == ':' || conds.charAt(i) == '"' ||
-					conds.charAt(i) == '`' || conds.charAt(i) == '.')) {
+					conds.charAt(i) == '`' || conds.charAt(i) == '.' || conds.charAt(i) == IDENT_MARK)) {
 				i++;
 			}
 			

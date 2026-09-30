@@ -7,6 +7,7 @@ import com.awesomecopilot.common.lang.vo.Page;
 import com.awesomecopilot.orm.criteria.JPACriteriaQuery;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.NonUniqueResultException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,15 +17,14 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 public class CriteriaQueryBuilder {
 	
 	private static final Logger log = LoggerFactory.getLogger(CriteriaQueryBuilder.class);
 	
-	private final EntityManager entityManager;
-
-	private final EntityManagerHolder entityManagerHolder;
+	private final Supplier<EntityManagerHolder> holderRef;
 
 	private CriteriaBuilder criteriaBuilder;
 	
@@ -43,9 +43,29 @@ public class CriteriaQueryBuilder {
 
 	public CriteriaQueryBuilder(EntityManager entityManager, EntityManagerFactory entityManagerFactory,
 	                            Class entityClass, String logicalDeleteField, Object logicalDeleteNotDeletedValue) {
+		this(fixedHolder(entityManager, entityManagerFactory), entityClass, logicalDeleteField, logicalDeleteNotDeletedValue);
+	}
 
-		this.entityManager = entityManager;
-		this.entityManagerHolder = new EntityManagerHolder(entityManager, entityManagerFactory);
+	/**
+	 * 评审2 P1-7: 复用外部 EntityManagerHolder(JpaDao 的 ThreadLocal holder)——begin()
+	 * 的手动事务开在那个 holder 的连接上; 自建 holder 会另开连接, 既看不到 begin()
+	 * 事务里未提交的写入, 与 @Transactional 路径行为也不一致。
+	 * <p>
+	 * 复审问题②: holder 以 Supplier 传入(每次取当前值)而不是对象快照——commit 后
+	 * JpaDao 会换掉 ThreadLocal 里的 holder, 再 begin() 的新事务里复用 builder 若还用
+	 * 旧 holder, 终结方法就在重建的无事务连接上查询, 看不到新事务未提交写入且零报错。
+	 */
+	/** 包一个固定 holder 为 Supplier, 供(用户直接传 EM 的)公开构造器委托用。 */
+	private static Supplier<EntityManagerHolder> fixedHolder(
+			EntityManager entityManager, EntityManagerFactory entityManagerFactory) {
+		EntityManagerHolder holder = new EntityManagerHolder(entityManager, entityManagerFactory);
+		return () -> holder;
+	}
+	
+	CriteriaQueryBuilder(Supplier<EntityManagerHolder> holderRef, Class entityClass,
+	                     String logicalDeleteField, Object logicalDeleteNotDeletedValue) {
+
+		this.holderRef = holderRef;
 		this.entityClass = entityClass;
 		this.logicalDeleteField = logicalDeleteField;
 		this.logicalDeleteNotDeletedValue = logicalDeleteNotDeletedValue;
@@ -367,6 +387,10 @@ public class CriteriaQueryBuilder {
 	 */
 	public <T> T findOne() {
 		try {
+			// 独立评审问题②: 终结前刷新 EM 引用——builder 共享 JpaDao 的 holder, holder 里
+			// 的 EM 若已随上一个事务 commit 被关闭, get() 会自动重建; 但 JPACriteriaQuery 缓存的
+			// 是构造时的旧 EM 引用, 跨事务复用 builder 必须换成现值
+			jpaCriteriaQuery.setEntityManager(em());
 			jpaCriteriaQuery.limit(1);
 			List results = jpaCriteriaQuery.list();
 			if (results.isEmpty()) {
@@ -376,13 +400,13 @@ public class CriteriaQueryBuilder {
 		} finally {
 			// 复位 limit(F3): 终结方法的行数限制不外漏; 恢复到调用方自己设的值(N2)
 			jpaCriteriaQuery.limit(callerLimit);
-			entityManagerHolder.closeIfNeeded();
+			holderRef.get().closeIfNeeded();
 		}
 	}
 
 	/**
 	 * 返回唯一一条数据(评审报告 M-4 新增): 命中多条抛
-	 * {@link jakarta.persistence.NonUniqueResultException}, 把"唯一约束失效"
+	 * {@link NonUniqueResultException}, 把"唯一约束失效"
 	 * 显式暴露出来, 不像 findOne 那样悄悄取第一条。SQL 最多取 2 行, 判唯一
 	 * 不需要全量加载。
 	 *
@@ -391,13 +415,14 @@ public class CriteriaQueryBuilder {
 	 */
 	public <T> T findUnique() {
 		try {
+			jpaCriteriaQuery.setEntityManager(em()); // 同上(独立评审问题②)
 			jpaCriteriaQuery.limit(2);
 			List results = jpaCriteriaQuery.list();
 			if (results.isEmpty()) {
 				return null;
 			}
 			if (results.size() > 1) {
-				throw new jakarta.persistence.NonUniqueResultException(
+				throw new NonUniqueResultException(
 						"findUnique 条件命中至少 2 条(已截断), 实体: " + entityClass.getName()
 								+ "; 若确需多条取一请用 findOne()");
 			}
@@ -405,15 +430,16 @@ public class CriteriaQueryBuilder {
 		} finally {
 			// 复位 limit(F3): 恢复到调用方自己设的值(N2)
 			jpaCriteriaQuery.limit(callerLimit);
-			entityManagerHolder.closeIfNeeded();
+			holderRef.get().closeIfNeeded();
 		}
 	}
 
 	public <T> List<T> findList() {
 		try {
+			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM(独立评审问题②)
 			return (List<T>) jpaCriteriaQuery.list();
 		} finally {
-			entityManagerHolder.closeIfNeeded();
+			holderRef.get().closeIfNeeded();
 		}
 	}
 	
@@ -426,6 +452,7 @@ public class CriteriaQueryBuilder {
 	 */
 	public <T> List<T> findPage(Page page) {
 		try {
+			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM(独立评审问题②)
 			if (page != null) {
 				jpaCriteriaQuery.setPage(page);
 				/*
@@ -436,7 +463,7 @@ public class CriteriaQueryBuilder {
 			}
 			return (List<T>) jpaCriteriaQuery.list();
 		} finally {
-			entityManagerHolder.closeIfNeeded();
+			holderRef.get().closeIfNeeded();
 		}
 	}
 	
@@ -450,6 +477,7 @@ public class CriteriaQueryBuilder {
 	 */
 	public <T> List<T> findPage(int pageNum, int pageSize) {
 		try {
+			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM(独立评审问题②)
 			Page page = new Page();
 			page.setPageNum(pageNum);
 			page.setPageSize(pageSize);
@@ -461,12 +489,12 @@ public class CriteriaQueryBuilder {
 			jpaCriteriaQuery.setPage(page);
 			return jpaCriteriaQuery.list();
 		} finally {
-			entityManagerHolder.closeIfNeeded();
+			holderRef.get().closeIfNeeded();
 		}
 	}
 
 	private EntityManager em() {
-		return entityManagerHolder.get();
+		return holderRef.get().get();
 	}
 	
 	// 核心工具方法：判断并转换 long[] 为 Long[]

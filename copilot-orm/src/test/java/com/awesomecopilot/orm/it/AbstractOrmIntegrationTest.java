@@ -69,6 +69,7 @@ public abstract class AbstractOrmIntegrationTest {
 		seedEm.createNativeQuery("delete from shelf_item").executeUpdate();
 		seedEm.createNativeQuery("delete from shelf").executeUpdate();
 		seedEm.createNativeQuery("delete from shipment").executeUpdate();
+		seedEm.createNativeQuery("delete from note").executeUpdate();
 		seedEm.getTransaction().commit();
 	}
 

@@ -210,13 +210,13 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> void persist(T entity) {
 		try {
-			persistImpl(entity);
+			doPersist(entity);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
 	}
 
-	public <T> void persistImpl(T entity) {
+	private <T> void doPersist(T entity) {
 		Objects.requireNonNull(entity, "entity cannot be null");
 		try {
 			em().persist(entity);
@@ -230,49 +230,45 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> void persist(List<T> entities) {
 		try {
-			persistImpl(entities);
-		} finally {
-			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T> void persistImpl(List<T> entities) {
-		Objects.requireNonNull(entities, "entities cannot be null");
-		if (entities.isEmpty()) {
-			return;
-		}
-		try {
-			for (int i = 0; i < entities.size(); i++) {
-				persistImpl(entities.get(i));
+			Objects.requireNonNull(entities, "entities cannot be null");
+			if (entities.isEmpty()) {
+				return;
+			}
+			try {
+				for (int i = 0; i < entities.size(); i++) {
+					doPersist(entities.get(i));
+					/*
+					 * i+1是因为i是从0开始的, 如果batchSize=100, 那么i=99的时候, i+1=100, 正好是100的倍数, 此时需要flush
+					 */
+					if (i > 0 && ((i + 1) % batchSize == 0)) {
+						flush();
+						//每批flush后把刚写的实体逐个逐出一级缓存, 不然10万条批量写入时
+						//持久化上下文线性膨胀、堆内存翻着倍走。不用clear()整库清空,
+						//避免误伤同事务里其他还要脏检查的受管实体
+						for (int j = i + 1 - batchSize; j <= i; j++) {
+							em().detach(entities.get(j));
+						}
+					}
+				}
 				/*
-				 * i+1是因为i是从0开始的, 如果batchSize=100, 那么i=99的时候, i+1=100, 正好是100的倍数, 此时需要flush
+				 * You may also want to flush and clear the persistence context
+				 * after each batch to release memory, otherwise all the managed
+				 * objects remain in the persistence context until it is closed.
 				 */
-				if (i > 0 && ((i + 1) % batchSize == 0)) {
-					flush();
-					//每批flush后把刚写的实体逐个逐出一级缓存, 不然10万条批量写入时
-					//持久化上下文线性膨胀、堆内存翻着倍走。不用clear()整库清空,
-					//避免误伤同事务里其他还要脏检查的受管实体
-					for (int j = i + 1 - batchSize; j <= i; j++) {
+				flush();
+				//尾批: 仅当有不足 batchSize 的零头时才需额外 detach(整除时循环内已处理完最后一批)
+				int remainder = entities.size() % batchSize;
+				if (remainder != 0) {
+					for (int j = entities.size() - remainder; j < entities.size(); j++) {
 						em().detach(entities.get(j));
 					}
 				}
+			} catch (Throwable e) {
+				log.error("", e);
+				throw new PersistenceException(e);
 			}
-			/*
-			 * You may also want to flush and clear the persistence context
-			 * after each batch to release memory, otherwise all the managed
-			 * objects remain in the persistence context until it is closed.
-			 */
-			flush();
-			//尾批: 仅当有不足 batchSize 的零头时才需额外 detach(整除时循环内已处理完最后一批)
-			int remainder = entities.size() % batchSize;
-			if (remainder != 0) {
-				for (int j = entities.size() - remainder; j < entities.size(); j++) {
-					em().detach(entities.get(j));
-				}
-			}
-		} catch (Throwable e) {
-			log.error("", e);
-			throw new PersistenceException(e);
+		} finally {
+			releaseEntityManagerIfIdle();
 		}
 	}
 
@@ -285,20 +281,16 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> T merge(T entity) {
 		try {
-			return mergeImpl(entity);
+			Objects.requireNonNull(entity, "entity cannot be null");
+			try {
+				return em().merge(entity);
+			} catch (Throwable e) {
+				String msg = format("Entity: {0}", JsonUtils.toPrettyJson(entity));
+				log.error(msg, e);
+				throw new PersistenceException(e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T> T mergeImpl(T entity) {
-		Objects.requireNonNull(entity, "entity cannot be null");
-		try {
-			return em().merge(entity);
-		} catch (Throwable e) {
-			String msg = format("Entity: {0}", JsonUtils.toPrettyJson(entity));
-			log.error(msg, e);
-			throw new PersistenceException(e);
 		}
 	}
 
@@ -311,46 +303,42 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> List<T> merge(List<T> entities) {
 		try {
-			return mergeImpl(entities);
+			if (isEmpty(entities)) {
+				return emptyList();
+			}
+			List<T> results = new ArrayList<>();
+			for (int i = 0, length = entities.size(); i < length; i++) {
+				T entity = entities.get(i);
+				Objects.requireNonNull(entity, "entity cannot be null");
+				try {
+					// 每批第一条前先做一次 IN 预热(评审报告 P1-9): 把本批 id 对应的实体
+					// 一次性读进持久化上下文, 后续 em.merge 命中已管理实例, 不再逐条 SELECT。
+					// 200 条的 SELECT 次数从 200 降到批数级别。
+					if (i % batchSize == 0) {
+						prewarmForMerge(entities, i, Math.min(i + batchSize, length));
+					}
+					results.add(em().merge(entity));
+				} catch (Throwable e) {
+					String msg = format("Entity: {0}", JsonUtils.toPrettyJson(entity));
+					log.error(msg, e);
+					throw new PersistenceException(e);
+				}
+				if (i > 0 && ((i + 1) % batchSize == 0)) {
+					flush();
+					// 每批 flush 后把受管副本逐出持久化上下文(I-12 同族): 与 persist(List)
+					// 一致, 防止大批量 merge 时受管实例线性膨胀占满堆。
+					detachBatch(results, i + 1 - batchSize, i);
+				}
+			}
+			flush();
+			int remainder = entities.size() % batchSize;
+			if (remainder != 0) {
+				detachBatch(results, results.size() - remainder, results.size() - 1);
+			}
+			return results;
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> List<T> mergeImpl(List<T> entities) {
-		if (isEmpty(entities)) {
-			return emptyList();
-		}
-		List<T> results = new ArrayList<>();
-		for (int i = 0, length = entities.size(); i < length; i++) {
-			T entity = entities.get(i);
-			Objects.requireNonNull(entity, "entity cannot be null");
-			try {
-				// 每批第一条前先做一次 IN 预热(评审报告 P1-9): 把本批 id 对应的实体
-				// 一次性读进持久化上下文, 后续 em.merge 命中已管理实例, 不再逐条 SELECT。
-				// 200 条的 SELECT 次数从 200 降到批数级别。
-				if (i % batchSize == 0) {
-					prewarmForMerge(entities, i, Math.min(i + batchSize, length));
-				}
-				results.add(em().merge(entity));
-			} catch (Throwable e) {
-				String msg = format("Entity: {0}", JsonUtils.toPrettyJson(entity));
-				log.error(msg, e);
-				throw new PersistenceException(e);
-			}
-			if (i > 0 && ((i + 1) % batchSize == 0)) {
-				flush();
-				// 每批 flush 后把受管副本逐出持久化上下文(I-12 同族): 与 persist(List)
-				// 一致, 防止大批量 merge 时受管实例线性膨胀占满堆。
-				detachBatch(results, i + 1 - batchSize, i);
-			}
-		}
-		flush();
-		int remainder = entities.size() % batchSize;
-		if (remainder != 0) {
-			detachBatch(results, results.size() - remainder, results.size() - 1);
-		}
-		return results;
 	}
 
 	/** 把 results[from..to] 的受管合并副本逐出持久化上下文 */
@@ -438,7 +426,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 		}
 	}
 
-	public <T> T doSave(T entity) {
+	private <T> T doSave(T entity) {
 		Objects.requireNonNull(entity, "entity cannot be null");
 		/*
 		 * 找到主键字段, 原来按照字段名称来找, 固定找"id"字段, 但实际开发可能主键字段不叫id, 而叫xxx_id
@@ -447,7 +435,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 		Field idField = ReflectionUtils.findFirstFieldWithAnnotation(entity.getClass(), Id.class);
 		Object id = ReflectionUtils.getFieldValue(idField, entity);
 		if (id == null) {
-			persistImpl(entity);
+			doPersist(entity);
 			return entity;
 		} else {
 			try {
@@ -469,7 +457,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 		}
 	}
 
-	public <T> List<T> doSave(List<T> entities) {
+	private <T> List<T> doSave(List<T> entities) {
 		if (isEmpty(entities)) {
 			return emptyList();
 		}
@@ -508,20 +496,16 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> List<T> save(Set<T> entities) {
 		try {
-			return doSave(entities);
+			if (isEmpty(entities)) {
+				return emptyList();
+			}
+			// 评审 deleg_d5016c35 N3: 直接转交 List 实现, 批量预热/每批 flush+detach
+			// 只维护一处(旧实现自带一份循环, 没有预热, 带主键的 save(Set) 仍是 N+1,
+			// 与 README "带主键的批量 save/merge 每批一条 IN 预热" 的说法不符)
+			return doSave(new ArrayList<>(entities));
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> List<T> doSave(Set<T> entities) {
-		if (isEmpty(entities)) {
-			return emptyList();
-		}
-		// 评审 deleg_d5016c35 N3: 直接转交 List 实现, 批量预热/每批 flush+detach
-		// 只维护一处(旧实现自带一份循环, 没有预热, 带主键的 save(Set) 仍是 N+1,
-		// 与 README "带主键的批量 save/merge 每批一条 IN 预热" 的说法不符)
-		return doSave(new ArrayList<>(entities));
 	}
 
 	/**
@@ -532,22 +516,18 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> void delete(T entity) {
 		try {
-			deleteImpl(entity);
+			Objects.requireNonNull(entity, "entity cannot be null");
+			try {
+				em().remove(entity);
+			}catch (EntityNotFoundException e) {
+				throw new com.awesomecopilot.common.lang.exception.EntityNotFoundException("要删除的记录不存在",  e);
+			}
+			catch (Throwable e) {
+				log.error("", e);
+				throw e;
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T> void deleteImpl(T entity) {
-		Objects.requireNonNull(entity, "entity cannot be null");
-		try {
-			em().remove(entity);
-		}catch (EntityNotFoundException e) {
-			throw new com.awesomecopilot.common.lang.exception.EntityNotFoundException("要删除的记录不存在",  e);
-		}
-		catch (Throwable e) {
-			log.error("", e);
-			throw e;
 		}
 	}
 
@@ -559,23 +539,19 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> void delete(List<T> entities) {
 		try {
-			deleteImpl(entities);
+			Objects.requireNonNull(entities, "entity cannot be null");
+			try {
+				for (T t : entities) {
+					if (t != null) {
+						em().remove(t);
+					}
+				}
+			} catch (Throwable e) {
+				log.error("", e);
+				throw e;
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T> void deleteImpl(List<T> entities) {
-		Objects.requireNonNull(entities, "entity cannot be null");
-		try {
-			for (T t : entities) {
-				if (t != null) {
-					em().remove(t);
-				}
-			}
-		} catch (Throwable e) {
-			log.error("", e);
-			throw e;
 		}
 	}
 
@@ -728,35 +704,37 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 	private <T> void deleteByPKBulk(Class<T> entityClass, Collection<?> ids) {
 		try {
-			deleteByPKBulkImpl(entityClass, ids);
+			if (ids.isEmpty()) {
+				return;
+			}
+			List<?> idList = ids.stream().distinct().collect(toList());
+			String idAttribute = resolveIdAttributeName(entityClass);
+			CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
+
+			for (int i = 0; i < idList.size(); i += batchSize) {
+				List<?> batch = idList.subList(i, Math.min(i + batchSize, idList.size()));
+				if (logicalDeleteSpec(entityClass) != null) {
+					// 字段存在性守卫走 logicalDeleteSpec(评审2 P1-6): 全局开关开着但该实体没有
+					// deleted 字段时 root.get(字段) 会抛 PathElementException, 退回物理删除
+					CriteriaUpdate<T> criteriaUpdate = criteriaBuilder.createCriteriaUpdate(entityClass);
+					Root<T> root = criteriaUpdate.from(entityClass);
+					//按字段实际类型写"已删除"值(Boolean->true, int/Integer->1), 不再硬编码 true
+					criteriaUpdate.set(root.get(logicalDeleteField), resolveDeletedValue(entityClass));
+					criteriaUpdate.where(root.get(idAttribute).in(batch));
+					em().createQuery(criteriaUpdate).executeUpdate();
+				} else {
+					if (logicalDeleteEnabled) {
+						log.warn("实体 {} 没有逻辑删除字段 '{}', deleteByPK 本次按物理删除执行",
+							entityClass.getName(), logicalDeleteField);
+					}
+					CriteriaDelete<T> criteriaDelete = criteriaBuilder.createCriteriaDelete(entityClass);
+					Root<T> root = criteriaDelete.from(entityClass);
+					criteriaDelete.where(root.get(idAttribute).in(batch));
+					em().createQuery(criteriaDelete).executeUpdate();
+				}
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	private <T> void deleteByPKBulkImpl(Class<T> entityClass, Collection<?> ids) {
-		if (ids.isEmpty()) {
-			return;
-		}
-		List<?> idList = ids.stream().distinct().collect(toList());
-		String idAttribute = resolveIdAttributeName(entityClass);
-		CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
-
-		for (int i = 0; i < idList.size(); i += batchSize) {
-			List<?> batch = idList.subList(i, Math.min(i + batchSize, idList.size()));
-			if (logicalDeleteEnabled) {
-				CriteriaUpdate<T> criteriaUpdate = criteriaBuilder.createCriteriaUpdate(entityClass);
-				Root<T> root = criteriaUpdate.from(entityClass);
-				//按字段实际类型写"已删除"值(Boolean->true, int/Integer->1), 不再硬编码 true
-				criteriaUpdate.set(root.get(logicalDeleteField), resolveDeletedValue(entityClass));
-				criteriaUpdate.where(root.get(idAttribute).in(batch));
-				em().createQuery(criteriaUpdate).executeUpdate();
-			} else {
-				CriteriaDelete<T> criteriaDelete = criteriaBuilder.createCriteriaDelete(entityClass);
-				Root<T> root = criteriaDelete.from(entityClass);
-				criteriaDelete.where(root.get(idAttribute).in(batch));
-				em().createQuery(criteriaDelete).executeUpdate();
-			}
 		}
 	}
 
@@ -770,22 +748,18 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T, PK extends Serializable> T get(Class<T> clazz, PK id) {
 		try {
-			return getImpl(clazz, id);
+			Objects.requireNonNull(id, "id cannot be null");
+			if (log.isDebugEnabled()) {
+				log.debug("Try to find " + clazz.getName() + " by id " + id);
+			}
+			try {
+				return em().find(clazz, id);
+			} catch (Throwable e) {
+				log.error("", e);
+				throw new EntityOperationException(e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T, PK extends Serializable> T getImpl(Class<T> clazz, PK id) {
-		Objects.requireNonNull(id, "id cannot be null");
-		if (log.isDebugEnabled()) {
-			log.debug("Try to find " + clazz.getName() + " by id " + id);
-		}
-		try {
-			return em().find(clazz, id);
-		} catch (Throwable e) {
-			log.error("", e);
-			throw new EntityOperationException(e);
 		}
 	}
 
@@ -793,35 +767,31 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T, PK extends Serializable> List<T> getMulti(Class<T> clazz, PK... ids) {
 		try {
-			return getMultiImpl(clazz, ids);
+			Objects.requireNonNull(ids, "ids cannot be null");
+			// ==========核心兼容逻辑：拦截 long[] 被封装成单个元素的场景==========
+			Object[] targetIds = ids;
+			// 兼容 int[] 原生数组
+			if (ids.length == 1 && ids[0] instanceof int[]) {
+				int[] arr = (int[]) ids[0];
+				targetIds = Arrays.stream(arr).boxed().toArray(Integer[]::new);
+			}
+			// 兼容 long[] 原生数组
+			else if (ids.length == 1 && ids[0] instanceof long[]) {
+				long[] arr = (long[]) ids[0];
+				targetIds = Arrays.stream(arr).boxed().toArray(Long[]::new);
+			}
+			if (log.isDebugEnabled()) {
+				log.debug("Try to find " + clazz.getName() + " by ids " + ids);
+			}
+			try {
+				Session session = em().unwrap(Session.class);
+				return session.byMultipleIds(clazz).multiLoad(targetIds);
+			} catch (Throwable e) {
+				log.error("", e);
+				throw new EntityOperationException(e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T, PK extends Serializable> List<T> getMultiImpl(Class<T> clazz, PK... ids) {
-		Objects.requireNonNull(ids, "ids cannot be null");
-		// ==========核心兼容逻辑：拦截 long[] 被封装成单个元素的场景==========
-		Object[] targetIds = ids;
-		// 兼容 int[] 原生数组
-		if (ids.length == 1 && ids[0] instanceof int[]) {
-			int[] arr = (int[]) ids[0];
-			targetIds = Arrays.stream(arr).boxed().toArray(Integer[]::new);
-		}
-		// 兼容 long[] 原生数组
-		else if (ids.length == 1 && ids[0] instanceof long[]) {
-			long[] arr = (long[]) ids[0];
-			targetIds = Arrays.stream(arr).boxed().toArray(Long[]::new);
-		}
-		if (log.isDebugEnabled()) {
-			log.debug("Try to find " + clazz.getName() + " by ids " + ids);
-		}
-		try {
-			Session session = em().unwrap(Session.class);
-			return session.byMultipleIds(clazz).multiLoad(targetIds);
-		} catch (Throwable e) {
-			log.error("", e);
-			throw new EntityOperationException(e);
 		}
 	}
 
@@ -845,110 +815,102 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T, PK extends Serializable> List<T> getMulti(Class<T> clazz, List<PK> ids) {
 		try {
-			return getMultiImpl(clazz, ids);
+			Objects.requireNonNull(ids, "ids cannot be null");
+			if (log.isDebugEnabled()) {
+				log.debug("Try to find " + clazz.getName() + " by ids " + ids);
+			}
+			try {
+				Session session = em().unwrap(Session.class);
+				return session.byMultipleIds(clazz).multiLoad(ids);
+			} catch (Throwable e) {
+				log.error("", e);
+				throw new EntityOperationException(e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T, PK extends Serializable> List<T> getMultiImpl(Class<T> clazz, List<PK> ids) {
-		Objects.requireNonNull(ids, "ids cannot be null");
-		if (log.isDebugEnabled()) {
-			log.debug("Try to find " + clazz.getName() + " by ids " + ids);
-		}
-		try {
-			Session session = em().unwrap(Session.class);
-			return session.byMultipleIds(clazz).multiLoad(ids);
-		} catch (Throwable e) {
-			log.error("", e);
-			throw new EntityOperationException(e);
 		}
 	}
 
 	@Override
 	public <T, PK extends Serializable> List<T> listByIds(Class<T> entityClass, PK... ids) {
 		try {
-			return listByIdsImpl(entityClass, ids);
+			Objects.requireNonNull(ids, "ids cannot be null");
+			log.debug("Try to find " + entityClass.getName() + " by ids " + ids);
+			try {
+				List<PK> distinctIds = asList(ids).stream().distinct().collect(toList());
+				Session session = em().unwrap(Session.class);
+				List<T> entities = session.byMultipleIds(entityClass).multiLoad(distinctIds);
+				return entities.stream().filter(Objects::nonNull).collect(toList());
+			} catch (Throwable e) {
+				log.error("", e);
+				throw new EntityOperationException(e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T, PK extends Serializable> List<T> listByIdsImpl(Class<T> entityClass, PK... ids) {
-		Objects.requireNonNull(ids, "ids cannot be null");
-		log.debug("Try to find " + entityClass.getName() + " by ids " + ids);
-		try {
-			List<PK> distinctIds = asList(ids).stream().distinct().collect(toList());
-			Session session = em().unwrap(Session.class);
-			List<T> entities = session.byMultipleIds(entityClass).multiLoad(distinctIds);
-			return entities.stream().filter(Objects::nonNull).collect(toList());
-		} catch (Throwable e) {
-			log.error("", e);
-			throw new EntityOperationException(e);
 		}
 	}
 
 	@Override
 	public <T, PK extends Serializable> List<T> listByIds(Class<T> entityClass, List<PK> ids) {
 		try {
-			return listByIdsImpl(entityClass, ids);
+			Objects.requireNonNull(ids, "ids cannot be null");
+			log.debug("Try to find " + entityClass.getName() + " by ids " + ids);
+			try {
+				List<PK> distinctIds = ids.stream().distinct().collect(toList());
+				Session session = em().unwrap(Session.class);
+				List<T> entities = session.byMultipleIds(entityClass).multiLoad(distinctIds);
+				return entities.stream().filter(Objects::nonNull).collect(toList());
+			} catch (Throwable e) {
+				log.error("", e);
+				throw new EntityOperationException(e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T, PK extends Serializable> List<T> listByIdsImpl(Class<T> entityClass, List<PK> ids) {
-		Objects.requireNonNull(ids, "ids cannot be null");
-		log.debug("Try to find " + entityClass.getName() + " by ids " + ids);
-		try {
-			List<PK> distinctIds = ids.stream().distinct().collect(toList());
-			Session session = em().unwrap(Session.class);
-			List<T> entities = session.byMultipleIds(entityClass).multiLoad(distinctIds);
-			return entities.stream().filter(Objects::nonNull).collect(toList());
-		} catch (Throwable e) {
-			log.error("", e);
-			throw new EntityOperationException(e);
 		}
 	}
 
 	@Override
 	public <T, PK extends Serializable> T find(Class<T> clazz, PK id) {
 		try {
-			return findImpl(clazz, id);
+			CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
+			CriteriaQuery<T> criteriaQuery = criteriaBuilder.createQuery(clazz);
+			Root<T> root = criteriaQuery.from(clazz);
+			String idAttribute = resolveIdAttributeName(clazz);
+			jakarta.persistence.criteria.Predicate idPredicate =
+					criteriaBuilder.equal(root.get(idAttribute), id);
+			if (logicalDeleteEnabled) {
+				jakarta.persistence.criteria.Predicate deletedPredicate = criteriaBuilder.equal(
+						root.get(logicalDeleteField), resolveNotDeletedValue(clazz));
+				criteriaQuery.select(root).where(idPredicate, deletedPredicate).distinct(true);
+			} else {
+				criteriaQuery.select(root).where(idPredicate).distinct(true);
+			}
+			TypedQuery<T> query = em().createQuery(criteriaQuery);
+			if (hibernateUseQueryCache) {
+				query.setHint(HINT_QUERY_CACHE, true);
+			}
+			List<T> results = query.getResultList();
+			if (results.isEmpty()) {
+				return null;
+			}
+			return results.get(0);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
 	}
 
-	public <T, PK extends Serializable> T findImpl(Class<T> clazz, PK id) {
-		CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
-		CriteriaQuery<T> criteriaQuery = criteriaBuilder.createQuery(clazz);
-		Root<T> root = criteriaQuery.from(clazz);
-		String idAttribute = resolveIdAttributeName(clazz);
-		jakarta.persistence.criteria.Predicate idPredicate =
-				criteriaBuilder.equal(root.get(idAttribute), id);
-		if (logicalDeleteEnabled) {
-			jakarta.persistence.criteria.Predicate deletedPredicate = criteriaBuilder.equal(
-					root.get(logicalDeleteField), resolveNotDeletedValue(clazz));
-			criteriaQuery.select(root).where(idPredicate, deletedPredicate).distinct(true);
-		} else {
-			criteriaQuery.select(root).where(idPredicate).distinct(true);
-		}
-		TypedQuery<T> query = em().createQuery(criteriaQuery);
-		if (hibernateUseQueryCache) {
-			query.setHint(HINT_QUERY_CACHE, true);
-		}
-		List<T> results = query.getResultList();
-		if (results.isEmpty()) {
-			return null;
-		}
-		return results.get(0);
-	}
-
 	@Override
 	public <T> List<T> findList(Class<T> entityClass, String propertyName, Object value) {
 		try {
-			return findListImpl(entityClass, propertyName, value);
+			Objects.requireNonNull(propertyName, "propertyName cannot be null!");
+			JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
+			if (value == null) {
+				jpaCriteriaQuery.isNull(propertyName);
+			} else {
+				jpaCriteriaQuery.eq(propertyName, value);
+			}
+
+			return jpaCriteriaQuery.list();
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
@@ -989,18 +951,6 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 
 
-	public <T> List<T> findListImpl(Class<T> entityClass, String propertyName, Object value) {
-		Objects.requireNonNull(propertyName, "propertyName cannot be null!");
-		JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
-		if (value == null) {
-			jpaCriteriaQuery.isNull(propertyName);
-		} else {
-			jpaCriteriaQuery.eq(propertyName, value);
-		}
-
-		return jpaCriteriaQuery.list();
-	}
-
 
 	@Override
 	public SqlQueryBuilder query(String sqlOrQueryName) {
@@ -1028,30 +978,31 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public CriteriaQueryBuilder query(Class entityClass) {
 		Object[] spec = logicalDeleteSpec(entityClass);
-		return new CriteriaQueryBuilder(entityManager, entityManagerFactory, entityClass,
+		// 评审2 P1-7: 传 JpaDao 自己的 ThreadLocal holder——begin() 手动事务开在它上面,
+		// builder 共用同一个连接才能看见未提交写入、deleteBy().execute() 才有事务可用
+		// 复审问题②: 传 this::entityManagerHolder 现取入口而不是 holder 快照——commit()
+		// 会 remove ThreadLocal 里的 holder, 之后 begin() 装的是全新 holder;
+		// 攥着旧快照的 builder 跨 commit 复用会在重建的无事务连接上查询, 结果错且不报错
+		return new CriteriaQueryBuilder(this::entityManagerHolder, entityClass,
 				spec == null ? null : (String) spec[0], spec == null ? null : spec[1]);
 	}
 
 	@Override
 	public <T> T findOne(Class<T> entityClass, String propertyName, Object value) {
 		try {
-			return findOneImpl(entityClass, propertyName, value);
+			JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
+			if (value == null) {
+				jpaCriteriaQuery.isNull(propertyName);
+			} else {
+				jpaCriteriaQuery.eq(propertyName, value);
+			}
+			// 评审报告 M-4: 旧实现全量 list() 再 get(0), 命中 N 条就把 N 条全拉进内存再丢弃
+			jpaCriteriaQuery.limit(1);
+			List<T> resultList = jpaCriteriaQuery.list();
+			return resultList.isEmpty() ? null : resultList.get(0);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> T findOneImpl(Class<T> entityClass, String propertyName, Object value) {
-		JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
-		if (value == null) {
-			jpaCriteriaQuery.isNull(propertyName);
-		} else {
-			jpaCriteriaQuery.eq(propertyName, value);
-		}
-		// 评审报告 M-4: 旧实现全量 list() 再 get(0), 命中 N 条就把 N 条全拉进内存再丢弃
-		jpaCriteriaQuery.limit(1);
-		List<T> resultList = jpaCriteriaQuery.list();
-		return resultList.isEmpty() ? null : resultList.get(0);
 	}
 
 	/**
@@ -1062,30 +1013,26 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> T findUnique(Class<T> entityClass, String propertyName, Object value) {
 		try {
-			return findUniqueImpl(entityClass, propertyName, value);
+			JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
+			if (value == null) {
+				jpaCriteriaQuery.isNull(propertyName);
+			} else {
+				jpaCriteriaQuery.eq(propertyName, value);
+			}
+			jpaCriteriaQuery.limit(2);
+			List<T> resultList = jpaCriteriaQuery.list();
+			if (resultList.isEmpty()) {
+				return null;
+			}
+			if (resultList.size() > 1) {
+				throw new jakarta.persistence.NonUniqueResultException(
+						"findUnique 条件命中至少 2 条(已截断), 实体: " + entityClass.getName()
+								+ ", 属性: " + propertyName + "=" + value + "; 若确需多条取一请用 findOne()");
+			}
+			return resultList.get(0);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> T findUniqueImpl(Class<T> entityClass, String propertyName, Object value) {
-		JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
-		if (value == null) {
-			jpaCriteriaQuery.isNull(propertyName);
-		} else {
-			jpaCriteriaQuery.eq(propertyName, value);
-		}
-		jpaCriteriaQuery.limit(2);
-		List<T> resultList = jpaCriteriaQuery.list();
-		if (resultList.isEmpty()) {
-			return null;
-		}
-		if (resultList.size() > 1) {
-			throw new jakarta.persistence.NonUniqueResultException(
-					"findUnique 条件命中至少 2 条(已截断), 实体: " + entityClass.getName()
-							+ ", 属性: " + propertyName + "=" + value + "; 若确需多条取一请用 findOne()");
-		}
-		return resultList.get(0);
 	}
 
 	/**
@@ -1099,7 +1046,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			} else {
 				jpaCriteriaQuery.eq(propertyName, value);
 			}
-			// 评审报告 M-4: 与 findOneImpl 同, 带 1 行限制, 不全量拉
+			// 评审报告 M-4: 与 doFindOne 同, 带 1 行限制, 不全量拉
 			jpaCriteriaQuery.limit(1);
 			List<T> resultList = jpaCriteriaQuery.list();
 			return resultList.isEmpty() ? null : resultList.get(0);
@@ -1111,93 +1058,81 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T, PK extends Serializable> Optional<T> findOne(Class<T> clazz, PK id) {
 		try {
-			return findOneImpl(clazz, id);
+			CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
+			CriteriaQuery<T> criteriaQuery = criteriaBuilder.createQuery(clazz);
+			Root<T> root = criteriaQuery.from(clazz);
+			String idAttribute = resolveIdAttributeName(clazz);
+			jakarta.persistence.criteria.Predicate idPredicate =
+					criteriaBuilder.equal(root.get(idAttribute), id);
+			// 评审报告 P0-7: findOne(Class,PK) 与 doFind 用同一组过滤条件, 默认过滤逻辑删除记录
+			// (独立评审 F2: 走 logicalDeleteSpec 判定, 实体无该字段时不加谓词)
+			Object[] findOneSpec = logicalDeleteSpec(clazz);
+			if (findOneSpec != null) {
+				criteriaQuery.select(root)
+						.where(idPredicate, criteriaBuilder.equal(root.get((String) findOneSpec[0]), findOneSpec[1]))
+						.distinct(true);
+			} else {
+				criteriaQuery.select(root).where(idPredicate).distinct(true);
+			}
+			TypedQuery<T> query = em().createQuery(criteriaQuery);
+			if (hibernateUseQueryCache) {
+				query.setHint(HINT_QUERY_CACHE, true);
+			}
+			List<T> results = query.getResultList();
+			if (results.isEmpty()) {
+				return Optional.ofNullable(null);
+			}
+			return Optional.ofNullable(results.get(0));
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T, PK extends Serializable> Optional<T> findOneImpl(Class<T> clazz, PK id) {
-		CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
-		CriteriaQuery<T> criteriaQuery = criteriaBuilder.createQuery(clazz);
-		Root<T> root = criteriaQuery.from(clazz);
-		String idAttribute = resolveIdAttributeName(clazz);
-		jakarta.persistence.criteria.Predicate idPredicate =
-				criteriaBuilder.equal(root.get(idAttribute), id);
-		// 评审报告 P0-7: findOne(Class,PK) 与 findImpl 用同一组过滤条件, 默认过滤逻辑删除记录
-		// (独立评审 F2: 走 logicalDeleteSpec 判定, 实体无该字段时不加谓词)
-		Object[] findOneSpec = logicalDeleteSpec(clazz);
-		if (findOneSpec != null) {
-			criteriaQuery.select(root)
-					.where(idPredicate, criteriaBuilder.equal(root.get((String) findOneSpec[0]), findOneSpec[1]))
-					.distinct(true);
-		} else {
-			criteriaQuery.select(root).where(idPredicate).distinct(true);
-		}
-		TypedQuery<T> query = em().createQuery(criteriaQuery);
-		if (hibernateUseQueryCache) {
-			query.setHint(HINT_QUERY_CACHE, true);
-		}
-		List<T> results = query.getResultList();
-		if (results.isEmpty()) {
-			return Optional.ofNullable(null);
-		}
-		return Optional.ofNullable(results.get(0));
 	}
 
 	@Override
 	public <T, PK extends Serializable> T load(Class<T> entityClass, PK id) {
 		try {
-			return loadImpl(entityClass, id);
+			try {
+				T reference = em().getReference(entityClass, id);
+				/*
+				 * 无 Spring 事务且不在 begin() 手动事务中时, 本次终端调用结束即释放自建 EM,
+				 * 懒代理会因失去 Session 而在访问属性时抛 LazyInitializationException。
+				 * 这里立即初始化, 保证返回值脱离 EM 仍可用（语义上向 get() 靠拢）;
+				 * 事务内不初始化, 保持懒加载原语义。记录不存在时会在此抛 EntityNotFoundException,
+				 * 比延迟到属性访问时才报错更可预期。
+				 */
+				if (!isInSpringTransaction() && !entityManagerHolder().hasActiveLocalTransaction()) {
+					org.hibernate.Hibernate.initialize(reference);
+				}
+				return reference;
+			} catch (Throwable e) {
+				log.error("", e);
+				throw new EntityOperationException(e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public <T, PK extends Serializable> T loadImpl(Class<T> entityClass, PK id) {
-		try {
-			T reference = em().getReference(entityClass, id);
-			/*
-			 * 无 Spring 事务且不在 begin() 手动事务中时, 本次终端调用结束即释放自建 EM,
-			 * 懒代理会因失去 Session 而在访问属性时抛 LazyInitializationException。
-			 * 这里立即初始化, 保证返回值脱离 EM 仍可用（语义上向 get() 靠拢）;
-			 * 事务内不初始化, 保持懒加载原语义。记录不存在时会在此抛 EntityNotFoundException,
-			 * 比延迟到属性访问时才报错更可预期。
-			 */
-			if (!isInSpringTransaction() && !entityManagerHolder().hasActiveLocalTransaction()) {
-				org.hibernate.Hibernate.initialize(reference);
-			}
-			return reference;
-		} catch (Throwable e) {
-			log.error("", e);
-			throw new EntityOperationException(e);
 		}
 	}
 
 	@Override
 	public <T> List<T> findAll(Class<T> entityClass) {
 		try {
-			return findAllImpl(entityClass);
+			var criteriaBuilder = em().getCriteriaBuilder();
+			CriteriaQuery<T> criteriaQuery = criteriaBuilder.createQuery(entityClass);
+			var root = criteriaQuery.from(entityClass);
+			// 评审报告 P0-7: findAll 是列表查询主入口, 默认必须过滤逻辑删除记录
+			// (独立评审 F2: 走 logicalDeleteSpec 判定, 实体无该字段时不加谓词)
+			Object[] spec = logicalDeleteSpec(entityClass);
+			if (spec != null) {
+				criteriaQuery.where(criteriaBuilder.equal(root.get((String) spec[0]), spec[1]));
+			}
+			TypedQuery<T> query = em().createQuery(criteriaQuery);
+			if (hibernateUseQueryCache) {
+				query.setHint(HINT_QUERY_CACHE, true);
+			}
+			return query.getResultList();
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> List<T> findAllImpl(Class<T> entityClass) {
-		var criteriaBuilder = em().getCriteriaBuilder();
-		CriteriaQuery<T> criteriaQuery = criteriaBuilder.createQuery(entityClass);
-		var root = criteriaQuery.from(entityClass);
-		// 评审报告 P0-7: findAll 是列表查询主入口, 默认必须过滤逻辑删除记录
-		// (独立评审 F2: 走 logicalDeleteSpec 判定, 实体无该字段时不加谓词)
-		Object[] spec = logicalDeleteSpec(entityClass);
-		if (spec != null) {
-			criteriaQuery.where(criteriaBuilder.equal(root.get((String) spec[0]), spec[1]));
-		}
-		TypedQuery<T> query = em().createQuery(criteriaQuery);
-		if (hibernateUseQueryCache) {
-			query.setHint(HINT_QUERY_CACHE, true);
-		}
-		return query.getResultList();
 	}
 
 
@@ -1215,20 +1150,16 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> List<T> findIn(Class<T> entityClass, final String propertyName, Collection<?> values) {
 		try {
-			return findInImpl(entityClass, propertyName, values);
+			return doFindIn(entityClass, propertyName, values, false);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
 	}
 
-	public <T> List<T> findInImpl(Class<T> entityClass, final String propertyName, Collection<?> values) {
-		return findInImpl(entityClass, propertyName, values, false);
-	}
-
 	/**
 	 * 评审报告 P0-7(独立评审 F7): 逃生门重载, 过滤统一走 filteredFrom 规格(不再两套实现)
 	 */
-	public <T> List<T> findInImpl(Class<T> entityClass, final String propertyName, Collection<?> values,
+	private <T> List<T> doFindIn(Class<T> entityClass, final String propertyName, Collection<?> values,
 	                             boolean includeDeleted) {
 		Objects.requireNonNull(propertyName);
 		if (isEmpty(values)) {
@@ -1242,7 +1173,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	public <T> List<T> findIn(Class<T> entityClass, final String propertyName, Collection<?> values,
 	                        boolean includeDeleted) {
 		try {
-			return findInImpl(entityClass, propertyName, values, includeDeleted);
+			return doFindIn(entityClass, propertyName, values, includeDeleted);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
@@ -1250,40 +1181,31 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 	public <T, E> List<T> findIn(Class<T> entityClass, String propertyName, E[] values) {
 		try {
-			return findInImpl(entityClass, propertyName, values);
+			boolean includeDeleted = false;
+			Objects.requireNonNull(propertyName);
+			if (values == null || values.length == 0) {
+				return new ArrayList<>();
+			}
+			JPACriteriaQuery<T> jpaCriteriaQuery = JPACriteriaQuery.from(entityClass, em(), hibernateUseQueryCache)
+					.in(propertyName, asList(values));
+			applyLogicalDeleteFilter(jpaCriteriaQuery, entityClass, includeDeleted);
+			return jpaCriteriaQuery.list();
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T, E> List<T> findInImpl(Class<T> entityClass, String propertyName, E[] values) {
-		boolean includeDeleted = false;
-		Objects.requireNonNull(propertyName);
-		if (values == null || values.length == 0) {
-			return new ArrayList<>();
-		}
-		JPACriteriaQuery<T> jpaCriteriaQuery = JPACriteriaQuery.from(entityClass, em(), hibernateUseQueryCache)
-				.in(propertyName, asList(values));
-		applyLogicalDeleteFilter(jpaCriteriaQuery, entityClass, includeDeleted);
-		return jpaCriteriaQuery.list();
 	}
 
 	@Override
 	public <T> List<T> findBetween(Class<T> entityClass, String propertyName, LocalDateTime begin,
 	                               LocalDateTime end) {
 		try {
-			return findBetweenImpl(entityClass, propertyName, begin, end);
+			return doFindBetween(entityClass, propertyName, begin, end, false);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
 	}
 
-	public <T> List<T> findBetweenImpl(Class<T> entityClass, String propertyName, LocalDateTime begin,
-	                               LocalDateTime end) {
-		return findBetweenImpl(entityClass, propertyName, begin, end, false);
-	}
-
-	public <T> List<T> findBetweenImpl(Class<T> entityClass, String propertyName, LocalDateTime begin,
+	private <T> List<T> doFindBetween(Class<T> entityClass, String propertyName, LocalDateTime begin,
 	                               LocalDateTime end, boolean includeDeleted) {
 		Objects.requireNonNull(propertyName);
 		if (begin == null && end == null) {
@@ -1297,7 +1219,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	public <T> List<T> findBetween(Class<T> entityClass, String propertyName, LocalDateTime begin,
 	                               LocalDateTime end, boolean includeDeleted) {
 		try {
-			return findBetweenImpl(entityClass, propertyName, begin, end, includeDeleted);
+			return doFindBetween(entityClass, propertyName, begin, end, includeDeleted);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
@@ -1306,17 +1228,13 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> List<T> findBetween(Class<T> entityClass, String propertyName, Long begin, Long end) {
 		try {
-			return findBetweenImpl(entityClass, propertyName, begin, end);
+			return doFindBetween(entityClass, propertyName, begin, end, false);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
 	}
 
-	public <T> List<T> findBetweenImpl(Class<T> entityClass, String propertyName, Long begin, Long end) {
-		return findBetweenImpl(entityClass, propertyName, begin, end, false);
-	}
-
-	public <T> List<T> findBetweenImpl(Class<T> entityClass, String propertyName, Long begin, Long end,
+	private <T> List<T> doFindBetween(Class<T> entityClass, String propertyName, Long begin, Long end,
 	                                   boolean includeDeleted) {
 		Objects.requireNonNull(propertyName);
 		Objects.requireNonNull(begin);
@@ -1329,7 +1247,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	public <T> List<T> findBetween(Class<T> entityClass, String propertyName, Long begin, Long end,
 	                               boolean includeDeleted) {
 		try {
-			return findBetweenImpl(entityClass, propertyName, begin, end, includeDeleted);
+			return doFindBetween(entityClass, propertyName, begin, end, includeDeleted);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
@@ -1339,17 +1257,13 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> List<T> findIsNull(Class<T> entityClass, String propertyName) {
 		try {
-			return findIsNullImpl(entityClass, propertyName);
+			Objects.requireNonNull(propertyName, "propertyName cannot be null!");
+			JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
+			jpaCriteriaQuery.isNull(propertyName);
+			return jpaCriteriaQuery.list();
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> List<T> findIsNullImpl(Class<T> entityClass, String propertyName) {
-		Objects.requireNonNull(propertyName, "propertyName cannot be null!");
-		JPACriteriaQuery<T> jpaCriteriaQuery = filteredFrom(entityClass);
-		jpaCriteriaQuery.isNull(propertyName);
-		return jpaCriteriaQuery.list();
 	}
 
 	/**
@@ -1376,48 +1290,45 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 	@Override
 	public CriteriaDeleteBuilder deleteBy(Class entityClass) {
-		return new CriteriaDeleteBuilder(entityManager, entityManagerFactory, entityClass);
+		// 评审2 P1-7: 同上, 复用 ThreadLocal holder(手动事务 deleteBy().execute() 修复)
+		return new CriteriaDeleteBuilder(this::entityManagerHolder, entityClass);
 	}
 
 	@Override
 	public <T> boolean ifExists(Class<T> entityClass, String propertyName, Object value) {
 		try {
-			return ifExistsImpl(entityClass, propertyName, value);
+			CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
+
+			CriteriaQuery<Boolean> query = criteriaBuilder.createQuery(Boolean.class);
+			query.from(entityClass);
+			query.select(criteriaBuilder.literal(true));
+
+			Subquery<T> subquery = query.subquery(entityClass);
+			Root<T> subRootEntity = subquery.from(entityClass);
+			subquery.select(subRootEntity);
+
+			Path<?> attributePath = subRootEntity.get(propertyName);
+			jakarta.persistence.criteria.Predicate predicate = criteriaBuilder.equal(attributePath,
+					criteriaBuilder.literal(value));
+			// 评审 P0-7(独立评审 F6): 存在性判断与 findList 用同一组过滤条件,
+			// 否则已删除记录会让 ifExists 返回 true 而列表查不到
+			Object[] spec = logicalDeleteSpec(entityClass);
+			if (spec != null) {
+				predicate = criteriaBuilder.and(predicate,
+						criteriaBuilder.equal(subRootEntity.get((String) spec[0]), spec[1]));
+			}
+			subquery.where(predicate);
+			query.where(criteriaBuilder.exists(subquery));
+
+			TypedQuery<Boolean> typedQuery = em().createQuery(query);
+			List<Boolean> results = typedQuery.getResultList();
+			if (results.isEmpty()) {
+				return false;
+			}
+			return results.get(0);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> boolean ifExistsImpl(Class<T> entityClass, String propertyName, Object value) {
-		CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
-
-		CriteriaQuery<Boolean> query = criteriaBuilder.createQuery(Boolean.class);
-		query.from(entityClass);
-		query.select(criteriaBuilder.literal(true));
-
-		Subquery<T> subquery = query.subquery(entityClass);
-		Root<T> subRootEntity = subquery.from(entityClass);
-		subquery.select(subRootEntity);
-
-		Path<?> attributePath = subRootEntity.get(propertyName);
-		jakarta.persistence.criteria.Predicate predicate = criteriaBuilder.equal(attributePath,
-				criteriaBuilder.literal(value));
-		// 评审 P0-7(独立评审 F6): 存在性判断与 findList 用同一组过滤条件,
-		// 否则已删除记录会让 ifExists 返回 true 而列表查不到
-		Object[] spec = logicalDeleteSpec(entityClass);
-		if (spec != null) {
-			predicate = criteriaBuilder.and(predicate,
-					criteriaBuilder.equal(subRootEntity.get((String) spec[0]), spec[1]));
-		}
-		subquery.where(predicate);
-		query.where(criteriaBuilder.exists(subquery));
-
-		TypedQuery<Boolean> typedQuery = em().createQuery(query);
-		List<Boolean> results = typedQuery.getResultList();
-		if (results.isEmpty()) {
-			return false;
-		}
-		return results.get(0);
 	}
 
 	/**
@@ -1485,87 +1396,83 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> List<T> findList(String queryName, Map<String, Object> params, Class<T> clazz) {
 		try {
-			return findListImpl(queryName, params, clazz);
+			String rawQuery = null;
+			org.hibernate.query.Query<T> query = null;
+			Matcher matcher = SELECT_PATTERN.matcher(queryName);
+			if (matcher.find()) {
+				rawQuery = queryName; // 这就是一个完整的查询语句,而不是定义在xml中的查询语句名
+			} else {//表示queryName是定义在xml中的查询语句名
+				rawQuery = NamedQueryUtils.resolveNamedQueryString(em(), queryName);
+			}
+			StringBuilder queryString = new StringBuilder(rawQuery);
+
+
+			//建立context， 并放入数据
+			VelocityContext context = new VelocityContext();
+			context.put("StringUtils", StringUtils.class);
+			if (isNotEmpty(params)) {
+				for (String paramName : params.keySet()) {
+					context.put(paramName, params.get(paramName));
+				}
+			}
+			for (String contextName : classMap.keySet()) {
+				context.put(contextName, classMap.get(contextName));
+			}
+			//解析后数据的输出目标，java.io.Writer的子类
+			StringWriter sql = new StringWriter();
+			//进行解析
+			Velocity.evaluate(context, sql, queryName, queryString.toString());
+
+			String preParsedSQL = sql.toString();
+			String parsedSQL = preParsedSQL;
+			if (sqlAutofix) {
+				if (log.isDebugEnabled()) {
+					log.debug("未裁剪前解析得到的原生SQL: \n {}", preParsedSQL);
+				}
+				parsedSQL = SQLUtils.build(preParsedSQL);
+				if (log.isDebugEnabled()) {
+					log.debug("裁剪后解析得到的原生SQL: \n {}", parsedSQL);
+				}
+			}
+			query = em()
+					.createNativeQuery(parsedSQL)
+					.unwrap(org.hibernate.query.Query.class);
+			query.setResultTransformer(ResultTransformerFactory.getResultTransformer(HashUtils.sha256(parsedSQL), clazz,
+					hibernateQueryMode,
+					enumLookupProperties));
+
+			if (isNotEmpty(params)) {
+				/*
+				 * 绑参前先复制一份, 只清副本, 不动调用方传进来的 params。
+				 * 旧实现直接在 params 上删 null 键、把空集合改成字符串 "''", 调用方拿着
+				 * 同一个 map 再查第二次时参数已经残缺或被改样——这是个隐蔽的坑。
+				 * null 值的键要剔除(setProperties 碰到 null 会抛 NullPointerException);
+				 * 空 List/空数组原样绑定即可, Hibernate 会生成恒假条件, 查询返回 0 行。
+				 */
+				Map<String, Object> bindParams = new HashMap<>(params);
+				bindParams.entrySet().removeIf(entry -> entry.getValue() == null);
+				query.setProperties(bindParams);
+			}
+
+			List<T> resultList;
+			try {
+				resultList = query.getResultList();
+			} catch (Throwable e) {
+				String msg = format("\nFailed to get resultlist from query\n{0}\n Parameters\n{1}",
+						sql,
+						JsonUtils.toJson(params));
+				log.error(msg, e);
+				throw new SQLQueryException(msg, e);
+			} finally {
+				releaseEntityManagerIfIdle();
+			}
+
+			return resultList;
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
 	}
 
-	public <T> List<T> findListImpl(String queryName, Map<String, Object> params, Class<T> clazz) {
-		String rawQuery = null;
-		org.hibernate.query.Query<T> query = null;
-		Matcher matcher = SELECT_PATTERN.matcher(queryName);
-		if (matcher.find()) {
-			rawQuery = queryName; // 这就是一个完整的查询语句,而不是定义在xml中的查询语句名
-		} else {//表示queryName是定义在xml中的查询语句名
-			rawQuery = NamedQueryUtils.resolveNamedQueryString(em(), queryName);
-		}
-		StringBuilder queryString = new StringBuilder(rawQuery);
-
-
-		//建立context， 并放入数据
-		VelocityContext context = new VelocityContext();
-		context.put("StringUtils", StringUtils.class);
-		if (isNotEmpty(params)) {
-			for (String paramName : params.keySet()) {
-				context.put(paramName, params.get(paramName));
-			}
-		}
-		for (String contextName : classMap.keySet()) {
-			context.put(contextName, classMap.get(contextName));
-		}
-		//解析后数据的输出目标，java.io.Writer的子类
-		StringWriter sql = new StringWriter();
-		//进行解析
-		Velocity.evaluate(context, sql, queryName, queryString.toString());
-
-		String preParsedSQL = sql.toString();
-		String parsedSQL = preParsedSQL;
-		if (sqlAutofix) {
-			if (log.isDebugEnabled()) {
-				log.debug("未裁剪前解析得到的原生SQL: \n {}", preParsedSQL);
-			}
-			parsedSQL = SQLUtils.build(preParsedSQL);
-			if (log.isDebugEnabled()) {
-				log.debug("裁剪后解析得到的原生SQL: \n {}", parsedSQL);
-			}
-		}
-		query = em()
-				.createNativeQuery(parsedSQL)
-				.unwrap(org.hibernate.query.Query.class);
-		query.setResultTransformer(ResultTransformerFactory.getResultTransformer(HashUtils.sha256(parsedSQL), clazz,
-				hibernateQueryMode,
-				enumLookupProperties));
-
-		if (isNotEmpty(params)) {
-			/*
-			 * 绑参前先复制一份, 只清副本, 不动调用方传进来的 params。
-			 * 旧实现直接在 params 上删 null 键、把空集合改成字符串 "''", 调用方拿着
-			 * 同一个 map 再查第二次时参数已经残缺或被改样——这是个隐蔽的坑。
-			 * null 值的键要剔除(setProperties 碰到 null 会抛 NullPointerException);
-			 * 空 List/空数组原样绑定即可, Hibernate 会生成恒假条件, 查询返回 0 行。
-			 */
-			Map<String, Object> bindParams = new HashMap<>(params);
-			bindParams.entrySet().removeIf(entry -> entry.getValue() == null);
-			query.setProperties(bindParams);
-		}
-
-		List<T> resultList;
-		try {
-			resultList = query.getResultList();
-		} catch (Throwable e) {
-			String msg = format("\nFailed to get resultlist from query\n{0}\n Parameters\n{1}",
-					sql,
-					JsonUtils.toJson(params));
-			log.error(msg, e);
-			throw new SQLQueryException(msg, e);
-		} finally {
-			releaseEntityManagerIfIdle();
-		}
-
-		return resultList;
-	}
-	
 	@Override
 	public <T> List<T> findRawList(String queryName, String propertyName, Object value) {
 		Map<String, Object> params = new HashMap<>();
@@ -1576,19 +1483,15 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T> int deleteIn(Class<T> entityClass, String propertyName, Collection<?> values) {
 		try {
-			return deleteInImpl(entityClass, propertyName, values);
+			CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
+			CriteriaDelete<T> criteriaDelete = criteriaBuilder.createCriteriaDelete(entityClass);
+			Root<T> root = criteriaDelete.from(entityClass);
+			criteriaDelete.where(root.get(propertyName).in(values));
+
+			return em().createQuery(criteriaDelete).executeUpdate();
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> int deleteInImpl(Class<T> entityClass, String propertyName, Collection<?> values) {
-		CriteriaBuilder criteriaBuilder = em().getCriteriaBuilder();
-		CriteriaDelete<T> criteriaDelete = criteriaBuilder.createCriteriaDelete(entityClass);
-		Root<T> root = criteriaDelete.from(entityClass);
-		criteriaDelete.where(root.get(propertyName).in(values));
-
-		return em().createQuery(criteriaDelete).executeUpdate();
 	}
 
 	@Override
@@ -1606,85 +1509,69 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public <T, PK extends Serializable> List<T> ensureMultiEntityExists(Class<T> entityClass, PK... ids) {
 		try {
-			return ensureMultiEntityExistsImpl(entityClass, ids);
+			Session session = em().unwrap(Session.class);
+			MultiIdentifierLoadAccess<T> multiIdentifierLoadAccess = session.byMultipleIds(entityClass);
+			List<T> entities = multiIdentifierLoadAccess.multiLoad(ids);
+			if (entities.size() != ids.length) {
+				throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName(),
+						ids));
+			}
+			for (T entity : entities) {
+				if (entity == null) {
+					throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName()
+							, ids));
+				}
+			}
+			return entities;
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T, PK extends Serializable> List<T> ensureMultiEntityExistsImpl(Class<T> entityClass, PK... ids) {
-		Session session = em().unwrap(Session.class);
-		MultiIdentifierLoadAccess<T> multiIdentifierLoadAccess = session.byMultipleIds(entityClass);
-		List<T> entities = multiIdentifierLoadAccess.multiLoad(ids);
-		if (entities.size() != ids.length) {
-			throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName(),
-					ids));
-		}
-		for (T entity : entities) {
-			if (entity == null) {
-				throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName()
-						, ids));
-			}
-		}
-		return entities;
 	}
 
 	@Override
 	public <T, PK extends Serializable> List<T> ensureMultiEntityExists(Class<T> entityClass, List<PK> ids) {
 		try {
-			return ensureMultiEntityExistsImpl(entityClass, ids);
+			requireNonNull(ids, "ids cannot be null!");
+			Session session = em().unwrap(Session.class);
+			MultiIdentifierLoadAccess<T> multiIdentifierLoadAccess = session.byMultipleIds(entityClass);
+			List<T> entities = multiIdentifierLoadAccess.multiLoad(ids);
+			if (entities.size() != ids.size()) {
+				throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName(),
+						ids));
+			}
+			for (T entity : entities) {
+				if (entity == null) {
+					throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName()
+							, ids));
+				}
+			}
+			return entities;
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T, PK extends Serializable> List<T> ensureMultiEntityExistsImpl(Class<T> entityClass, List<PK> ids) {
-		requireNonNull(ids, "ids cannot be null!");
-		Session session = em().unwrap(Session.class);
-		MultiIdentifierLoadAccess<T> multiIdentifierLoadAccess = session.byMultipleIds(entityClass);
-		List<T> entities = multiIdentifierLoadAccess.multiLoad(ids);
-		if (entities.size() != ids.size()) {
-			throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName(),
-					ids));
-		}
-		for (T entity : entities) {
-			if (entity == null) {
-				throw new EntityNotFoundException(format("Unable to find {0} with id {1}", entityClass.getSimpleName()
-						, ids));
-			}
-		}
-		return entities;
 	}
 
 	@Override
 	public <T> void detach(T entity) {
 		try {
-			detachImpl(entity);
+			requireNonNull(entity, "entity cannot be null!");
+			em().detach(entity);
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> void detachImpl(T entity) {
-		requireNonNull(entity, "entity cannot be null!");
-		em().detach(entity);
 	}
 
 	@Override
 	public <T> void detach(List<T> entities) {
 		try {
-			detachImpl(entities);
+			requireNonNull(entities, "entities cannot be null!");
+			entities.forEach((entity) -> {
+				requireNonNull(entity);
+				em().detach(entity);
+			});
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-	}
-
-	public <T> void detachImpl(List<T> entities) {
-		requireNonNull(entities, "entities cannot be null!");
-		entities.forEach((entity) -> {
-			requireNonNull(entity);
-			em().detach(entity);
-		});
 	}
 
 	@Override
@@ -1722,59 +1609,55 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public int execute(String queryName, Map<String, Object> params) {
 		try {
-			return executeImpl(queryName, params);
-		} finally {
-			releaseEntityManagerIfIdle();
-		}
-	}
-
-	public int executeImpl(String queryName, Map<String, Object> params) {
-		String rawQuery = null;
-		org.hibernate.query.Query<Integer> query = null;
-		if (isSqlStatement(queryName)) {
-			rawQuery = queryName;
-		} else {
-			rawQuery = NamedQueryUtils.resolveNamedQueryString(em(), queryName);
-		}
-
-		//建立context， 并放入数据  
-		VelocityContext context = new VelocityContext();
-		context.put("StringUtils", StringUtils.class);
-		if (isNotEmpty(params)) {
-			for (String paramName : params.keySet()) {
-				context.put(paramName, params.get(paramName));
+			String rawQuery = null;
+			org.hibernate.query.Query<Integer> query = null;
+			if (isSqlStatement(queryName)) {
+				rawQuery = queryName;
+			} else {
+				rawQuery = NamedQueryUtils.resolveNamedQueryString(em(), queryName);
 			}
-		}
-		for (String contextName : classMap.keySet()) {
-			context.put(contextName, classMap.get(contextName));
-		}
-		//解析后数据的输出目标，java.io.Writer的子类  
-		StringWriter sql = new StringWriter();
-		//进行解析  
-		Velocity.evaluate(context, sql, queryName, rawQuery);
 
-		String parsedSQL = sql.toString();
-		query = em().createNativeQuery(parsedSQL)
-				.unwrap(org.hibernate.query.Query.class);
+			//建立context， 并放入数据  
+			VelocityContext context = new VelocityContext();
+			context.put("StringUtils", StringUtils.class);
+			if (isNotEmpty(params)) {
+				for (String paramName : params.keySet()) {
+					context.put(paramName, params.get(paramName));
+				}
+			}
+			for (String contextName : classMap.keySet()) {
+				context.put(contextName, classMap.get(contextName));
+			}
+			//解析后数据的输出目标，java.io.Writer的子类  
+			StringWriter sql = new StringWriter();
+			//进行解析  
+			Velocity.evaluate(context, sql, queryName, rawQuery);
 
-		if (isNotEmpty(params)) {
-			//空集合不再偷换成字符串 "''": 直接绑空 List, DELETE/UPDATE 里的 IN 条件恒假,
-			//影响 0 行; 而 "''" 绑到数字列在 MySQL 上会报类型转换错误(报告 P1-10)
-			query.setProperties(params);
-		}
+			String parsedSQL = sql.toString();
+			query = em().createNativeQuery(parsedSQL)
+					.unwrap(org.hibernate.query.Query.class);
 
-		try {
-			return query.executeUpdate();
-		} catch (Throwable e) {
-			String msg = format("\nFailed to get resultlist from query\n{0}\n Parameters\n{1}!",
-					sql,
-					JsonUtils.toJson(params));
-			log.error(msg, e);
-			throw new SQLQueryException(msg, e);
+			if (isNotEmpty(params)) {
+				//空集合不再偷换成字符串 "''": 直接绑空 List, DELETE/UPDATE 里的 IN 条件恒假,
+				//影响 0 行; 而 "''" 绑到数字列在 MySQL 上会报类型转换错误(报告 P1-10)
+				query.setProperties(params);
+			}
+
+			try {
+				return query.executeUpdate();
+			} catch (Throwable e) {
+				String msg = format("\nFailed to get resultlist from query\n{0}\n Parameters\n{1}!",
+						sql,
+						JsonUtils.toJson(params));
+				log.error(msg, e);
+				throw new SQLQueryException(msg, e);
+			} finally {
+				releaseEntityManagerIfIdle();
+			}
+
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
-
 	}
 
 	@Override
@@ -1972,57 +1855,53 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 	private <T> List<T> query4RawList(String queryName, Map<String, Object> params) {
 		try {
-			return query4RawListImpl(queryName, params);
+			String queryString = null;
+			org.hibernate.query.Query<?> query = null;
+			Matcher matcher = SELECT_PATTERN.matcher(queryName);
+			if (matcher.find()) {
+				queryString = queryName; // 这就是一个完整的查询语句,而不是定义在xml中的查询语句名
+			} else {
+				queryString = NamedQueryUtils.resolveNamedQueryString(em(), queryName);
+			}
+			//建立context， 并放入数据
+			VelocityContext context = new VelocityContext();
+			if (isNotEmpty(params)) {
+				for (String paramName : params.keySet()) {
+					context.put(paramName, params.get(paramName));
+				}
+			}
+			for (String contextName : classMap.keySet()) {
+				context.put(contextName, classMap.get(contextName));
+			}
+			//解析后数据的输出目标，java.io.Writer的子类
+			StringWriter sql = new StringWriter();
+			//进行解析
+			Velocity.evaluate(context, sql, queryName, queryString);
+			queryString = sql.toString();
+
+			query = em()
+					.createNativeQuery(queryString)
+					.unwrap(org.hibernate.query.Query.class);
+
+			if (hibernateUseQueryCache) {
+				query.setHint(HINT_QUERY_CACHE, true);
+			}
+
+			if (isNotEmpty(params)) {
+				query.setProperties(params);
+			}
+			try {
+				return (List<T>) query.getResultList();
+			} catch (Throwable e) {
+				String msg = format("Execute raw SQL query[{0}] with parameter[{1}] failed!", queryString,
+						JsonUtils.toJson(params));
+				throw new RawSQLQueryException(msg, e);
+			}
 		} finally {
 			releaseEntityManagerIfIdle();
 		}
 	}
 
-	private <T> List<T> query4RawListImpl(String queryName, Map<String, Object> params) {
-		String queryString = null;
-		org.hibernate.query.Query<?> query = null;
-		Matcher matcher = SELECT_PATTERN.matcher(queryName);
-		if (matcher.find()) {
-			queryString = queryName; // 这就是一个完整的查询语句,而不是定义在xml中的查询语句名
-		} else {
-			queryString = NamedQueryUtils.resolveNamedQueryString(em(), queryName);
-		}
-		//建立context， 并放入数据
-		VelocityContext context = new VelocityContext();
-		if (isNotEmpty(params)) {
-			for (String paramName : params.keySet()) {
-				context.put(paramName, params.get(paramName));
-			}
-		}
-		for (String contextName : classMap.keySet()) {
-			context.put(contextName, classMap.get(contextName));
-		}
-		//解析后数据的输出目标，java.io.Writer的子类
-		StringWriter sql = new StringWriter();
-		//进行解析
-		Velocity.evaluate(context, sql, queryName, queryString);
-		queryString = sql.toString();
-
-		query = em()
-				.createNativeQuery(queryString)
-				.unwrap(org.hibernate.query.Query.class);
-
-		if (hibernateUseQueryCache) {
-			query.setHint(HINT_QUERY_CACHE, true);
-		}
-
-		if (isNotEmpty(params)) {
-			query.setProperties(params);
-		}
-		try {
-			return (List<T>) query.getResultList();
-		} catch (Throwable e) {
-			String msg = format("Execute raw SQL query[{0}] with parameter[{1}] failed!", queryString,
-					JsonUtils.toJson(params));
-			throw new RawSQLQueryException(msg, e);
-		}
-	}
-	
 	// 在JpaDao类中添加清理方法
 	public void cleanupEntityManager() {
 		EntityManagerHolder holder = entityManagerHolderThreadLocal.get();
