@@ -16,7 +16,7 @@ import java.io.Writer;
  * 如果 param 与 compareValue 相等(用 equals 判断), 输出第 3 参的 SQL 片段,
  * 否则输出第 4 参。第 3/4 参必须是字符串字面量。
  * <p>
- * 参数个数或类型不合法时抛 ParseErrorException, 消息里带模板名和行号——评审2 P2-2:
+ * 参数个数或类型不合法时抛 ParseErrorException, 消息里带模板名和行号:
  * 旧实现直接数组越界/类型转换异常, 从堆栈看不出是哪个模板写错了。
  * <p>
  * Copyright: Copyright (c) 2018-06-07 16:25
@@ -53,7 +53,7 @@ public class IfEqual extends Directive {
 	public boolean render(InternalContextAdapter context, Writer writer,
 			Node node) throws IOException, ResourceNotFoundException,
 			ParseErrorException, MethodInvocationException {
-		// 评审2 P2-2: 先校验参数——旧实现 3 参调用直接数组越界, 输出段传数字直接 ClassCastException,
+		// 先校验参数——旧实现 3 参调用直接数组越界, 输出段传数字直接 ClassCastException,
 		// 且堆栈里看不出是哪个模板
 		int num = node.jjtGetNumChildren();
 		if (num != 4) {

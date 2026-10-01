@@ -75,7 +75,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 	private CriteriaBuilder criteriaBuilder;
 
 	/**
-	 * 逻辑删除统一过滤(评审报告 P0-7): 非 null 时 list()/分页count 在
+	 * 逻辑删除统一过滤: 非 null 时 list()/分页count 在
 	 * fillUpCriterias 执行期用本查询自己的 criteriaBuilder 追加该谓词。
 	 * 只传字段名+值不传 Predicate, 避免跨 EntityManager 造谓词的未定义行为。
 	 */
@@ -144,7 +144,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 	}
 
 	/**
-	 * 相等（builder 链语义，评审2 P2-4）：value 为 null 或空串时<b>本条条件整条跳过</b>，
+	 * 相等（builder 链语义）：value 为 null 或空串时<b>本条条件整条跳过</b>，
 	 * 等于没加这个过滤（表单里“用户没填”的常见写法）。想查“字段为 NULL”请显式调 {@link #isNull(String)}；
 	 * 按空串做等值过滤做不到，这是有意设计，两条链的差异见 {@link com.awesomecopilot.orm.predicate.Predicates#eq}。
 	 *
@@ -162,7 +162,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 	}
 	
 	/**
-	 * 限制取几条记录; 传 null 清除(评审 deleg_df7e37a8 F3)。
+	 * 限制取几条记录; 传 null 清除。
 	 * findOne/findUnique 这类终结方法用完必须复位, 否则同一 builder/查询实例
 	 * 后续 findList() 会被残留的 limit(1) 污染成只返回 1 条。
 	 */
@@ -539,14 +539,14 @@ public class JPACriteriaQuery<T> implements Serializable {
 	}
 
 	public void setGroupBy(String groupBy) {
-		// 评审 deleg_df7e37a8 F6: groupBy 只作用于主查询, 分页 count 不带 groupBy
+		// groupBy 只作用于主查询, 分页 count 不带 groupBy
 		// ——分组查询 + findPage 同用时 totalCount 是行数而非组数。全模块当前无
 		// groupBy+分页 调用点, 暂不实现组数 count(需子查询包裹); 组合使用前须知晓此限制。
 		this.groupBy = groupBy;
 	}
 
 	/**
-	 * 关联集合上按属性 like 过滤(评审报告 I-10 配套 API)。
+	 * 关联集合上按属性 like 过滤。
 	 * <p>
 	 * 一对多集合 join 会让 SQL 行倍增(一个主表记录匹配 N 条子表记录出现 N 行),
 	 * 所以此方法同步做三件事: ①主查询与 count 查询<b>各自</b>创建 join 并添加条件
@@ -554,7 +554,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 	 * 的 countPredicates 注释就是历史教训); ②主查询实体去重(distinct);
 	 * ③分页 count 改用 countDistinct(见 list()), 保证 totalCount 与列表条数一致。
 	 * <p>
-	 * 注意(评审 deleg_df7e37a8 F7): join 为 INNER 语义——没有任何匹配子行的父
+	 * 注意: join 为 INNER 语义——没有任何匹配子行的父
 	 * 会被整行排除; 需要 LEFT JOIN"可选子集过滤"语义请另用 root.join(..., LEFT)
 	 * 手工构造。value 已含 % 时不再包装。
 	 *
@@ -588,7 +588,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 
 			// 获取总记录数
 			countQuery.where(allPredicates(countPredicates, countRoot));
-			// 设置SELECT子句（COUNT）。评审报告 I-10: 主查询 distinct(含 joinLike 自动加的
+			// 设置SELECT子句（COUNT）。主查询 distinct(含 joinLike 自动加的
 			// 去重)时 count 必须用 countDistinct, 否则按 join 后物理行统计, totalCount 偏大、页数算错。
 			if (criteriaQuery.isDistinct()) {
 				countQuery.select(criteriaBuilder.countDistinct(countRoot));

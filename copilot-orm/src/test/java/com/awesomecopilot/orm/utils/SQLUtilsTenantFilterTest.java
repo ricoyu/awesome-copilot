@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * SQLUtils.addDeleteTenantIdCondition 的 AST 级过滤回归（评估报告 P0-7 次因）。
+ * SQLUtils.addDeleteTenantIdCondition 的 AST 级过滤回归。
  * <p>
  * 原缺陷：
  * ① 追加的 deleted / tenant_id 条件不带表别名——join 两表都有 deleted 列时
@@ -121,7 +121,7 @@ class SQLUtilsTenantFilterTest {
 		assertTrue(out.contains("u.deleted"), "右表缺条件: " + out);
 	}
 	
-	// ===== 独立评审(deleg_344d236e)发现项的回归用例 =====
+	// ===== 追加回归用例 =====
 	
 	@Test
 	@DisplayName("F1: 原条件含 OR 时必须整体加括号, 过滤不许吃进 OR 分支")
@@ -176,7 +176,7 @@ class SQLUtilsTenantFilterTest {
 	}
 
 	@Test
-	@DisplayName("P2-3: DELETE 的 WHERE 子查询里的表也要追加租户/逻辑删除条件")
+	@DisplayName("DELETE 的 WHERE 子查询里的表也要追加租户/逻辑删除条件")
 	void deleteWhereSubqueryFiltered() {
 		String out = rewrite("delete from t1 where id in (select id from t2 where x = 1)");
 		assertTrue(out.contains("t1.deleted"), "主表缺条件: " + out);
@@ -185,7 +185,7 @@ class SQLUtilsTenantFilterTest {
 	}
 
 	@Test
-	@DisplayName("P2-3: UPDATE 的 WHERE 子查询同样递归过滤, 与 SELECT 路径一致")
+	@DisplayName("UPDATE 的 WHERE 子查询同样递归过滤, 与 SELECT 路径一致")
 	void updateWhereSubqueryFiltered() {
 		String out = rewrite("update t1 set name = 'a' where id in (select id from t2 where x = 1)");
 		assertTrue(out.contains("t2.deleted"), "子查询表 t2 缺 deleted 过滤: " + out);
@@ -193,7 +193,7 @@ class SQLUtilsTenantFilterTest {
 	}
 
 	@Test
-	@DisplayName("P2-3: 子查询已带过滤时不重复追加")
+	@DisplayName("子查询已带过滤时不重复追加")
 	void subqueryAlreadyFilteredNotDuplicated() {
 		String out = rewrite("delete from t1 where id in (select id from t2 where t2.deleted = 0 and t2.tenant_id = 42)");
 		int first = out.indexOf("t2.deleted");

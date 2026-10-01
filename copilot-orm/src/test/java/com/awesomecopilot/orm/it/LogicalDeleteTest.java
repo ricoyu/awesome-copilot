@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * 逻辑删除场景: logicalDeleteEnabled=true 时的行为。
  * <p>
  * 2026-09-24 起过滤已接入全部 criteria 查询入口(find/findAll/findList/findOne/findIn/
- * findBetween/findIsNull/query(Class) 构建器, 评审报告 P0-7); 本类保留"用原生 SQL 直接数
+ * findBetween/findIsNull/query(Class) 构建器); 本类保留"用原生 SQL 直接数
  * 物理记录"的写法作为物理层对照, 入口全覆盖的断言见 LogicalDeleteAllEntriesTest 与
  * LogicalDeleteIncludeDeletedTest。
  *

@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * EntityManagerHolder.closeIfNeeded() 的守卫回归（第三轮复审 deleg_d5016c35 R1）。
+ * EntityManagerHolder.closeIfNeeded() 的守卫回归。
  * <p>
  * 旧缺陷：closeIfNeeded 只认 Spring 事务，调用方 begin() 开启的本地事务它不认——
  * 一次终结读查询就会把持有活跃事务的 EntityManager rollback+close，写入被悄悄

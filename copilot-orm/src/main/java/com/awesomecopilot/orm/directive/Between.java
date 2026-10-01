@@ -21,7 +21,7 @@ import java.io.Writer;
  * <p>
  * 边界值除了 $var 引用, 也接受字面量(如 #between('price', 70, 100) 或 '2018-01-01'):
  * 字面量原样内联进 SQL(字符串值自动补引号); $var/${var}/$!var 引用转成命名绑定 :var。
- * 参数个数或类型不合法时抛 ParseErrorException, 消息里带模板名和行号——评审2 P2-2:
+ * 参数个数或类型不合法时抛 ParseErrorException, 消息里带模板名和行号:
  * 旧实现直接 NPE/数组越界/类型转换异常, 从堆栈看不出是哪个模板写错了。
  * <p>
  * Copyright: Copyright (c) 2018-06-07 16:25
@@ -46,7 +46,7 @@ public class Between extends Directive {
 			Node node) throws IOException, ResourceNotFoundException,
 			ParseErrorException, MethodInvocationException {
 		int num = node.jjtGetNumChildren();
-		// 评审2 P2-2: 先校验参数个数——旧实现直接 jjtGetChild(2), 两参调用数组越界
+		// 先校验参数个数——旧实现直接 jjtGetChild(2), 两参调用数组越界
 		if (num < 3 || num > 4) {
 			throw parseError(node, context,
 					"#between 需要 3 或 4 个参数(列名, 下界, 上界[, 连接符]), 实际 " + num + " 个");
@@ -63,7 +63,7 @@ public class Between extends Directive {
 		String operator = "AND";
 		if (num == 4) {
 			Object op = node.jjtGetChild(3).value(context);
-			// 评审2 P2-2: 旧实现 (String) 强转, 连接符传数字直接 ClassCastException
+			// 旧实现 (String) 强转, 连接符传数字直接 ClassCastException
 			if (!(op instanceof String)) {
 				throw parseError(node, context,
 							"#between 第 4 个参数(连接符)必须是字符串(如 'AND'/'OR'), 实际: "
@@ -73,7 +73,7 @@ public class Between extends Directive {
 		}
 		operator += " ";
 
-		// $var 引用转命名绑定 :var; 字面量按值内联。评审2 P2-2: 旧实现只认 $var——
+		// $var 引用转命名绑定 :var; 字面量按值内联。 旧实现只认 $var——
 		// 数字字面量的 literal() 为 null 直接 NPE, ${low} 会拼出 ":{low}" 非法绑定名
 		String left = boundExpression(node.jjtGetChild(1), leftValue);
 		String right = boundExpression(node.jjtGetChild(2), rightValue);
@@ -117,7 +117,7 @@ public class Between extends Directive {
 	}
 
 	private ParseErrorException parseError(Node node, InternalContextAdapter context, String detail) {
-		// 模板名+行号: 让"哪个模板哪一行写错了"直接可见(评审2 P2-2 的核心诉求)
+		// 模板名+行号: 让"哪个模板哪一行写错了"直接可见
 		return new ParseErrorException("Velocity 指令 #between 参数不合法: " + detail
 				+ " (模板: " + context.getCurrentTemplateName() + ", 行: " + node.getLine() + ")");
 	}

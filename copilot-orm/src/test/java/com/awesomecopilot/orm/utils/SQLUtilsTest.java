@@ -736,21 +736,21 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 评审2 P0-1: normalizeWhitespace 把换行折成空格后, `--` 行注释会把下一行的 WHERE
+	 * normalizeWhitespace 把换行折成空格后, `--` 行注释会把下一行的 WHERE
 	 * 条件并进注释里, 数据库端条件失效、查询范围悄悄扩大。期望: 注释与其结尾换行原样
 	 * 保留, 注释后面的条件仍在注释作用范围之外。
 	 */
 	@Test
 	@Order(55)
 	public void testLineCommentDoesNotSwallowFollowingCondition() {
-		// 评审2 P0-1 修复: 行注释整行删除(注释不影响查询结果), 其后的条件重新相接,
+		// 行注释整行删除(注释不影响查询结果), 其后的条件重新相接,
 		// 不会再有"换行被折成空格后条件并进注释"的空间
 		String out = build("select * from book where price > 10 -- SQL分页支持\n  and stock > 0");
 		assertEquals("select * from book where price > 10 and stock > 0", out);
 	}
 
 	/**
-	 * 评审2 P0-1 同族: MySQL 的 `#` 行注释同样按行生效, 折叠换行会把注释后面的条件并进注释里。
+	 * 行注释同族场景: MySQL 的 `#` 行注释同样按行生效, 折叠换行会把注释后面的条件并进注释里。
 	 */
 	@Test
 	@Order(56)
@@ -760,7 +760,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 评审2 P0-1 同族: 块注释里常是优化器 hint(如 Oracle 的加号提示),
+	 * 块注释同族场景: 块注释里常是优化器 hint(如 Oracle 的加号提示),
 	 * 其中出现的关键字/AND 不能被修复管线改写。
 	 */
 	@Test
@@ -795,7 +795,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(问题1)回归: 块注释在语句末尾——占位符不得被 trim 剥掉边界后以控制字符
+	 * 块注释在语句末尾——占位符不得被 trim 剥掉边界后以控制字符
 	 * 残骸泄漏进产物, 也不得被条件切分器当成一个独立条件而在前面补 and
 	 */
 	@Test
@@ -807,7 +807,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(问题1)回归: 块注释在语句开头——占位符前导哨兵被 trim 剥掉后
+	 * 块注释在语句开头——占位符前导哨兵被 trim 剥掉后
 	 * 会漏出裸数字+孤立哨兵(实测旧输出以 "0\u0002 " 开头), 注释本体丢失
 	 */
 	@Test
@@ -818,7 +818,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(问题1)回归: 块注释夹在两个条件之间——前后都不补 and, 注释归位
+	 * 块注释夹在两个条件之间——前后都不补 and, 注释归位
 	 */
 	@Test
 	@Order(62)
@@ -828,7 +828,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(问题2)回归: 反引号标识符里的 # 不是注释起点,
+	 * 反引号标识符里的 # 不是注释起点,
 	 * 整句不能被截断(旧实现把 # 后直到行尾全部丢弃, 条件无声消失)
 	 */
 	@Test
@@ -840,7 +840,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(问题2)回归: 双引号串里的 # 同样不是注释(MySQL 默认模式下双引号是字符串)
+	 * 双引号串里的 # 同样不是注释(MySQL 默认模式下双引号是字符串)
 	 */
 	@Test
 	@Order(64)
@@ -851,7 +851,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(问题4)回归: 行注释里的英文撇号不得把其后的引号配对搅乱——
+	 * 行注释里的英文撇号不得把其后的引号配对搅乱——
 	 * 注释整体先按词法识别, 注释内容不参与字符串配对
 	 */
 	@Test
@@ -863,7 +863,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(问题3)回归: 单独 \r 作行结束符(老 Mac/混合换行)时行注释也要正确止步,
+	 * 单独 \r 作行结束符(老 Mac/混合换行)时行注释也要正确止步,
 	 * 不得按"到文本结尾"把注释之后的全部语句丢弃
 	 */
 	@Test
@@ -874,7 +874,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 覆盖独立评审探针场景: 减号连写不后跟空白时不是注释,
+	 * 减号连写不后跟空白时不是注释,
 	 * a=-1--2 这类表达式不能被当注释截断
 	 */
 	@Test
@@ -896,7 +896,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审问题1 的总不变量: 无论注释形态多刁钻(未闭合块注释、开头/结尾块注释、
+	 * 注释处理的总不变量: 无论注释形态多刁钻(未闭合块注释、开头/结尾块注释、
 	 * 撇号行注释混合), 发给数据库的产物里不允许出现任何占位符哨兵/控制字符残骸
 	 */
 	@Test
@@ -920,7 +920,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 评审2 P1-3: MySQL 默认模式下 \' 是合法转义, 遮蔽器过去只认 ''(两个单引号),
+	 * MySQL 默认模式下 \' 是合法转义, 遮蔽器过去只认 ''(两个单引号),
 	 * 把被转义的引号当成字面量结束, 从这往后字符串边界全部错位——查询条件值被改写
 	 * 后才发给数据库, 语法合法、结果悄悄错。
 	 */
@@ -933,7 +933,7 @@ public class SQLUtilsTest {
 		assertFalse(out.contains("'it\\' and s'"), "旧缺陷形态(边界错位后拼出的怪值)不得出现: " + out);
 	}
 
-	/** 评审2 P1-3: \\ 是转义的反斜杠本身, 其后的引号仍是字面量结束。 */
+	/** \\ 是转义的反斜杠本身, 其后的引号仍是字面量结束。 */
 	@Test
 	@Order(71)
 	public void testDoubleBackslashBeforeQuoteStillClosesLiteral() {
@@ -941,7 +941,7 @@ public class SQLUtilsTest {
 		assertTrue(out.contains("and b = 'x'"), "路径值以双反斜杠结尾时后面条件必须完好: " + out);
 	}
 
-	/** 评审2 P1-3: \' 识别后, Oracle 风格 ''(两个单引号)转义不能退化。 */
+	/** \' 识别后, Oracle 风格 ''(两个单引号)转义不能退化。 */
 	@Test
 	@Order(72)
 	public void testOracleDoubleQuoteEscapeStillWorks() {
@@ -951,7 +951,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 评审2 P1-4: 反引号标识符是"原样保留大小写"的语法, 关键字小写规则不该把它改小写
+	 * 反引号标识符是"原样保留大小写"的语法, 关键字小写规则不该把它改小写
 	 * (Linux 上 lower_case_table_names=0 的 MySQL 会因此查不到表)。
 	 */
 	@Test
@@ -961,7 +961,7 @@ public class SQLUtilsTest {
 		assertTrue(out.contains("`ORDER`"), "反引号标识符大小写必须保留, 实际: " + out);
 	}
 
-	/** 评审2 P1-4: 反引号表名 + 需要修复的语句, 修复照常做, 标识符大小写照旧保留。 */
+	/** 反引号表名 + 需要修复的语句, 修复照常做, 标识符大小写照旧保留。 */
 	@Test
 	@Order(74)
 	public void testBacktickIdentifierCaseKeptWhileFixing() {
@@ -969,7 +969,7 @@ public class SQLUtilsTest {
 		assertTrue(out.contains("`Order` where name='rico'"), "补的 where 要有, 反引号大小写要留, 实际: " + out);
 	}
 
-	/** 评审2 P1-4: 反引号标识符内部的空格/关键字样文本不参与修复(它整体是一个标识符)。 */
+	/** 反引号标识符内部的空格/关键字样文本不参与修复(它整体是一个标识符)。 */
 	@Test
 	@Order(75)
 	public void testBacktickIdentifierInnerTextUntouched() {
@@ -978,7 +978,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 评审2 P2-1: 派生表 + as 别名 + 多余的 and ——旧实现直接放弃修复(原样返回坏 SQL),
+	 * 派生表 + as 别名 + 多余的 and ——旧实现直接放弃修复(原样返回坏 SQL),
 	 * 且修复失败时会比原样更错。允许两种正确结果: 修对, 或原样返回坏 SQL 交给数据库
 	 * 报语法错; 绝不接受"改得更错"(比如把别名挤掉、把条件拆开)。
 	 */
@@ -992,7 +992,7 @@ public class SQLUtilsTest {
 		assertFalse(out.contains("as x where and"), "要么修掉多余的 and, 要么别改: " + out);
 	}
 
-	/** 评审2 P2-1: 派生表 + 别名(无 as) + 多余的 and, 与上一条处理思路相同。 */
+	/** 派生表 + 别名(无 as) + 多余的 and, 与上一条处理思路相同。 */
 	@Test
 	@Order(77)
 	public void testDerivedTableAliasNoAsDanglingAnd() {
@@ -1002,7 +1002,7 @@ public class SQLUtilsTest {
 		assertFalse(out.contains(") where x where"), "别名不能被挤进条件区: " + out);
 	}
 
-	/** 评审2 P2-1: join 语句尾部多余 and, 修不掉就原样返回, 不许改得更错。 */
+	/** join 语句尾部多余 and, 修不掉就原样返回, 不许改得更错。 */
 	@Test
 	@Order(78)
 	public void testJoinTrailingAndNotMadeWorse() {
@@ -1016,7 +1016,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 评审2 P2-1 守卫: 修复器对"能修的形态"仍要能修——简单表 + 别名 + 多余的 and 是
+	 * 器对"能修的形态"仍要能修——简单表 + 别名 + 多余的 and 是
 	 * 原本就支持的场景, 新逻辑不许把它退化。
 	 */
 	@Test
@@ -1026,7 +1026,7 @@ public class SQLUtilsTest {
 		assertEquals("select * from t x where y = 1", out);
 	}
 
-	/** 评审2 P1-3 联动 P0-1: 字面量里的 \' 与注释符混在一起, 两边判定都不能错。 */
+	/** 字面量里的 \' 与注释符混在一起, 两边判定都不能错。 */
 	@Test
 	@Order(80)
 	public void testEscapeAndCommentMixed() {
@@ -1036,7 +1036,7 @@ public class SQLUtilsTest {
 		assertTrue(out.contains("and b = "), "行注释后的条件不能并进注释: " + out);
 	}
 
-	/** 评审2 P1-3: 含反斜杠转义但引号本来就不配对的输入, 不得把 SQL 改得更错。 */
+	/** 含反斜杠转义但引号本来就不配对的输入, 不得把 SQL 改得更错。 */
 	@Test
 	@Order(81)
 	public void testUnbalancedQuoteWithBackslashNoWorse() {
@@ -1048,7 +1048,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(第二轮)问题①：反引号列名遮蔽成占位符后，条件区扫描必须把它整体当
+	 * 反引号列名遮蔽成占位符后，条件区扫描必须把它整体当
 	 * 一个列名处理。回归形态：where `Order` = 1 and 曾产出 where `Order` and = 1（坏 SQL）。
 	 */
 	@Test
@@ -1075,7 +1075,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 独立评审(第二轮)问题④：maskComments 的双引号串分支要和单引号同款——MySQL 默认
+	 * maskComments 的双引号串分支要和单引号同款——MySQL 默认
 	 * 模式下 \" 是串内转义, 不能被当成串尾, 否则串尾之后的 -- 会被当行注释、条件消失。
 	 */
 	@Test
@@ -1087,7 +1087,7 @@ public class SQLUtilsTest {
 
 	@Test
 	@Order(86)
-	@DisplayName("P2-1收尾: 带别名表的语句末尾多余的 or 要删掉(此前命中别名+where提前返回, 整段不修)")
+	@DisplayName("带别名表的语句末尾多余的 or 要删掉(此前命中别名+where提前返回, 整段不修)")
 	void danglingOrAfterAliasedTableIsRemoved() {
 		String out = build("select * from t x where a = 1 or");
 		assertEquals("select * from t x where a = 1", out, "语句末尾多余的 or 应删除");
@@ -1095,7 +1095,7 @@ public class SQLUtilsTest {
 
 	@Test
 	@Order(87)
-	@DisplayName("P2-1收尾: as 别名表语句末尾多余的 and 同样要删")
+	@DisplayName("as 别名表语句末尾多余的 and 同样要删")
 	void danglingAndAfterAsAliasIsRemoved() {
 		String out = build("select * from t as x where a = 1 and");
 		assertEquals("select * from t as x where a = 1", out, "语句末尾多余的 and 应删除");
@@ -1103,7 +1103,7 @@ public class SQLUtilsTest {
 
 	@Test
 	@Order(88)
-	@DisplayName("P2-1收尾: union 分支末尾多余的 and 要删")
+	@DisplayName("union 分支末尾多余的 and 要删")
 	void danglingAndAfterUnionBranchIsRemoved() {
 		String out = build("select * from t where a = 1 union select * from u where b = 2 and");
 		assertEquals("select * from t where a = 1 union select * from u where b = 2", out,
@@ -1112,7 +1112,7 @@ public class SQLUtilsTest {
 
 	@Test
 	@Order(89)
-	@DisplayName("P2-1收尾: 派生表括号前多余的 and 要删")
+	@DisplayName("派生表括号前多余的 and 要删")
 	void danglingAndBeforeClosingParenIsRemoved() {
 		String out = build("select * from (select id from t where b = 2 and) as x where x.id > 0");
 		assertFalse(out.toLowerCase().matches(".*\\band\\s*\\).*"), "派生表括号前不应残留多余的 and: " + out);
@@ -1120,7 +1120,7 @@ public class SQLUtilsTest {
 
 	@Test
 	@Order(90)
-	@DisplayName("P2-1收尾: 派生表带别名且没有 where 时, 别名不能被当条件补出 where x(错误形态更隐蔽)")
+	@DisplayName("派生表带别名且没有 where 时, 别名不能被当条件补出 where x(错误形态更隐蔽)")
 	void aliasedDerivedTableWithoutWhereStaysClean() {
 		String out = build("select * from (select id from t) x");
 		assertFalse(out.contains("where x"), "别名 x 被当条件拼出 where x: " + out);
@@ -1130,9 +1130,9 @@ public class SQLUtilsTest {
 
 	@Test
 	@Order(91)
-	@DisplayName("P2-1独立评审M1: 表别名后跟 for update 的查询, 修复管线不能改坏后回退刷告警")
+	@DisplayName("表别名后跟 for update 的查询, 修复管线不能改坏后回退刷告警")
 	public void forUpdateWithAliasFixesSilently() {
-		// 独立评审探针实测: 旧代码把 `select * from t x for update` 改成
+		// 实测: 旧代码把 `select * from t x for update` 改成
 		// `select * from t where x for and update`(坏), 冒烟校验回退原文并打 WARN。
 		// 根因: fixWhereAnd 提前返回判断写的是 startsAfterAlias(..., "for ") 带尾空格,
 		// normalizeWhitespace 已把连续空白压成一个, 该判断永远为假。

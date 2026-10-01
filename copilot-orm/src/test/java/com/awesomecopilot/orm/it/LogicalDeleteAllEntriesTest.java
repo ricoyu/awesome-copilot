@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * 逻辑删除过滤的入口全覆盖回归（评估报告 P0-7 主因）。
+ * 逻辑删除过滤的入口全覆盖回归。
  * <p>
  * 原缺陷：applyLogicalDeleteFilter 只接在 find/findIn/findBetween 上，
  * findAll / findList / findOne(Class,PK) / findIsNull / query(Class) criteria builder

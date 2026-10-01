@@ -6,7 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * 集成测试用实体：验证 BaseEntityShowflakeSimple「只含 id 主键」的契约（评审2 P1-8）。
+ * 集成测试用实体：验证 BaseEntityShowflakeSimple「只含 id 主键」的契约。
  *
  * @author Rico Yu
  */

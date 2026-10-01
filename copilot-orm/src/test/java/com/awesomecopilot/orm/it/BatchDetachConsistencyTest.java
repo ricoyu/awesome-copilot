@@ -14,10 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 批量入口的返回对象语义一致性（独立评审 deleg_df7e37a8 发现 F2）。
+ * 批量入口的返回对象语义一致性。
  * <p>
  * 背景：persist(List) 从 P0-7 起就是"每批 flush 后逐个 detach"(BatchPersistTest
- * 断言锁定，防十万级批量写持久化上下文线性膨胀)；评审发现旧 save(List)/merge(List)
+ * 断言锁定，防十万级批量写持久化上下文线性膨胀)；旧save(List)/merge(List)
  * 不 detach，导致"单条 save 后改字段能落库、批量 save 后改字段无声丢失"的
  * 同名动词两种行为。本轮把 doSave(List)/merge(List) 补齐成与 persist(List)
  * 一致——代价是调用方在批量入口之后不能再靠脏检查落库，改数据必须重新
@@ -114,7 +114,7 @@ class BatchDetachConsistencyTest extends AbstractOrmIntegrationTest {
 		Book reread2 = seedEm.createQuery("select b from Book b where b.name='批量保存'", Book.class)
 				.getSingleResult();
 		assertEquals(3, reread2.getStock(),
-				"save(List) 之后改字段不落库——返回对象已游离, 与实现文档一致(评审 F2 统一语义)");
+				"save(List) 之后改字段不落库——返回对象已游离, 与实现文档一致");
 
 		// 正确姿势: 改完再 merge
 		reread2.setStock(88);

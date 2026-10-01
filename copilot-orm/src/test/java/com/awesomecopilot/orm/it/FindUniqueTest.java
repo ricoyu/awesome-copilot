@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * findUnique 行为回归（评审报告 M-4, 第二片: 唯一性显式校验）。
+ * findUnique 行为回归。
  * <p>
  * findOne 保留"多条取第一条"的旧兼容语义(M-4 第一片已给它加了 1 行 SQL 限制),
  * 本类验证新增的 findUnique 变体: 命中多条抛 NonUniqueResultException,

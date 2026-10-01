@@ -52,7 +52,7 @@ public class StringPredicate extends AbstractPredicate {
 		switch (compareMode) {
 		case EQ:
 			// null 值按 IS NULL 处理(predicate 链语义; builder 链 JPACriteriaQuery.eq 对 null 是
-			// 整条条件跳过, 两边相反——评审2 P2-4, 详见各自 eq 的 javadoc)
+			// 整条条件跳过, 两边相反, 详见各自 eq 的 javadoc)
 			return propertyValue != null
 					? criteriaBuilder.equal(path, propertyValue)
 					: criteriaBuilder.isNull(path);

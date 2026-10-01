@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 分页 count 与主查询 distinct 一致性回归（评审报告 I-10）。
+ * 分页 count 与主查询 distinct 一致性回归。
  * <p>
  * 缺陷场景：主查询 join 一对多集合(root.join("items"))并按关联表条件过滤时,
  * 一个主表记录匹配多条子表记录会在 SQL 结果里出现多行, 主查询靠 distinct(true)
@@ -91,7 +91,7 @@ class PagingCountDistinctTest extends AbstractOrmIntegrationTest {
 		assertEquals(2, results.size(), "join 匹配 4 行, 主查询去重后应剩 2 个货架(A、B)");
 		// 修复前: 手动 join 版实测 count=3(连条件都没进 count 查询) —— 缺陷复现点
 		assertEquals(2, page.getTotalCount(),
-				"totalCount 必须与去重后的列表条数一致(评审报告 I-10)");
+				"totalCount 必须与去重后的列表条数一致");
 		assertEquals(1, page.getTotalPages(), "2 条一页 10 条应为 1 页");
 		assertTrue(results.stream().noneMatch(s -> s.getName().equals("C架")),
 				"C架没有 2XX 商品, 不该出现");

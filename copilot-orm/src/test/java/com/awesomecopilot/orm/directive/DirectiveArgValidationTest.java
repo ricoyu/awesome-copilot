@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * #between / #ifEqual 指令的参数校验回归（评审2 P2-2）。
+ * #between / #ifEqual 指令的参数校验回归。
  * <p>
  * 原缺陷：参数写法稍有不合规（数字字面量、${var} 形式、参数个数不对、第4参传数字），
  * 渲染时抛 NPE / 数组越界 / 类型转换异常，堆栈里看不出是哪个模板哪一行，使用者排查动态 SQL
@@ -52,7 +52,7 @@ class DirectiveArgValidationTest {
 	}
 
 	@Test
-	@DisplayName("P2-2: #between 边界给数字字面量时按值内联, 不再 NPE")
+	@DisplayName("#between 边界给数字字面量时按值内联, 不再 NPE")
 	void betweenNumericLiteralsInlined() {
 		Map<String, Object> vars = new HashMap<>();
 		String out = render("brand.sql", "select * from book where 1=1 #between('price', 70, 100)", vars);
@@ -60,7 +60,7 @@ class DirectiveArgValidationTest {
 	}
 
 	@Test
-	@DisplayName("P2-2: #between 边界给 ${var} 形式时绑定名剥掉大括号")
+	@DisplayName("#between 边界给 ${var} 形式时绑定名剥掉大括号")
 	void betweenDollarBraceResolvesBindingName() {
 		Map<String, Object> vars = new HashMap<>();
 		vars.put("low", 10);
@@ -72,7 +72,7 @@ class DirectiveArgValidationTest {
 	}
 
 	@Test
-	@DisplayName("P2-2: #between 只给两个参数时抛带模板名和行号的 ParseErrorException")
+	@DisplayName("#between 只给两个参数时抛带模板名和行号的 ParseErrorException")
 	void betweenTooFewArgsThrowsParseError() {
 		Map<String, Object> vars = new HashMap<>();
 		vars.put("low", 10);
@@ -82,7 +82,7 @@ class DirectiveArgValidationTest {
 	}
 
 	@Test
-	@DisplayName("P2-2: #between 第4参(连接符)传数字时抛带模板名的 ParseErrorException")
+	@DisplayName("#between 第4参(连接符)传数字时抛带模板名的 ParseErrorException")
 	void betweenOperatorMustBeString() {
 		Map<String, Object> vars = new HashMap<>();
 		vars.put("low", 10);
@@ -93,7 +93,7 @@ class DirectiveArgValidationTest {
 	}
 
 	@Test
-	@DisplayName("P2-2: #ifEqual 输出段传数字时抛带模板名的 ParseErrorException")
+	@DisplayName("#ifEqual 输出段传数字时抛带模板名的 ParseErrorException")
 	void ifEqualOutputMustBeString() {
 		Map<String, Object> vars = new HashMap<>();
 		vars.put("status", 1);
@@ -103,7 +103,7 @@ class DirectiveArgValidationTest {
 	}
 
 	@Test
-	@DisplayName("P2-2: #ifEqual 只给三个参数时抛带模板名的 ParseErrorException(此前数组越界)")
+	@DisplayName("#ifEqual 只给三个参数时抛带模板名的 ParseErrorException(此前数组越界)")
 	void ifEqualTooFewArgsThrowsParseError() {
 		Map<String, Object> vars = new HashMap<>();
 		vars.put("status", 1);

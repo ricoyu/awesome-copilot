@@ -387,7 +387,7 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 		while (end < sql.length()) {
 			char c = sql.charAt(end);
 			if (Character.isWhitespace(c)) {
-				// 评审2 P1-5: 空白后先前瞻下一个词——for/lock/fetch 是 limit 之后的独立
+				// 空白后先前瞻下一个词——for/lock/fetch 是 limit 之后的独立
 				// 子句(锁语意), 不是 limit 表达式的部分, 停在这里保留它们;
 				// 旧实现逐字符删除到底, 'limit 10 for update' 的行锁子句被一起删掉且不报错
 				int w = end;
@@ -400,7 +400,7 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 				}
 				String nextWord = sql.substring(w, wEnd).toLowerCase(Locale.ROOT);
 				if (STOP_AFTER_LIMIT.contains(nextWord)) {
-					// 独立评审问题③: union/intersect/except 也是 limit 之后的独立子句,
+					// union/intersect/except 也是 limit 之后的独立子句,
 					// 停点名单不能只有 for/lock/fetch——否则 limit 10 union select ... 的
 					// union 分支被当 limit 表达式一路删到语句尾, 少查一半数据且不报错
 					break;
@@ -451,7 +451,7 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 				if (!this.orders.isEmpty()) {
 					wantedOrders.addAll(this.orders);
 				} else if (lastTopLevelSetOperator(rawQuery.toUpperCase(Locale.ROOT), rawQuery) < 0) {
-					// 独立评审问题③连带: 顶层 union 查询默认按 create_time 倒序是单表思路,
+					// 顶层 union 查询默认按 create_time 倒序是单表思路,
 					// 该列属于哪个分支、两边是否都有都不可知, 不再注入默认排序(显式给了排序仍照用户意图)
 					page.setOrder(DFAULT_ORDER);
 					wantedOrders.add(DFAULT_ORDER);
@@ -640,7 +640,7 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 			//已有最外层 ORDER BY: 把新字段用逗号追加进既有排序列表,
 			//插入点 = 既有排序段的末尾(下一个顶层 LIMIT/OFFSET/锁子句之前)。
 			//只有插入点后面紧跟着非空白字符时才补空格, 防止 "DESClimit" 粘连又不留多余尾空格
-			//复审问题③: 排序若归 set 运算整体管, 同样推进到最后一个分支的尾部子句之前
+			//排序若归 set 运算整体管, 同样推进到最后一个分支的尾部子句之前
 		int insertAt = tailPastSetOperators(upper, sql,
 			findTailClauseStart(upper, sql, topOrderByIdx + "ORDER BY".length()));
 			queryString.insert(insertAt, padIfNeeded(", " + clause, sql, insertAt));
@@ -649,7 +649,7 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 		//没有最外层 ORDER BY: 在尾部 LIMIT/OFFSET/FOR UPDATE 等子句之前插入整段
 		int insertAt = findTailClauseStart(upper, sql, 0);
 		/*
-		 * 独立评审问题③连带: 语句里有顶层 UNION/INTERSECT/EXCEPT 时, 最外层排序只能
+		 * 语句里有顶层 UNION/INTERSECT/EXCEPT 时, 最外层排序只能
 		 * 放在整条语句末尾(最后一个分支的尾部子句之前); 插在第一个分支后面是语法错误。
 		 */
 		insertAt = tailPastSetOperators(upper, sql, insertAt);
@@ -802,7 +802,7 @@ public class NativeSqlQueryBuilder implements SqlQueryBuilder {
 	/**
 	 * 顶层子句关键字: 出现在 ORDER BY 之后、不属于排序表达式本身, 遇到它们必须停
 	 */
-		/** limit 表达式扫描的词级停点名单(独立评审问题③补齐) */
+		/** limit 表达式扫描的词级停点名单 */
 	private static final java.util.Set<String> STOP_AFTER_LIMIT = java.util.Set.of(
 			"for", "lock", "fetch", "union", "intersect", "except");
 
@@ -811,7 +811,7 @@ private static final String[] TAIL_CLAUSES = {
 				"FETCH NEXT", "UNION", "INTERSECT", "EXCEPT"};
 
 	/**
-	 * 把排序插入点推进到最后一个顶层 set 操作符之后(复审问题③): 停点后面还有 set
+	 * 把排序插入点推进到最后一个顶层 set 操作符之后: 停点后面还有 set
 	 * 操作符, 说明排序还插在某个分支里面, 跨过最近的那个操作符(从它的词尾起)重找
 	 * 尾部子句, 循环到停点后面不再有操作符为止。第一分支自带 LIMIT 会先把停点挡在
 	 * 操作符前面, 所以判断基准是“停点之后还有没有操作符”, 而不是停点本身。

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 逻辑删除 includeDeleted 逃生门回归（评估报告 P0-7 修复的开关面）。
+ * 逻辑删除 includeDeleted 逃生门回归。
  * <p>
  * 默认过滤由 {@link LogicalDeleteAllEntriesTest} 覆盖；本类断言每个入口的
  * includeDeleted=true 能放行全部记录（含已删除）、=false/缺省与默认一致，

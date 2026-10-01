@@ -14,7 +14,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 评审2 P1-5/P1-6/P1-7/P1-8 的回归测试（先写测试跑出失败，再修生产代码）。
+ * 手动事务、删除守卫与主键契约的回归测试（先写测试跑出失败，再修生产代码）。
  *
  * @author Rico Yu
  */
@@ -32,7 +32,7 @@ class ManualTxAndGuardTest extends AbstractOrmIntegrationTest {
 		int affected = jpaDao.deleteBy(Book.class).eq("author", "周志明").execute();
 		jpaDao.commit();
 
-		assertEquals(1, affected, "条件命中 1 本（评审2 修复前该调用直接抛 TransactionRequiredException）");
+		assertEquals(1, affected, "条件命中 1 本（修复前该调用直接抛 TransactionRequiredException）");
 		assertEquals(before - 1, countBooks(), "删除应真实生效");
 	}
 
@@ -97,7 +97,7 @@ class ManualTxAndGuardTest extends AbstractOrmIntegrationTest {
 		assertEquals(1, builder.findList().size());
 		jpaDao.commit();
 		// commit 走 cleanupEntityManager 关掉旧 EM; 第二次使用必须经 holder 现取新 EM,
-		// 而不是拿着已关闭的旧引用(独立评审第二轮问题②)
+		// 而不是拿着已关闭的旧引用
 		List<Book> again = builder.findList();
 		assertEquals(1, again.size(), "跨事务复用 builder 应正常重开连接查询");
 	}
@@ -240,7 +240,7 @@ class ManualTxAndGuardTest extends AbstractOrmIntegrationTest {
 
 
 	@Test
-	@DisplayName("复审问题②: commit 后再 begin 的新事务里复用 builder, 必须还在新事务的连接上(读)")
+	@DisplayName("commit 后再 begin 的新事务里复用 builder, 必须还在新事务的连接上(读)")
 	void builderReuseAfterReBeginReadsNewTransaction() {
 		seedStandardBooks();
 		CriteriaQueryBuilder builder = jpaDao.query(Book.class).eq("author", "跨事务");
@@ -261,7 +261,7 @@ class ManualTxAndGuardTest extends AbstractOrmIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("复审问题②: commit 后再 begin 的新事务里复用 deleteBy builder, execute 必须进新事务(写)")
+	@DisplayName("commit 后再 begin 的新事务里复用 deleteBy builder, execute 必须进新事务(写)")
 	void deleteBuilderReuseAfterReBeginExecutesInNewTransaction() {
 		seedStandardBooks();
 		CriteriaDeleteBuilder db = jpaDao.deleteBy(Book.class).eq("author", "Brian");
@@ -281,7 +281,7 @@ class ManualTxAndGuardTest extends AbstractOrmIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("复审问题③: 顶层 union + 显式排序走分页, ORDER BY 必须落在整条语句末尾且数据库可执行")
+	@DisplayName("顶层 union + 显式排序走分页, ORDER BY 必须落在整条语句末尾且数据库可执行")
 	void unionWithExplicitOrderPageExecutes() {
 		seedStandardBooks();
 		com.awesomecopilot.common.lang.vo.Page page = new com.awesomecopilot.common.lang.vo.Page();

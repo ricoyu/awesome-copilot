@@ -11,7 +11,7 @@ import java.util.Objects;
 
 /**
  * 集成测试用实体: 复合主键(双 @Id + @IdClass)。用来验证批量 merge
- * 对复合主键实体不被"单列主键预热"误伤（评审 deleg_df7e37a8 F1）。
+ * 对复合主键实体不被"单列主键预热"误伤。
  *
  * @author Rico Yu
  */

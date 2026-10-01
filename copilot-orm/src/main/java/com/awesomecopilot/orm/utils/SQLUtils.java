@@ -82,11 +82,11 @@ public class SQLUtils {
 	 * 注释占位符哨兵字符, 与 LITERAL_MARK 区分两类遮蔽。
 	 * 必须是码位 > U+0020 的非空白字符: String.trim()/Character.isWhitespace 会剥掉
 	 * \u0000-\u0020, 用控制字符当哨兵时占位符在管线尾部会被 trim 削掉边界、
-	 * 展开后漏出裸数字+孤立哨兵(独立评审问题1)。私用区字符不撞任何 SQL 文本。
+	 * 展开后漏出裸数字+孤立哨兵。私用区字符不撞任何 SQL 文本。
 	 */
 	private static final char COMMENT_MARK = '\uE000';
 	/**
-	 * 反引号标识符整段占位符（评审2 P1-4）：``xxx`` 语法意思是“这个标识笯原样保留（含大小写）”，
+	 * 反引号标识符整段占位符：``xxx`` 语法意思是“这个标识笯原样保留（含大小写）”，
 	 * 不能被修复管线的小写化/替换改动。整段（连反引号）换成占位符，unmask 时厘样展开。
 	 * 也用私用区字符：正常 SQL/模板产物不含它，也不会被 trim/\s 处理。
 	 */
@@ -102,20 +102,20 @@ public class SQLUtils {
 		/*
 		 * ① 字符串字面量保护: 'xxx' 的内容(含其中的 select/from/and 等单词、多余空格)先换成
 		 * 占位符再进修复管线, 结尾还原。否则关键字小写/替换会改写字面量数据本身。
-		 * ①b 注释处理(评审2 P0-1): `--`/`#` 行注释的生效范围是"到本行行尾", 而管线的
+		 * ①b 注释处理: `--`/`#` 行注释的生效范围是"到本行行尾", 而管线的
 		 * normalizeWhitespace 会把换行折成空格——不先处理注释的话, 折叠后注释会把它后面的
 		 * WHERE 条件并进注释里, 发给数据库后条件失效、查询悄悄返回多余数据(README 示例
 		 * 模板就带 -- 行注释)。行注释整行删除(注释不影响查询结果, 语义等价);
 		 * 块注释常装优化器 hint, 不能丢——遮蔽为占位符, 修复产物在结尾原样展开。
 		 */
 		// 顺序: 先注释、后字面量。行注释整段删除后, 注释里的撇号(如 "don't")就
-		// 不会再干扰字面量的引号配对(独立评审问题4); maskComments 内部按引号区间
-		// 跳过, 值里的 '-- x' 也不会被误判成注释(独立评审问题2 的引号防护同理)。
+		// 不会再干扰字面量的引号配对; maskComments 内部按引号区间
+		// 跳过, 值里的 '-- x' 也不会被误判成注释。
 		List<String> comments = new ArrayList<>();
 		String masked = maskComments(rawSql, comments);
 		List<String> literals = new ArrayList<>();
 		masked = maskStringLiterals(masked, literals);
-		// ②c 反引号标识符整段遮蔽（评审2 P1-4）: 放在字面量之后——此时文本里已无 '...'段，反引号配对不会被值内容带歪
+		// ②c 反引号标识符整段遮蔽: 放在字面量之后——此时文本里已无 '...'段，反引号配对不会被值内容带歪
 		List<String> identifiers = new ArrayList<>();
 		masked = maskIdentifiers(masked, identifiers);
 		
@@ -158,7 +158,7 @@ public class SQLUtils {
 		result = lowercaseKeywords(result).replaceAll("\\s+", " ").trim();
 		
 		result = result.replaceAll("(?i)\\s+and\\s+and\\b\\s*", " and ");
-		// 评审2 P2-1 收尾: 模板最后一个 #if 渲染为空后, 句尾/子查询右括号前可能多余的 and/or。
+		// 模板最后一个 #if 渲染为空后, 句尾/子查询右括号前可能多余的 and/or。
 		// 合法语法里 and/or 后面必须还有条件, 所以这两种形态删了不会误伤; 递归处理子查询时
 		// 同样经过本方法, `... and)` 里的多余连接词也一并清掉。
 		result = result.replaceAll("(?i)\\s+(and|or)\\s*$", "")
@@ -195,7 +195,7 @@ public class SQLUtils {
 				char cj = sql.charAt(j);
 				if (cj == '\\' && j + 1 < n) {
 					// MySQL 默认模式下反斜杠是转义符: \' \ \\ 等转义对整体属于字面量内容,
-					// 被转义的引号不是结束（评审2 P1-3：过去只认 '' 转义，'it\\'s' 的边界从这里全错）
+					// 被转义的引号不是结束（过去只认 '' 转义，'it\\'s' 的边界从这里全错）
 					content.append(cj).append(sql.charAt(j + 1));
 					j += 2;
 					continue;
@@ -226,7 +226,7 @@ public class SQLUtils {
 	}
 	
 	/**
-	 * 把整段反引号标识符（连反引号在内）换成占位符（评审2 P1-4）。反引号的语法意义就是
+	 * 把整段反引号标识符（连反引号在内）换成占位符。反引号的语法意义就是
 	 * “标识符原样保留（含大小写，允许空格）”，不能被修复管线的关键字小写化/
 	 * 空白归一改动。支持反引号双写转义；未闭合的反引号不遮蔽（尽力而为）。
 	 */
@@ -321,12 +321,12 @@ public class SQLUtils {
 	 * 行注释的语义等价于一个分隔符, 删除后注释前后的 SQL 文本以一个空格相接,
 	 * 查询结果不受影响; 不删除的话, 管线的 normalizeWhitespace 把换行折成空格,
 	 * 注释就会把它后面的 WHERE 条件并进注释里, 数据库端条件失效、查询悄悄返回
-	 * 多余数据(评审2 P0-1, README 示例模板就带 -- 行注释);</li>
+	 * 多余数据(README 示例模板就带 -- 行注释);</li>
 	 * <li>块注释 /* ... *&#47;: 常装优化器 hint, 有语义, 不能删——遮蔽为
 	 * 空格+COMMENT_MARK+序号+COMMENT_MARK+空格 的占位符(两侧真实空白防止管线的
 	 * 逐词扫描把占位符粘进前后 token), 修复产物在 unmask 时原样展开;
 	 * 未闭合的块注释不遮蔽(留给管线尽力处理);</li>
-	 * <li>单引号字面量、反引号标识符、双引号串内部不做注释识别(独立评审问题2):
+	 * <li>单引号字面量、反引号标识符、双引号串内部不做注释识别:
 	 * `a#b` 列名与 "#x" 值里的 # 不是注释起点。</li>
 	 * </ul>
 	 */
@@ -338,8 +338,8 @@ public class SQLUtils {
 			char c = sql.charAt(i);
 			if (c == '`' || c == '"') {
 				// 反引号标识符/双引号串(MySQL 默认模式 " 是字符串):
-				// 整段原样抄, 段内的 # 与 -- 不做注释识别(独立评审问题2);
-				// 双引号串按反斜杠转义配对(独立评审第二轮问题④: 串内 \" 不是
+				// 整段原样抄, 段内的 # 与 -- 不做注释识别;
+				// 双引号串按反斜杠转义配对(串内 \" 不是
 				// 串尾, 旧版 indexOf 就近配对应把串后同段的 -- 误判成行注释删掉)
 				int j = i + 1;
 				boolean closedQ = false;
@@ -375,7 +375,7 @@ public class SQLUtils {
 				boolean closed = false;
 				while (j < n) {
 					if (sql.charAt(j) == '\\' && j + 1 < n) {
-						// 与 maskStringLiterals 同款规则(MySQL 反斜杠转义, 评审2 P1-3): 整对跳过
+						// 与 maskStringLiterals 同款规则(MySQL 反斜杠转义): 整对跳过
 						j += 2;
 						continue;
 					}
@@ -400,7 +400,7 @@ public class SQLUtils {
 			}
 			if (c == '-' && i + 1 < n && sql.charAt(i + 1) == '-'
 					&& (i + 2 >= n || Character.isWhitespace(sql.charAt(i + 2)))) {
-				// 行注释: 删到行尾(\n、\r、\r\n 都算行尾, 独立评审问题3); 留一个空格分隔前后文本
+				// 行注释: 删到行尾(\n、\r、\r\n 都算行尾); 留一个空格分隔前后文本
 				int j = lineCommentEnd(sql, i, n);
 				if (j >= 0) {
 					sb.append(' ');
@@ -457,13 +457,13 @@ public class SQLUtils {
 				.replaceAll("(?i)where\\s+or\\s+", "where ");
 		cleaned = cleaned.replaceAll("(?i)where\\s+(order by|group by|having|limit|union)\\s+", " $1 ");
 		cleaned = cleaned.replaceAll("(?i)\\s+where\\s*$", "");
-		// 评审2 P2-1: 语句末尾多余的 and/or(模板最后一个 #if 渲染为空)删掉; 旧实现原样发给数据库报语法错
+		// 语句末尾多余的 and/or(模板最后一个 #if 渲染为空)删掉; 旧实现原样发给数据库报语法错
 		cleaned = cleaned.replaceAll("(?i)\\s+(and|or)\\s*$", "");
 		return cleaned;
 	}
 
 	/**
-	 * 派生表 + `) as 别名` 形态（评审2 P2-1）：旧实现直接原样返回，多余的 and/or 完全不修。
+	 * 派生表 + `) as 别名` 形态：旧实现直接原样返回，多余的 and/or 完全不修。
 	 * 这里只做有把握的最小清理——where 后紧跟的连接词、语句尾部多余的连接词；复杂结构
 	 * （列扫描/别名挪位）风险高，宁可少修也不改出比输入更错的 SQL；实在修坏有冒烟校验回退原文。
 	 */
@@ -572,7 +572,7 @@ public class SQLUtils {
 		}
 		tableEnd = skipSpaces(sql, tableEnd);
 		/*
-		 * 评审2 P2-1: 表名位置是括号包着的派生表时(子查询此前已被 extractSubqueries
+		 * 表名位置是括号包着的派生表时(子查询此前已被 extractSubqueries
 		 * 换成 (@subN) 占位), 先跳过整段括号再认别名。旧实现停在 '(' 上认不出别名,
 		 * 条件区把别名 x 当第一个条件起点, 拼出 (…) where x where … 这种比输入更错的 SQL。
 		 */
@@ -611,7 +611,7 @@ public class SQLUtils {
 			}
 		}
 		aliasEnd = skipSpaces(sql, aliasEnd);
-		// 评审2 P2-1 收尾: 别名后是 where、尾部关键字或干脆到句尾时都不能再往下走——
+		// 别名后是 where、尾部关键字或干脆到句尾时都不能再往下走——
 		// 旧实现只在 where 时提前返回, `select * from t x`(别名后句尾)会掉进条件区,
 		// 把别名 x 当第一个条件, 拼出 `where x` 这种多了 where 段的坏 SQL。
 		if (hasAlias && (aliasEnd >= sql.length() || startsAfterAlias(lowerSql, aliasEnd, "where")
@@ -775,14 +775,14 @@ public class SQLUtils {
 			if (i >= conds.length()) break;
 			
 			/*
-			 * 块注释占位符(独立评审问题1): 它不是一个条件。直接"贴"到已输出内容的尾部
+			 * 块注释占位符: 它不是一个条件。直接"贴"到已输出内容的尾部
 			 * (条件区开头时放最前), 继续扫描——若当条件处理, 后面的分支会给它前面补 and,
 			 * 产物变成"条件 and 注释 and 条件"这种多接了 and 的坏 SQL。
 			 */
 			if (conds.charAt(i) == COMMENT_MARK || conds.charAt(i) == IDENT_MARK) {
-				// 注释/反引号标识符的占位符都不是条件本体: 整段贴回输出流(独立评审问题①:
+				// 注释/反引号标识符的占位符都不是条件本体: 整段贴回输出流——
 				// IDENT_MARK 走通用扫描会被'取到空白为止'的值分支整段拿走, = 被当第二个条件,
-				// 产出 where `Order` and = 1 这种坏 SQL)
+				// 产出 where `Order` and = 1 这种坏 SQL
 				char mk = conds.charAt(i);
 				int e = conds.indexOf(mk, i + 1);
 				if (e > i) {
@@ -1047,7 +1047,7 @@ public class SQLUtils {
 		}
 		
 		try {
-			// 评审报告 P0-7: 改为 AST 级递归改写——每张表(含子查询/派生表/UNION 分支内的表)
+			// 改为 AST 级递归改写——每张表(含子查询/派生表/UNION 分支内的表)
 			// 各自追加 带限定符(deleted = 0 / tenant_id = N) 的条件;
 			// "是否已有该条件"按 AST 判断(字符串字面量里的 deleted=1 不再误判)。
 			if (statement instanceof Select select) {
@@ -1055,7 +1055,7 @@ public class SQLUtils {
 				return select.toString();
 			}
 			if (statement instanceof Update update) {
-				// 评审 F5: 多表 UPDATE(update t1 join t2 ...) 对每张参与表都追加, 不只主表
+				// 多表 UPDATE(update t1 join t2 ...) 对每张参与表都追加, 不只主表
 				List<net.sf.jsqlparser.schema.Table> tables = new ArrayList<>();
 				tables.add(update.getTable());
 				if (update.getStartJoins() != null) {
@@ -1068,7 +1068,7 @@ public class SQLUtils {
 					update.setWhere(combine(update.getWhere(),
 							conditionsFor(qualifier(t), tenantId, update.getWhere())));
 				}
-				// 评审2 P2-3: WHERE 里的子查询(in (select ...))逐层追加租户/逻辑删除条件,
+				// WHERE 里的子查询(in (select ...))逐层追加租户/逻辑删除条件,
 				// 与 SELECT 路径一致——否则按子查询批量更新可以跨租户改数据
 				if (update.getWhere() != null) {
 					update.getWhere().accept(new ExpressionSubqueryProbe(new TableConditionRewriter(tenantId)));
@@ -1088,7 +1088,7 @@ public class SQLUtils {
 					delete.setWhere(combine(delete.getWhere(),
 							conditionsFor(qualifier(t), tenantId, delete.getWhere())));
 				}
-				// 评审2 P2-3: WHERE 里的子查询(in (select ...))逐层追加租户/逻辑删除条件,
+				// WHERE 里的子查询(in (select ...))逐层追加租户/逻辑删除条件,
 				// 与 SELECT 路径一致——否则按子查询批量删可以跨租户删数据/删到软删行
 				if (delete.getWhere() != null) {
 					delete.getWhere().accept(new ExpressionSubqueryProbe(new TableConditionRewriter(tenantId)));
@@ -1241,7 +1241,7 @@ public class SQLUtils {
 					collectTables(join.getRightItem(), visible);
 				}
 			}
-			// 评审 F4: WITH 定义的 CTE 名不是物理表, 对它追加 x.deleted 会生成引用不存在列的SQL
+			// WITH 定义的 CTE 名不是物理表, 对它追加 x.deleted 会生成引用不存在列的SQL
 			java.util.Set<String> cteNames = new java.util.HashSet<>();
 			if (plainSelect.getWithItemsList() != null) {
 				for (WithItem wi : plainSelect.getWithItemsList()) {

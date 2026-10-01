@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 public class Predicates {
 	
 	/**
-	 * 等于查询（predicate 链语义，评审2 P2-4）：propertyValue 为 null 时生成 <b>col IS NULL</b> 过滤
+	 * 等于查询（predicate 链语义）：propertyValue 为 null 时生成 <b>col IS NULL</b> 过滤
 	 * （StringPredicate 里 null→isNull，NOTEQ+null→isNotNull）。
 	 * <p>
 	 * 与 builder 链 {@link com.awesomecopilot.orm.criteria.JPACriteriaQuery#eq} 的语义<b>相反</b>——那边

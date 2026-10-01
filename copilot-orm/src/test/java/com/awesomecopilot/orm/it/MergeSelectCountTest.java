@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ② merge(List) 按 batchSize 先用一条 IN 查询预热主键对应的受管实体,
  *    使 200 条的 SELECT 次数从 200 降到批数级别(≤4)；
  * ③ merge(List)/save(List) 每批 flush 后 detach 本批实体(与 persist(List)
- *    的 I-12 修复同族, 防持久化上下文线性膨胀)。
+ *    同族, 防持久化上下文线性膨胀)。
  * <p/>
  * Copyright: Copyright (c) 2026-09-24
  * <p/>
@@ -142,7 +142,7 @@ class MergeSelectCountTest extends AbstractOrmIntegrationTest {
 	@Test
 	@DisplayName("带主键的 save(List)(save-or-update 路径)同样走批量预热, SELECT 批数级别")
 	void saveBatchWithIdsIsAlsoPrewarmed() {
-		// 评审 deleg_df7e37a8 F4: save 带 id 元素走 merge 分支, 旧实现只有
+		// save 带 id 元素走 merge 分支, 旧实现只有
 		// merge(List) 预热, save(List) 更新路径仍逐条 SELECT(N+1)
 		List<Book> books = seedDetachedBooks(200);
 		books.forEach(b -> b.setStock(b.getStock() + 2));
@@ -166,7 +166,7 @@ class MergeSelectCountTest extends AbstractOrmIntegrationTest {
 	@Test
 	@DisplayName("带主键的 save(Set) 同样走批量预热(N3: 转交 List 实现后行为一致)")
 	void saveSetWithIdsIsAlsoPrewarmed() {
-		// 评审 deleg_d5016c35 N3: 旧 doSave(Set) 自带一份逐条循环, 没有预热,
+		// 旧 doSave(Set) 自带一份逐条循环, 没有预热,
 		// 实测 5 条带主键实体 = 5 次 SELECT; 转交 List 实现后应为 1 次
 		seedEm.getTransaction().begin();
 		for (int i = 0; i < 5; i++) {

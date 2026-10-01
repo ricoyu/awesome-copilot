@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 集成测试用实体: 一对多的"一"方。用来复现"主查询 join 集合产生行倍增、
- * distinct(true) 去重后列表与分页 count 不一致"的场景（评审报告 I-10）。
+ * distinct(true) 去重后列表与分页 count 不一致"的场景。
  *
  * @author Rico Yu
  */

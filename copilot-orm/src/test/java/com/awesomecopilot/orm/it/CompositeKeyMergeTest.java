@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * 复合主键实体的批量 merge 回归（独立评审 deleg_df7e37a8 发现 F1）。
+ * 复合主键实体的批量 merge 回归。
  * <p>
  * 缺陷：merge(List) 的"IN 预热"要解析单列主键名(resolveIdAttributeName)，
  * 该方法对复合主键(多 @Id)故意抛 IllegalArgumentException(为 deleteByPK 设计的
@@ -52,7 +52,7 @@ class CompositeKeyMergeTest extends AbstractOrmIntegrationTest {
 		jpaDao.begin();
 		try {
 			assertDoesNotThrow(() -> jpaDao.merge(updates),
-					"复合主键批量 merge 不应被预热守卫误伤(评审 F1)");
+					"复合主键批量 merge 不应被预热守卫误伤");
 			jpaDao.commit();
 		} finally {
 			if (jpaDao.em().getTransaction().isActive()) {

@@ -20,7 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * ilike 模式串大小写回归（评审2 P2-6，独立评审 M2 登记）：
+ * ilike 模式串大小写回归：
  * 列侧走了 upper()，模式侧也必须转大写——包括调用方自己带 % 的模式串
  * （旧实现只对"补 % 的分支"转大写，`ilike("name", "Jo%")` 模式原样发送，永远匹配不中）。
  * <p>

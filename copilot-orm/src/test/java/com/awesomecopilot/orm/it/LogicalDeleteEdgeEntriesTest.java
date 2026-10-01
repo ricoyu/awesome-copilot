@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 独立评审（deleg_344d236e，P0-7 修复审查）发现项的行为回归：
+ * 逻辑删除过滤的边界项行为回归：
  * F2 —— 实体没有逻辑删除字段时，开启全局开关也不参与过滤（修复后从"抛
  * PathElementException"恢复为"正常查询"）；
  * F6 —— ifExists 与 findList 用同一组过滤条件，已删除记录不再让存在性判断为 true；

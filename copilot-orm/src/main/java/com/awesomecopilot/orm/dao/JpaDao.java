@@ -188,7 +188,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@PostConstruct
 	public void initialize() {
 		try {
-			// 评审 deleg_df7e37a8 F9: batchSize<=0 会让批量循环 % batchSize 抛
+			// batchSize<=0 会让批量循环 % batchSize 抛
 			// ArithmeticException 且看不出根因, 在配置生效点直接归正并点名
 			if (batchSize <= 0) {
 				log.warn("copilot.orm.sql.batch-size 配置为 {}, 非法(须>0), 已按 100 运行", batchSize);
@@ -311,7 +311,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 				T entity = entities.get(i);
 				Objects.requireNonNull(entity, "entity cannot be null");
 				try {
-					// 每批第一条前先做一次 IN 预热(评审报告 P1-9): 把本批 id 对应的实体
+					// 每批第一条前先做一次 IN 预热: 把本批 id 对应的实体
 					// 一次性读进持久化上下文, 后续 em.merge 命中已管理实例, 不再逐条 SELECT。
 					// 200 条的 SELECT 次数从 200 降到批数级别。
 					if (i % batchSize == 0) {
@@ -348,7 +348,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 		}
 	}
 
-	/** 复合主键实体跳过预热的提示去重(每类一次, 评审 deleg_d5016c35 N1) */
+	/** 复合主键实体跳过预热的提示去重(每类一次) */
 	private static final Set<Class<?>> COMPOSITE_KEY_PREWARM_WARNED = ConcurrentHashMap.newKeySet();
 
 	private void warnCompositeKeyPrewarmOnce(Class<?> entityClass) {
@@ -365,7 +365,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	 * <p>
 	 * 预热只是优化: 复合主键实体、批内混类、代理类、JPQL 拼不出等任何解析/执行
 	 * 失败都整段降级为"不预热"(退回逐条 merge 的原生行为), 绝不让 merge 本身失败
-	 * (评审 deleg_df7e37a8 F1: 旧写法 resolveIdAttributeName 在 try 外, 复合主键
+	 * (旧写法把 resolveIdAttributeName 放在 try 外, 复合主键
 	 * 实体整批 merge 被单列主键守卫误伤抛异常)。
 	 */
 	private <T> void prewarmForMerge(List<T> entities, int from, int to) {
@@ -381,7 +381,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 				}
 				if (entityClass == null) {
 					entityClass = entity.getClass();
-					// 评审 deleg_d5016c35 N1/N4: 复合主键显式判定后跳过, 不用
+					// 复合主键显式判定后跳过, 不用
 					// resolveIdAttributeName 的异常当控制流——那条守卫消息是为
 					// deleteByPK 写的, 透传到 merge 路径会把人引向"删除不支持"
 					// 的错误结论, 且每批一条 WARN 刷屏
@@ -403,7 +403,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			if (ids.isEmpty()) {
 				return;
 			}
-			// 评审 deleg_d5016c35 R4: IN 列表按 900 分块——Oracle 对 IN 有 1000 项
+			// IN 列表按 900 分块——Oracle 对 IN 有 1000 项
 			// 硬上限(ORA-01795), batchSize 配大时整条预热会失败退化成逐条 SELECT
 			String jpql = "select e from " + entityClass.getSimpleName() + " e where e." + idAttribute + " in :ids";
 			jakarta.persistence.Query query = em().createQuery(jpql);
@@ -412,7 +412,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			}
 		} catch (RuntimeException e) {
 			// 预热失败不影响正确性——退回逐条 merge(各自 SELECT)。warn 级别让
-			// "预热长期没生效"在默认日志下可见(评审 F9)。
+			// "预热长期没生效"在默认日志下可见。
 			log.warn("merge 批量预热未生效, 回退逐条 merge: {}", e.getMessage());
 		}
 	}
@@ -463,7 +463,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 		}
 		List<T> results = new ArrayList<>();
 		for (int i = 0, length = entities.size(); i < length; i++) {
-			// 评审 deleg_df7e37a8 F4: save 是 save-or-update 入口, 带主键的元素走
+			// save 是 save-or-update 入口, 带主键的元素走
 			// em().merge——旧实现只给 merge(List) 做了 IN 预热, 带主键的 save(List)
 			// 仍逐条 SELECT(N+1)。每批同样先预热(null 主键的新元素会被跳过, 不受影响)。
 			if (i % batchSize == 0) {
@@ -475,7 +475,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			 */
 			if (i > 0 && ((i + 1) % batchSize == 0)) {
 				flush();
-				// 评审报告 P1-9: 与 persist(List) 的 I-12 修复同族——旧实现每批只 flush
+				// 与 persist(List) 同族——旧实现每批只 flush
 				// 不 detach, 大批量 save 时受管实体线性膨胀。detach 后本批脏检查释放。
 				detachBatch(results, i + 1 - batchSize, i);
 			}
@@ -499,7 +499,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			if (isEmpty(entities)) {
 				return emptyList();
 			}
-			// 评审 deleg_d5016c35 N3: 直接转交 List 实现, 批量预热/每批 flush+detach
+			// 直接转交 List 实现, 批量预热/每批 flush+detach
 			// 只维护一处(旧实现自带一份循环, 没有预热, 带主键的 save(Set) 仍是 N+1,
 			// 与 README "带主键的批量 save/merge 每批一条 IN 预热" 的说法不符)
 			return doSave(new ArrayList<>(entities));
@@ -639,14 +639,14 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 	/**
 	 * 该实体的逻辑删除规格: 开关关闭返回 null; 否则返回 [字段名, 未删除标记值(按字段类型推导)]。
-	 * 评审报告 P0-7: 所有 criteria 入口统一走 JPACriteriaQuery.from(...) 传入本规格,
+	 * 所有 criteria 入口统一走 JPACriteriaQuery.from(...) 传入本规格,
 	 * 由 fillUpCriterias 执行期追加谓词(列表与分页 count 同一开关控制)。
 	 */
 	private Object[] logicalDeleteSpec(Class<?> entityClass) {
 		if (!logicalDeleteEnabled) {
 			return null;
 		}
-		// 评审 P0-7 修复(独立评审 F2): 实体没有该字段时视为不参与过滤,
+		// 实体没有该字段时视为不参与过滤,
 		// 否则谓词 eq("deleted",...) 会在 Hibernate 解析属性时直接抛 PathElementException
 		if (ReflectionUtils.findField(logicalDeleteField, entityClass) == null) {
 			return null;
@@ -659,7 +659,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 		if (!logicalDeleteEnabled || includeDeleted) {
 			return;
 		}
-		// 同上: 字段不存在的实体跳过过滤(评审 F2)
+		// 同上: 字段不存在的实体跳过过滤
 		if (ReflectionUtils.findField(logicalDeleteField, entityClass) == null) {
 			return;
 		}
@@ -714,7 +714,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			for (int i = 0; i < idList.size(); i += batchSize) {
 				List<?> batch = idList.subList(i, Math.min(i + batchSize, idList.size()));
 				if (logicalDeleteSpec(entityClass) != null) {
-					// 字段存在性守卫走 logicalDeleteSpec(评审2 P1-6): 全局开关开着但该实体没有
+					// 字段存在性守卫走 logicalDeleteSpec: 全局开关开着但该实体没有
 					// deleted 字段时 root.get(字段) 会抛 PathElementException, 退回物理删除
 					CriteriaUpdate<T> criteriaUpdate = criteriaBuilder.createCriteriaUpdate(entityClass);
 					Root<T> root = criteriaUpdate.from(entityClass);
@@ -918,7 +918,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 	/**
 
-	 * includeDeleted=true 时放行逻辑删除记录(逃生门, 评审报告 P0-7)
+	 * includeDeleted=true 时放行逻辑删除记录(逃生门)
 
 	 */
 
@@ -966,7 +966,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 		return sqlQueryBuilder;
 	}
 
-	/** 按实体逻辑删除规格创建 criteria 查询(评审报告 P0-7 统一入口) */
+	/** 按实体逻辑删除规格创建 criteria 查询 */
 	private <T> JPACriteriaQuery<T> filteredFrom(Class<T> entityClass) {
 		Object[] spec = logicalDeleteSpec(entityClass);
 		return spec == null
@@ -978,9 +978,9 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	@Override
 	public CriteriaQueryBuilder query(Class entityClass) {
 		Object[] spec = logicalDeleteSpec(entityClass);
-		// 评审2 P1-7: 传 JpaDao 自己的 ThreadLocal holder——begin() 手动事务开在它上面,
+		// 传 JpaDao 自己的 ThreadLocal holder——begin() 手动事务开在它上面,
 		// builder 共用同一个连接才能看见未提交写入、deleteBy().execute() 才有事务可用
-		// 复审问题②: 传 this::entityManagerHolder 现取入口而不是 holder 快照——commit()
+		// 传 this::entityManagerHolder 现取入口而不是 holder 快照——commit()
 		// 会 remove ThreadLocal 里的 holder, 之后 begin() 装的是全新 holder;
 		// 攥着旧快照的 builder 跨 commit 复用会在重建的无事务连接上查询, 结果错且不报错
 		return new CriteriaQueryBuilder(this::entityManagerHolder, entityClass,
@@ -996,7 +996,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			} else {
 				jpaCriteriaQuery.eq(propertyName, value);
 			}
-			// 评审报告 M-4: 旧实现全量 list() 再 get(0), 命中 N 条就把 N 条全拉进内存再丢弃
+			// 旧实现全量 list() 再 get(0), 命中 N 条就把 N 条全拉进内存再丢弃
 			jpaCriteriaQuery.limit(1);
 			List<T> resultList = jpaCriteriaQuery.list();
 			return resultList.isEmpty() ? null : resultList.get(0);
@@ -1006,7 +1006,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	}
 
 	/**
-	 * 按属性查唯一一条(评审报告 M-4 新增): 命中多条抛
+	 * 按属性查唯一一条: 命中多条抛
 	 * {@link jakarta.persistence.NonUniqueResultException}, 不悄悄取第一条。
 	 * SQL 最多取 2 行, 判唯一不需要全量加载。
 	 */
@@ -1046,7 +1046,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			} else {
 				jpaCriteriaQuery.eq(propertyName, value);
 			}
-			// 评审报告 M-4: 与 doFindOne 同, 带 1 行限制, 不全量拉
+			// 与 doFindOne 同, 带 1 行限制, 不全量拉
 			jpaCriteriaQuery.limit(1);
 			List<T> resultList = jpaCriteriaQuery.list();
 			return resultList.isEmpty() ? null : resultList.get(0);
@@ -1064,8 +1064,8 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			String idAttribute = resolveIdAttributeName(clazz);
 			jakarta.persistence.criteria.Predicate idPredicate =
 					criteriaBuilder.equal(root.get(idAttribute), id);
-			// 评审报告 P0-7: findOne(Class,PK) 与 doFind 用同一组过滤条件, 默认过滤逻辑删除记录
-			// (独立评审 F2: 走 logicalDeleteSpec 判定, 实体无该字段时不加谓词)
+			// findOne(Class,PK) 与 doFind 用同一组过滤条件, 默认过滤逻辑删除记录
+			// 
 			Object[] findOneSpec = logicalDeleteSpec(clazz);
 			if (findOneSpec != null) {
 				criteriaQuery.select(root)
@@ -1119,8 +1119,8 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			var criteriaBuilder = em().getCriteriaBuilder();
 			CriteriaQuery<T> criteriaQuery = criteriaBuilder.createQuery(entityClass);
 			var root = criteriaQuery.from(entityClass);
-			// 评审报告 P0-7: findAll 是列表查询主入口, 默认必须过滤逻辑删除记录
-			// (独立评审 F2: 走 logicalDeleteSpec 判定, 实体无该字段时不加谓词)
+			// findAll 是列表查询主入口, 默认必须过滤逻辑删除记录
+			// 
 			Object[] spec = logicalDeleteSpec(entityClass);
 			if (spec != null) {
 				criteriaQuery.where(criteriaBuilder.equal(root.get((String) spec[0]), spec[1]));
@@ -1157,7 +1157,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 	}
 
 	/**
-	 * 评审报告 P0-7(独立评审 F7): 逃生门重载, 过滤统一走 filteredFrom 规格(不再两套实现)
+	 * 逃生门重载, 过滤统一走 filteredFrom 规格(不再两套实现)
 	 */
 	private <T> List<T> doFindIn(Class<T> entityClass, final String propertyName, Collection<?> values,
 	                             boolean includeDeleted) {
@@ -1290,7 +1290,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 
 	@Override
 	public CriteriaDeleteBuilder deleteBy(Class entityClass) {
-		// 评审2 P1-7: 同上, 复用 ThreadLocal holder(手动事务 deleteBy().execute() 修复)
+		// 同上, 复用 ThreadLocal holder(手动事务 deleteBy().execute() 修复)
 		return new CriteriaDeleteBuilder(this::entityManagerHolder, entityClass);
 	}
 
@@ -1310,7 +1310,7 @@ public class JpaDao implements SQLOperations, CriteriaOperations,
 			Path<?> attributePath = subRootEntity.get(propertyName);
 			jakarta.persistence.criteria.Predicate predicate = criteriaBuilder.equal(attributePath,
 					criteriaBuilder.literal(value));
-			// 评审 P0-7(独立评审 F6): 存在性判断与 findList 用同一组过滤条件,
+			// 存在性判断与 findList 用同一组过滤条件,
 			// 否则已删除记录会让 ifExists 返回 true 而列表查不到
 			Object[] spec = logicalDeleteSpec(entityClass);
 			if (spec != null) {

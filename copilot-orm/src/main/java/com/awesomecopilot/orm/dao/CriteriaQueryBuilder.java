@@ -32,7 +32,7 @@ public class CriteriaQueryBuilder {
 	
 	private Class entityClass;
 
-	/** 逻辑删除字段名, null=不过滤(评审报告 P0-7, 由 JpaDao.query(Class) 注入) */
+	/** 逻辑删除字段名, null=不过滤(由 JpaDao.query(Class) 注入) */
 	private final String logicalDeleteField;
 	private final Object logicalDeleteNotDeletedValue;
 
@@ -47,11 +47,11 @@ public class CriteriaQueryBuilder {
 	}
 
 	/**
-	 * 评审2 P1-7: 复用外部 EntityManagerHolder(JpaDao 的 ThreadLocal holder)——begin()
+	 * 复用外部 EntityManagerHolder(JpaDao 的 ThreadLocal holder)——begin()
 	 * 的手动事务开在那个 holder 的连接上; 自建 holder 会另开连接, 既看不到 begin()
 	 * 事务里未提交的写入, 与 @Transactional 路径行为也不一致。
 	 * <p>
-	 * 复审问题②: holder 以 Supplier 传入(每次取当前值)而不是对象快照——commit 后
+	 * holder 以 Supplier 传入(每次取当前值)而不是对象快照——commit 后
 	 * JpaDao 会换掉 ThreadLocal 里的 holder, 再 begin() 的新事务里复用 builder 若还用
 	 * 旧 holder, 终结方法就在重建的无事务连接上查询, 看不到新事务未提交写入且零报错。
 	 */
@@ -77,7 +77,7 @@ public class CriteriaQueryBuilder {
 	}
 
 	/**
-	 * includeDeleted=true 时本次查询放行逻辑删除记录(逃生门, 评审报告 P0-7)。
+	 * includeDeleted=true 时本次查询放行逻辑删除记录(逃生门)。
 	 * 需在终结方法(findOne/findList/findPage)之前调用。
 	 */
 	public CriteriaQueryBuilder includeDeleted(boolean includeDeleted) {
@@ -362,7 +362,7 @@ public class CriteriaQueryBuilder {
 	}
 	
 	public CriteriaQueryBuilder limit(Integer limit) {
-		// 评审 deleg_d5016c35 N2: 记住调用方自己设的行数, findOne/findUnique
+		// 记住调用方自己设的行数, findOne/findUnique
 		// 借用终结语义后恢复到这里, 而不是抹成 null(抹 null 会让调用方的限制失效)
 		this.callerLimit = limit;
 		jpaCriteriaQuery.limit(limit);
@@ -380,14 +380,14 @@ public class CriteriaQueryBuilder {
 	
 	/**
 	 * 返回一条数据, 如果查到多条数据，则返回第一条, 不会报错。
-	 * SQL 带 1 行限制(fetch first), 不会把命中多条全部加载进内存（评审报告 M-4）。
+	 * SQL 带 1 行限制(fetch first), 不会把命中多条全部加载进内存。
 	 *
 	 * @param <T>
 	 * @return T
 	 */
 	public <T> T findOne() {
 		try {
-			// 独立评审问题②: 终结前刷新 EM 引用——builder 共享 JpaDao 的 holder, holder 里
+			// 终结前刷新 EM 引用——builder 共享 JpaDao 的 holder, holder 里
 			// 的 EM 若已随上一个事务 commit 被关闭, get() 会自动重建; 但 JPACriteriaQuery 缓存的
 			// 是构造时的旧 EM 引用, 跨事务复用 builder 必须换成现值
 			jpaCriteriaQuery.setEntityManager(em());
@@ -405,7 +405,7 @@ public class CriteriaQueryBuilder {
 	}
 
 	/**
-	 * 返回唯一一条数据(评审报告 M-4 新增): 命中多条抛
+	 * 返回唯一一条数据: 命中多条抛
 	 * {@link NonUniqueResultException}, 把"唯一约束失效"
 	 * 显式暴露出来, 不像 findOne 那样悄悄取第一条。SQL 最多取 2 行, 判唯一
 	 * 不需要全量加载。
@@ -415,7 +415,7 @@ public class CriteriaQueryBuilder {
 	 */
 	public <T> T findUnique() {
 		try {
-			jpaCriteriaQuery.setEntityManager(em()); // 同上(独立评审问题②)
+			jpaCriteriaQuery.setEntityManager(em()); // 同上
 			jpaCriteriaQuery.limit(2);
 			List results = jpaCriteriaQuery.list();
 			if (results.isEmpty()) {
@@ -436,7 +436,7 @@ public class CriteriaQueryBuilder {
 
 	public <T> List<T> findList() {
 		try {
-			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM(独立评审问题②)
+			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM
 			return (List<T>) jpaCriteriaQuery.list();
 		} finally {
 			holderRef.get().closeIfNeeded();
@@ -452,7 +452,7 @@ public class CriteriaQueryBuilder {
 	 */
 	public <T> List<T> findPage(Page page) {
 		try {
-			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM(独立评审问题②)
+			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM
 			if (page != null) {
 				jpaCriteriaQuery.setPage(page);
 				/*
@@ -477,7 +477,7 @@ public class CriteriaQueryBuilder {
 	 */
 	public <T> List<T> findPage(int pageNum, int pageSize) {
 		try {
-			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM(独立评审问题②)
+			jpaCriteriaQuery.setEntityManager(em()); // 跨事务复用刷新 EM
 			Page page = new Page();
 			page.setPageNum(pageNum);
 			page.setPageSize(pageSize);

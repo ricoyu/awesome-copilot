@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * findOne 行为回归（评审报告 M-4, 第一片: SQL 必须带行数限制）。
+ * findOne 行为回归。
  * <p>
  * 原缺陷：CriteriaQueryBuilder.findOne / JpaDao.findOne(Class,prop,value) 都是
  * 全量 list() 再 get(0)——命中 N 条就把 N 条全部加载进内存再丢弃。
