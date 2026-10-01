@@ -158,6 +158,11 @@ public class SQLUtils {
 		result = lowercaseKeywords(result).replaceAll("\\s+", " ").trim();
 		
 		result = result.replaceAll("(?i)\\s+and\\s+and\\b\\s*", " and ");
+		// 评审2 P2-1 收尾: 模板最后一个 #if 渲染为空后, 句尾/子查询右括号前可能多余的 and/or。
+		// 合法语法里 and/or 后面必须还有条件, 所以这两种形态删了不会误伤; 递归处理子查询时
+		// 同样经过本方法, `... and)` 里的多余连接词也一并清掉。
+		result = result.replaceAll("(?i)\\s+(and|or)\\s*$", "")
+			.replaceAll("(?i)\\s+(and|or)\\s*\\)", " )");
 		
 		return result;
 	}
@@ -452,14 +457,14 @@ public class SQLUtils {
 				.replaceAll("(?i)where\\s+or\\s+", "where ");
 		cleaned = cleaned.replaceAll("(?i)where\\s+(order by|group by|having|limit|union)\\s+", " $1 ");
 		cleaned = cleaned.replaceAll("(?i)\\s+where\\s*$", "");
-		// 评审2 P2-1: 尾部悬空 and/or(模板最后一个 #if 渲染为空)删掉; 旧实现原样发给数据库报语法错
+		// 评审2 P2-1: 语句末尾多余的 and/or(模板最后一个 #if 渲染为空)删掉; 旧实现原样发给数据库报语法错
 		cleaned = cleaned.replaceAll("(?i)\\s+(and|or)\\s*$", "");
 		return cleaned;
 	}
 
 	/**
-	 * 派生表 + `) as 别名` 形态（评审2 P2-1）：旧实现直接原样返回，悬空 and/or 完全不修。
-	 * 这里只做有把握的最小清理——where 后紧跟的连接词、语句尾部悬空连接词；复杂结构
+	 * 派生表 + `) as 别名` 形态（评审2 P2-1）：旧实现直接原样返回，多余的 and/or 完全不修。
+	 * 这里只做有把握的最小清理——where 后紧跟的连接词、语句尾部多余的连接词；复杂结构
 	 * （列扫描/别名挪位）风险高，宁可少修也不改出比输入更错的 SQL；实在修坏有冒烟校验回退原文。
 	 */
 	private static String processDerivedTableSql(String sql) {
@@ -473,7 +478,7 @@ public class SQLUtils {
 				.replaceAll("(?i)\\bwhere\\s+(and|or)\\b\\s*", "where ")
 				.replaceAll("(?i)\\bwhere\\s+and\\s+and\\b", "where ")
 				.replaceAll("(?i)\\s+(and|or)\\s+(and|or)\\b", " $1 ")
-				//第二个 and 必须带 \b: 否则 "and android = 2" 会命中 "and and", 列名被吃掉前缀
+				//第二个 and 必须带 \b: 否则 "and android = 2" 会命中 "and and", 列名前缀被误删
 				.replaceAll("(?i)\\s+and\\s+and\\b\\s*", " and ");
 		
 		String sqlWithCorrectTable = fixTableAlias(cleaned);
@@ -536,6 +541,25 @@ public class SQLUtils {
 		return s.length() == keyword.length() || Character.isWhitespace(s.charAt(keyword.length()));
 	}
 	
+	/** pos 处是否是尾部子句关键字(where/order by/group by/having/limit/union/for)——这类词不能当表别名。 */
+	private static boolean isTailKeywordAt(String lowerSql, int pos) {
+		for (String kw : new String[]{"where", "order by", "group by", "having", "limit", "union", "for"}) {
+			if (startsAfterAlias(lowerSql, pos, kw)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	/** lowerSql 从 pos 起是否以完整关键字 keyword 开头(词边界, 防止列名 orderno 被认成 or)。 */
+	private static boolean startsAfterAlias(String lowerSql, int pos, String keyword) {
+		if (!lowerSql.startsWith(keyword, pos)) {
+			return false;
+		}
+		int after = pos + keyword.length();
+		return after >= lowerSql.length() || Character.isWhitespace(lowerSql.charAt(after));
+	}
+	
 	private static String fixWhereAnd(String sql) {
 		int fromIdx = sql.toLowerCase().indexOf("from ");
 		if (fromIdx == -1) return sql;
@@ -569,7 +593,7 @@ public class SQLUtils {
 		int aliasEnd = tableEnd;
 		boolean hasAlias = false;
 		if (aliasEnd < sql.length()) {
-			if (lowerSql.substring(aliasEnd).startsWith("as ")) {
+			if (lowerSql.substring(aliasEnd).startsWith("as ") && !isTailKeywordAt(lowerSql, skipSpaces(sql, aliasEnd + 3))) {
 				hasAlias = true;
 				aliasEnd += 3;
 				aliasEnd = skipSpaces(sql, aliasEnd);
@@ -577,7 +601,8 @@ public class SQLUtils {
 						|| sql.charAt(aliasEnd) == '_' || sql.charAt(aliasEnd) == '`')) {
 					aliasEnd++;
 				}
-			} else if (Character.isLetter(sql.charAt(aliasEnd)) || sql.charAt(aliasEnd) == '`') {
+			} else if ((Character.isLetter(sql.charAt(aliasEnd)) || sql.charAt(aliasEnd) == '`')
+						&& !isTailKeywordAt(lowerSql, aliasEnd)) { // "where" 等关键字不是别名
 				hasAlias = true;
 				while (aliasEnd < sql.length() && (Character.isLetterOrDigit(sql.charAt(aliasEnd))
 						|| sql.charAt(aliasEnd) == '_' || sql.charAt(aliasEnd) == '`')) {
@@ -586,7 +611,13 @@ public class SQLUtils {
 			}
 		}
 		aliasEnd = skipSpaces(sql, aliasEnd);
-		if (hasAlias && aliasEnd < sql.length() && lowerSql.substring(aliasEnd).startsWith("where")) {
+		// 评审2 P2-1 收尾: 别名后是 where、尾部关键字或干脆到句尾时都不能再往下走——
+		// 旧实现只在 where 时提前返回, `select * from t x`(别名后句尾)会掉进条件区,
+		// 把别名 x 当第一个条件, 拼出 `where x` 这种多了 where 段的坏 SQL。
+		if (hasAlias && (aliasEnd >= sql.length() || startsAfterAlias(lowerSql, aliasEnd, "where")
+			|| startsAfterAlias(lowerSql, aliasEnd, "order by") || startsAfterAlias(lowerSql, aliasEnd, "group by")
+			|| startsAfterAlias(lowerSql, aliasEnd, "having") || startsAfterAlias(lowerSql, aliasEnd, "limit")
+			|| startsAfterAlias(lowerSql, aliasEnd, "union") || startsAfterAlias(lowerSql, aliasEnd, "for"))) {
 			return sql;
 		}
 		
@@ -1037,6 +1068,11 @@ public class SQLUtils {
 					update.setWhere(combine(update.getWhere(),
 							conditionsFor(qualifier(t), tenantId, update.getWhere())));
 				}
+				// 评审2 P2-3: WHERE 里的子查询(in (select ...))逐层追加租户/逻辑删除条件,
+				// 与 SELECT 路径一致——否则按子查询批量更新可以跨租户改数据
+				if (update.getWhere() != null) {
+					update.getWhere().accept(new ExpressionSubqueryProbe(new TableConditionRewriter(tenantId)));
+				}
 				return update.toString();
 			}
 			if (statement instanceof Delete delete) {
@@ -1051,6 +1087,11 @@ public class SQLUtils {
 				for (net.sf.jsqlparser.schema.Table t : tables) {
 					delete.setWhere(combine(delete.getWhere(),
 							conditionsFor(qualifier(t), tenantId, delete.getWhere())));
+				}
+				// 评审2 P2-3: WHERE 里的子查询(in (select ...))逐层追加租户/逻辑删除条件,
+				// 与 SELECT 路径一致——否则按子查询批量删可以跨租户删数据/删到软删行
+				if (delete.getWhere() != null) {
+					delete.getWhere().accept(new ExpressionSubqueryProbe(new TableConditionRewriter(tenantId)));
 				}
 				return delete.toString();
 			}

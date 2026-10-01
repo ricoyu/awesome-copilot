@@ -174,4 +174,30 @@ class SQLUtilsTenantFilterTest {
 		assertTrue(first == last, "o.deleted 条件被重复追加: " + out);
 		assertTrue(out.contains("o.tenant_id = 42"));
 	}
+
+	@Test
+	@DisplayName("P2-3: DELETE 的 WHERE 子查询里的表也要追加租户/逻辑删除条件")
+	void deleteWhereSubqueryFiltered() {
+		String out = rewrite("delete from t1 where id in (select id from t2 where x = 1)");
+		assertTrue(out.contains("t1.deleted"), "主表缺条件: " + out);
+		assertTrue(out.contains("t2.deleted"), "子查询表 t2 缺 deleted 过滤(可以删到软删行): " + out);
+		assertTrue(out.contains("t2.tenant_id = 42"), "子查询表 t2 缺 tenant_id 过滤(可以跨租户删): " + out);
+	}
+
+	@Test
+	@DisplayName("P2-3: UPDATE 的 WHERE 子查询同样递归过滤, 与 SELECT 路径一致")
+	void updateWhereSubqueryFiltered() {
+		String out = rewrite("update t1 set name = 'a' where id in (select id from t2 where x = 1)");
+		assertTrue(out.contains("t2.deleted"), "子查询表 t2 缺 deleted 过滤: " + out);
+		assertTrue(out.contains("t2.tenant_id = 42"), "子查询表 t2 缺 tenant_id 过滤: " + out);
+	}
+
+	@Test
+	@DisplayName("P2-3: 子查询已带过滤时不重复追加")
+	void subqueryAlreadyFilteredNotDuplicated() {
+		String out = rewrite("delete from t1 where id in (select id from t2 where t2.deleted = 0 and t2.tenant_id = 42)");
+		int first = out.indexOf("t2.deleted");
+		int last = out.lastIndexOf("t2.deleted");
+		assertTrue(first == last, "t2.deleted 被重复追加: " + out);
+	}
 }

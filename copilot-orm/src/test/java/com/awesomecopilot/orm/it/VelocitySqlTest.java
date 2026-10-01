@@ -39,17 +39,17 @@ class VelocitySqlTest extends AbstractOrmIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("#if 参数为 null 时, 悬空的 where 被 SQL 自动修复掉")
+	@DisplayName("#if 参数为 null 时, 后面没有条件的 where 被 SQL 自动修复掉")
 	void ifNullWithAutoFix() {
 		seedStandardBooks();
-		// 模板里 where 后面直接跟 #if, name 为 null 时渲染成 "where " 悬空,
+		// 模板里 where 后面直接跟 #if, name 为 null 时渲染成只剩 "where " 后面没条件,
 		// sqlAutofix=true 应把它修成不带 where 的合法 SQL
 		List<Book> result = jpaDao.query(
 				"select * from book where #if($name) name = :name #end")
 				.addParam("name", null)
 				.resultClass(Book.class)
 				.findList();
-		assertEquals(5, result.size(), "name 为 null 时悬空 where 应被修复, 返回全部");
+		assertEquals(5, result.size(), "name 为 null 时后面没有条件的 where 应被修复, 返回全部");
 	}
 
 	@Test

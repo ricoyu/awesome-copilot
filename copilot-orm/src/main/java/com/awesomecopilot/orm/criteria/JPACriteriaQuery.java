@@ -144,7 +144,9 @@ public class JPACriteriaQuery<T> implements Serializable {
 	}
 
 	/**
-	 * 相等
+	 * 相等（builder 链语义，评审2 P2-4）：value 为 null 或空串时<b>本条条件整条跳过</b>，
+	 * 等于没加这个过滤（表单里“用户没填”的常见写法）。想查“字段为 NULL”请显式调 {@link #isNull(String)}；
+	 * 按空串做等值过滤做不到，这是有意设计，两条链的差异见 {@link com.awesomecopilot.orm.predicate.Predicates#eq}。
 	 *
 	 * @param propertyName
 	 * @param value
@@ -244,6 +246,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 		if (isNullOrEmpty(value)) {
 			return this;
 		}
+		value = value.toUpperCase();
 		if (value.indexOf("%") < 0) {
 			value = "%" + value.toUpperCase() + "%";
 		}
@@ -417,7 +420,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 	}
 
 	/**
-	 * 在已有排序基础上再加上当前排序
+	 * 在已有排序的末尾追加当前排序
 	 *
 	 * @param orderBean
 	 */
@@ -546,7 +549,7 @@ public class JPACriteriaQuery<T> implements Serializable {
 	 * 关联集合上按属性 like 过滤(评审报告 I-10 配套 API)。
 	 * <p>
 	 * 一对多集合 join 会让 SQL 行倍增(一个主表记录匹配 N 条子表记录出现 N 行),
-	 * 所以此方法同步做三件事: ①主查询与 count 查询<b>各自</b>创建 join 并挂条件
+	 * 所以此方法同步做三件事: ①主查询与 count 查询<b>各自</b>创建 join 并添加条件
 	 * (Predicate 不能跨查询复用, 复用会报 Already registered a copy——本类字段区
 	 * 的 countPredicates 注释就是历史教训); ②主查询实体去重(distinct);
 	 * ③分页 count 改用 countDistinct(见 list()), 保证 totalCount 与列表条数一致。

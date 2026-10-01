@@ -6,7 +6,12 @@ import java.time.LocalDateTime;
 public class Predicates {
 	
 	/**
-	 * 等于查询
+	 * 等于查询（predicate 链语义，评审2 P2-4）：propertyValue 为 null 时生成 <b>col IS NULL</b> 过滤
+	 * （StringPredicate 里 null→isNull，NOTEQ+null→isNotNull）。
+	 * <p>
+	 * 与 builder 链 {@link com.awesomecopilot.orm.criteria.JPACriteriaQuery#eq} 的语义<b>相反</b>——那边
+	 * null/空串是整条条件跳过、查全部。同一段查询不要混用两条链；本链表达“字段为 NULL”直接传 null 即可，
+	 * builder 链请改用 isNull(名字)。这是保留的设计差异，不是 bug。
 	 * @param propertyName
 	 * @param propertyValue
 	 * @return Predicate

@@ -1,18 +1,3 @@
-/*
- * Copyright 2003-2004 The Apache Software Foundation.
- *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
- * this file except in compliance with the License. You may obtain a copy of the
- * License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software distributed
- * under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
- * CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
- * language governing permissions and limitations under the License.
- */
-
 package com.awesomecopilot.orm.directive;
 
 import org.apache.velocity.context.InternalContextAdapter;
@@ -27,9 +12,12 @@ import java.io.IOException;
 import java.io.Writer;
 
 /**
- * #ifPresent($paramName, "output sql snippet")
- * 如果参数值为null，不会输出 "output sql snippet"
- * 否则输出 "output sql snippet"
+ * #ifEqual($param, $compareValue, "output sql if equal", "output sql if not equal")
+ * 如果 param 与 compareValue 相等(用 equals 判断), 输出第 3 参的 SQL 片段,
+ * 否则输出第 4 参。第 3/4 参必须是字符串字面量。
+ * <p>
+ * 参数个数或类型不合法时抛 ParseErrorException, 消息里带模板名和行号——评审2 P2-2:
+ * 旧实现直接数组越界/类型转换异常, 从堆栈看不出是哪个模板写错了。
  * <p>
  * Copyright: Copyright (c) 2018-06-07 16:25
  * <p>
@@ -65,17 +53,35 @@ public class IfEqual extends Directive {
 	public boolean render(InternalContextAdapter context, Writer writer,
 			Node node) throws IOException, ResourceNotFoundException,
 			ParseErrorException, MethodInvocationException {
+		// 评审2 P2-2: 先校验参数——旧实现 3 参调用直接数组越界, 输出段传数字直接 ClassCastException,
+		// 且堆栈里看不出是哪个模板
+		int num = node.jjtGetNumChildren();
+		if (num != 4) {
+			throw new ParseErrorException("Velocity 指令 #ifEqual 需要 4 个参数"
+					+ "(参数值, 比较值, 相等时输出, 不相等时输出), 实际 " + num + " 个"
+					+ " (模板: " + context.getCurrentTemplateName() + ", 行: " + node.getLine() + ")");
+		}
 		Object paramValue = node.jjtGetChild(0).value(context);
 		Object compareValue = node.jjtGetChild(1).value(context);
-		String outputSQL1 = (String)node.jjtGetChild(2).value(context);
-		String outputSQL2 = (String)node.jjtGetChild(3).value(context);
+		Object out1 = node.jjtGetChild(2).value(context);
+		Object out2 = node.jjtGetChild(3).value(context);
+		if (!(out1 instanceof String) || !(out2 instanceof String)) {
+			throw new ParseErrorException("Velocity 指令 #ifEqual 的第 3/4 参(输出 SQL 片段)必须是引号括起来的字符串,"
+					+ " 实际: 第3参=" + describe(node.jjtGetChild(2)) + ", 第4参=" + describe(node.jjtGetChild(3))
+					+ " (模板: " + context.getCurrentTemplateName() + ", 行: " + node.getLine() + ")");
+		}
 
 		if (paramValue != null && paramValue.equals(compareValue)) {
-			writer.append(outputSQL1);
+			writer.append((String) out1);
 		} else {
-			writer.append(outputSQL2);
+			writer.append((String) out2);
 		}
 		return true;
+	}
+
+	private String describe(org.apache.velocity.runtime.parser.node.Node child) {
+		String lit = child.literal();
+		return child.getClass().getSimpleName() + (lit != null ? "[" + lit + "]" : "");
 	}
 
 }

@@ -1,5 +1,11 @@
 package com.awesomecopilot.orm.utils;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.DisplayName;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -772,7 +778,7 @@ public class SQLUtilsTest {
 	@Test
 	@Order(58)
 	public void testTrailingLineCommentRemovedNotFolded() {
-		// 语句结尾的行注释: 整行删除, 条件完整保留、不带悬空 and
+		// 语句结尾的行注释: 整行删除, 条件完整保留、不带多余的 and
 		String out = build("select * from t where a = 1 -- WHERE done");
 		assertEquals("select * from t where a = 1", out);
 	}
@@ -972,7 +978,7 @@ public class SQLUtilsTest {
 	}
 
 	/**
-	 * 评审2 P2-1: 派生表 + as 别名 + 悬空 and ——旧实现直接放弃修复(原样返回坏 SQL),
+	 * 评审2 P2-1: 派生表 + as 别名 + 多余的 and ——旧实现直接放弃修复(原样返回坏 SQL),
 	 * 且修复失败时会比原样更错。允许两种正确结果: 修对, 或原样返回坏 SQL 交给数据库
 	 * 报语法错; 绝不接受"改得更错"(比如把别名挤掉、把条件拆开)。
 	 */
@@ -983,10 +989,10 @@ public class SQLUtilsTest {
 		String out = build(in);
 		assertTrue(out.contains("y = 1"), "条件本体不能丢, 实际: " + out);
 		assertFalse(out.contains(") where x where"), "旧缺陷: 别名 x 被挤进条件区, 实际: " + out);
-		assertFalse(out.contains("as x where and"), "要么修掉悬空 and, 要么别改: " + out);
+		assertFalse(out.contains("as x where and"), "要么修掉多余的 and, 要么别改: " + out);
 	}
 
-	/** 评审2 P2-1: 派生表 + 别名(无 as) + 悬空 and, 与上一条处理思路相同。 */
+	/** 评审2 P2-1: 派生表 + 别名(无 as) + 多余的 and, 与上一条处理思路相同。 */
 	@Test
 	@Order(77)
 	public void testDerivedTableAliasNoAsDanglingAnd() {
@@ -1006,11 +1012,11 @@ public class SQLUtilsTest {
 		assertTrue(out.contains("join u on t.id = u.tid"), "join 结构不能被破坏: " + out);
 		// 修好 = 尾部 and 去掉; 修不动 = 原样。两者都算不恶化
 		assertTrue(out.equals(in) || !out.trim().toLowerCase().endsWith(" and"),
-				"尾部悬空 and 要么被修掉, 要么保持原样, 不许多出别的东西: " + out);
+				"语句末尾多余的 and 要么被修掉, 要么保持原样, 不许多出别的东西: " + out);
 	}
 
 	/**
-	 * 评审2 P2-1 守卫: 修复器对"能修的形态"仍要能修——简单表 + 别名 + 悬空 and 是
+	 * 评审2 P2-1 守卫: 修复器对"能修的形态"仍要能修——简单表 + 别名 + 多余的 and 是
 	 * 原本就支持的场景, 新逻辑不许把它退化。
 	 */
 	@Test
@@ -1065,7 +1071,7 @@ public class SQLUtilsTest {
 	public void testBacktickedColumnWithLikeAndTrailingAnd() {
 		String out = build("select * from t where `name` like 'x' and");
 		assertTrue(out.contains("where `name` like 'x'"), "like 条件不能被重排: " + out);
-		assertFalse(out.trim().toLowerCase().endsWith(" and"), "尾部悬空 and 要删掉: " + out);
+		assertFalse(out.trim().toLowerCase().endsWith(" and"), "语句末尾多余的 and 要删掉: " + out);
 	}
 
 	/**
@@ -1077,5 +1083,78 @@ public class SQLUtilsTest {
 	public void testDoubleQuotedStringBackslashEscapeNotTreatedAsComment() {
 		String out = build("select * from t where a = \"x\\\" -- y\" and b = 1");
 		assertTrue(out.contains("and b = 1"), "双引号串里转义后的 -- 之后仍是值, 条件不能丢: " + out);
+	}
+
+	@Test
+	@Order(86)
+	@DisplayName("P2-1收尾: 带别名表的语句末尾多余的 or 要删掉(此前命中别名+where提前返回, 整段不修)")
+	void danglingOrAfterAliasedTableIsRemoved() {
+		String out = build("select * from t x where a = 1 or");
+		assertEquals("select * from t x where a = 1", out, "语句末尾多余的 or 应删除");
+	}
+
+	@Test
+	@Order(87)
+	@DisplayName("P2-1收尾: as 别名表语句末尾多余的 and 同样要删")
+	void danglingAndAfterAsAliasIsRemoved() {
+		String out = build("select * from t as x where a = 1 and");
+		assertEquals("select * from t as x where a = 1", out, "语句末尾多余的 and 应删除");
+	}
+
+	@Test
+	@Order(88)
+	@DisplayName("P2-1收尾: union 分支末尾多余的 and 要删")
+	void danglingAndAfterUnionBranchIsRemoved() {
+		String out = build("select * from t where a = 1 union select * from u where b = 2 and");
+		assertEquals("select * from t where a = 1 union select * from u where b = 2", out,
+				"union 后半句语句末尾多余的 and 应删除: " + out);
+	}
+
+	@Test
+	@Order(89)
+	@DisplayName("P2-1收尾: 派生表括号前多余的 and 要删")
+	void danglingAndBeforeClosingParenIsRemoved() {
+		String out = build("select * from (select id from t where b = 2 and) as x where x.id > 0");
+		assertFalse(out.toLowerCase().matches(".*\\band\\s*\\).*"), "派生表括号前不应残留多余的 and: " + out);
+	}
+
+	@Test
+	@Order(90)
+	@DisplayName("P2-1收尾: 派生表带别名且没有 where 时, 别名不能被当条件补出 where x(错误形态更隐蔽)")
+	void aliasedDerivedTableWithoutWhereStaysClean() {
+		String out = build("select * from (select id from t) x");
+		assertFalse(out.contains("where x"), "别名 x 被当条件拼出 where x: " + out);
+		String out2 = build("select * from t x");
+		assertFalse(out2.contains("where x"), "简单表别名同样不能拼出 where x: " + out2);
+	}
+
+	@Test
+	@Order(91)
+	@DisplayName("P2-1独立评审M1: 表别名后跟 for update 的查询, 修复管线不能改坏后回退刷告警")
+	public void forUpdateWithAliasFixesSilently() {
+		// 独立评审探针实测: 旧代码把 `select * from t x for update` 改成
+		// `select * from t where x for and update`(坏), 冒烟校验回退原文并打 WARN。
+		// 根因: fixWhereAnd 提前返回判断写的是 startsAfterAlias(..., "for ") 带尾空格,
+		// normalizeWhitespace 已把连续空白压成一个, 该判断永远为假。
+		Logger sqlLogger = (Logger) LoggerFactory.getLogger(SQLUtils.class);
+		Level oldLevel = sqlLogger.getLevel();
+		sqlLogger.setLevel(Level.DEBUG);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		sqlLogger.addAppender(appender);
+		try {
+			String out = build("select * from t x for update");
+			assertTrue(out.toLowerCase().contains("for update"), "行锁子句必须保留: " + out);
+			assertFalse(out.toLowerCase().contains("where x"), "别名 x 被当条件拼出 where x: " + out);
+			boolean warned = appender.list.stream()
+					.anyMatch(e -> e.getLevel() == Level.WARN && e.getFormattedMessage().contains("无法解析"));
+			assertFalse(warned, "该形态应直接修对, 不该走改坏后回退并打告警(提前返回判断失效): "
+					+ appender.list.stream().filter(e -> e.getLevel() == Level.WARN)
+					.findFirst().map(ILoggingEvent::getFormattedMessage).orElse(""));
+		} finally {
+			sqlLogger.detachAppender(appender);
+			appender.stop();
+			sqlLogger.setLevel(oldLevel);
+		}
 	}
 }

@@ -13,7 +13,7 @@ import jakarta.persistence.criteria.Root;
  * <li>EQ + null → {@code col is null}（"等于没值"就是 IS NULL）</li>
  * <li>NOTEQ + null → {@code col is not null}</li>
  * <li>GT/GE/LT/LE/ANYWHERE + null → 没有意义, 直接抛 IllegalArgumentException
- * （历史 bug：静默返回 null 谓词, 到 where() 才 NPE, 报错点远离病因）</li>
+ * （历史 bug：不报错直接返回 null 谓词, 到 where() 才 NPE, 报错点远离病因）</li>
  * </ul>
  * <p>
  * Copyright: Copyright (c) 2025-03-23
@@ -51,7 +51,8 @@ public class StringPredicate extends AbstractPredicate {
 		Path<String> path = root.get(getPropertyName());
 		switch (compareMode) {
 		case EQ:
-			// null 值按 IS NULL 处理, 与整包 null 语义一致
+			// null 值按 IS NULL 处理(predicate 链语义; builder 链 JPACriteriaQuery.eq 对 null 是
+			// 整条条件跳过, 两边相反——评审2 P2-4, 详见各自 eq 的 javadoc)
 			return propertyValue != null
 					? criteriaBuilder.equal(path, propertyValue)
 					: criteriaBuilder.isNull(path);
