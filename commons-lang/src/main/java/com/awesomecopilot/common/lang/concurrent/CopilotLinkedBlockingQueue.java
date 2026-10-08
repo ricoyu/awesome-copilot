@@ -231,7 +231,9 @@ public class CopilotLinkedBlockingQueue<E> extends AbstractQueue<E>
      *         than zero
      */
     public CopilotLinkedBlockingQueue(int capacity) {
-        if (capacity <= 0) throw new IllegalArgumentException();
+        if (capacity <= 0) {
+            throw new IllegalArgumentException();
+        }
         this.capacity = capacity;
         last = head = new Node<E>(null);
     }
@@ -253,10 +255,13 @@ public class CopilotLinkedBlockingQueue<E> extends AbstractQueue<E>
         try {
             int n = 0;
             for (E e : c) {
-                if (e == null)
+                if (e == null) {
+                    
                     throw new NullPointerException();
-                if (n == capacity)
+                }
+                if (n == capacity) {
                     throw new IllegalStateException("Queue full");
+                }
                 enqueue(new Node<E>(e));
                 ++n;
             }
@@ -302,7 +307,9 @@ public class CopilotLinkedBlockingQueue<E> extends AbstractQueue<E>
      * @throws NullPointerException {@inheritDoc}
      */
     public void put(E e) throws InterruptedException {
-        if (e == null) throw new NullPointerException();
+        if (e == null) {
+            throw new NullPointerException();
+        }
         // Note: convention in all put/take/etc is to preset local var
         // holding count negative to indicate failure unless set.
         int c = -1;
@@ -324,13 +331,15 @@ public class CopilotLinkedBlockingQueue<E> extends AbstractQueue<E>
             }
             enqueue(node);
             c = count.getAndIncrement();
-            if (c + 1 < capacity)
+            if (c + 1 < capacity) {
                 notFull.signal();
+            }
         } finally {
             putLock.unlock();
         }
-        if (c == 0)
+        if (c == 0) {
             signalNotEmpty();
+        }
     }
 
     /**
@@ -345,7 +354,9 @@ public class CopilotLinkedBlockingQueue<E> extends AbstractQueue<E>
     public boolean offer(E e, long timeout, TimeUnit unit)
         throws InterruptedException {
 
-        if (e == null) throw new NullPointerException();
+        if (e == null) {
+            throw new NullPointerException();
+        }
         long nanos = unit.toNanos(timeout);
         int c = -1;
         final ReentrantLock putLock = this.putLock;
@@ -353,8 +364,9 @@ public class CopilotLinkedBlockingQueue<E> extends AbstractQueue<E>
         putLock.lockInterruptibly();
         try {
             while (count.get() == capacity) {
-                if (nanos <= 0)
+                if (nanos <= 0) {
                     return false;
+                }
                 nanos = notFull.awaitNanos(nanos);
             }
             enqueue(new Node<E>(e));

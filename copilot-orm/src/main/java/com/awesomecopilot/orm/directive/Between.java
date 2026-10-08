@@ -34,16 +34,19 @@ import java.io.Writer;
  */
 public class Between extends Directive {
 
+	@Override
 	public String getName() {
 		return "between";
 	}
 
+	@Override
 	public int getType() {
 		return DirectiveConstants.LINE;
 	}
 
+	@Override
 	public boolean render(InternalContextAdapter context, Writer writer,
-			Node node) throws IOException, ResourceNotFoundException,
+	                      Node node) throws IOException, ResourceNotFoundException,
 			ParseErrorException, MethodInvocationException {
 		int num = node.jjtGetNumChildren();
 		// 先校验参数个数——旧实现直接 jjtGetChild(2), 两参调用数组越界

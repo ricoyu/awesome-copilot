@@ -286,4 +286,12 @@ public class FieldDef {
 		FieldDef fieldDef = (FieldDef) obj;
 		return this.fieldName.equals(fieldDef.getFieldName());
 	}
+	
+	/**
+	 * 与 equals 保持一致, 只取 fieldName
+	 */
+	@Override
+	public int hashCode() {
+		return this.fieldName.hashCode();
+	}
 }

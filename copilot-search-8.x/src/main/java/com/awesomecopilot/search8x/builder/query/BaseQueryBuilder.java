@@ -449,7 +449,9 @@ public abstract class BaseQueryBuilder {
         List<T> results = new ArrayList<>();
         for (Hit<Map> hit : hits) {
             Map<String, Object> source = hit.source();
-            if (source == null) continue;
+            if (source == null) {
+                continue;
+            }
             if (resultType == null || resultType == Object.class || resultType == String.class) {
                 results.add((T) JacksonUtils.toJson(source));
             } else {

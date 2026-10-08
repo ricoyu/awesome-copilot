@@ -20,6 +20,7 @@ public class BasicPredicate extends AbstractPredicate {
 		this.basicMatchMode = basicMatchMode;
 	}
 
+	@Override
 	@SuppressWarnings("rawtypes")
 	public Predicate toPredicate(CriteriaBuilder criteriaBuilder, Root root) {
 		Predicate predicate = null;

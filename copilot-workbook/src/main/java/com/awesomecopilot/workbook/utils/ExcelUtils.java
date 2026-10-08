@@ -261,7 +261,7 @@ public class ExcelUtils {
 			int RowNum = 0;
 			BufferedReader br = IOUtils.toBufferedReader(inputStream, GBK);
 			while ((currentLine = br.readLine()) != null) {
-				String str[] = currentLine.split(",");
+				String[] str = currentLine.split(",");
 				RowNum++;
 				XSSFRow currentRow = sheet.createRow(RowNum);
 				for (int i = 0; i < str.length; i++) {

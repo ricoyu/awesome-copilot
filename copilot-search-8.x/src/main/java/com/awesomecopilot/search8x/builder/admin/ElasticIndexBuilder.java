@@ -211,8 +211,12 @@ public final class ElasticIndexBuilder {
 					if (fieldMapping.containsKey("null_value")) {
 						l.nullValue(Long.parseLong(fieldMapping.get("null_value").toString()));
 					}
-					if (Boolean.FALSE.equals(fieldMapping.get("index"))) l.index(false);
-					if (Boolean.TRUE.equals(fieldMapping.get("store"))) l.store(true);
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))){
+						l.index(false);
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
+						l.store(true);
+					}
 					return l;
 				}));
 			case "integer":
@@ -220,8 +224,12 @@ public final class ElasticIndexBuilder {
 					if (fieldMapping.containsKey("null_value")) {
 						i.nullValue(Integer.parseInt(fieldMapping.get("null_value").toString()));
 					}
-					if (Boolean.FALSE.equals(fieldMapping.get("index"))) i.index(false);
-					if (Boolean.TRUE.equals(fieldMapping.get("store"))) i.store(true);
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
+						i.index(false);
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
+						i.store(true);
+					}
 					return i;
 				}));
 			case "double":
@@ -229,8 +237,12 @@ public final class ElasticIndexBuilder {
 					if (fieldMapping.containsKey("null_value")) {
 						d.nullValue(Double.parseDouble(fieldMapping.get("null_value").toString()));
 					}
-					if (Boolean.FALSE.equals(fieldMapping.get("index"))) d.index(false);
-					if (Boolean.TRUE.equals(fieldMapping.get("store"))) d.store(true);
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
+						d.index(false);
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
+						d.store(true);
+					}
 					return d;
 				}));
 			case "float":
@@ -238,8 +250,12 @@ public final class ElasticIndexBuilder {
 					if (fieldMapping.containsKey("null_value")) {
 						f.nullValue(Float.parseFloat(fieldMapping.get("null_value").toString()));
 					}
-					if (Boolean.FALSE.equals(fieldMapping.get("index"))) f.index(false);
-					if (Boolean.TRUE.equals(fieldMapping.get("store"))) f.store(true);
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
+						f.index(false);
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
+						f.store(true);
+					}
 					return f;
 				}));
 			case "date":
@@ -247,14 +263,22 @@ public final class ElasticIndexBuilder {
 					if (fieldMapping.containsKey("format")) {
 						d.format(fieldMapping.get("format").toString());
 					}
-					if (Boolean.FALSE.equals(fieldMapping.get("index"))) d.index(false);
-					if (Boolean.TRUE.equals(fieldMapping.get("store"))) d.store(true);
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
+						d.index(false);
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
+						d.store(true);
+					}
 					return d;
 				}));
 			case "boolean":
 				return Property.of(p -> p.boolean_(b -> {
-					if (Boolean.FALSE.equals(fieldMapping.get("index"))) b.index(false);
-					if (Boolean.TRUE.equals(fieldMapping.get("store"))) b.store(true);
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
+						b.index(false);
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
+						b.store(true);
+					}
 					return b;
 				}));
 			case "object":
@@ -268,8 +292,12 @@ public final class ElasticIndexBuilder {
 				return Property.of(p -> p.nested(n -> n));
 			case "ip":
 				return Property.of(p -> p.ip(i -> {
-					if (Boolean.FALSE.equals(fieldMapping.get("index"))) i.index(false);
-					if (Boolean.TRUE.equals(fieldMapping.get("store"))) i.store(true);
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
+						i.index(false);
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
+						i.store(true);
+					}
 					return i;
 				}));
 			case "geo_point":
