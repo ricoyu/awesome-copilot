@@ -4,7 +4,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 令牌桶算法
+ * 滑动时间窗口限流器构建器 —— 配合 {@link RateLimits#slidingTimeWindow} 使用, 链式设置 limit 后 build() 产出 {@link SlidingWindow}
  * <p>
  * Copyright: (C), 2022-11-18 15:23
  * <p>

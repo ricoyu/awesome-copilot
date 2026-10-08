@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit;
 public final class RateLimits {
 	
 	/**
-	 * 滑动时间窗口限流
-	 * @param timeWindow 在多长时间内限流多少请求, 后面还会用precision将时间窗口划分成多个小窗口
+	 * 滑动时间窗口限流(精确计数: SlidingWindow 为每个放行请求记一条时间戳, 不是把窗口切成小格取近似)
+	 * @param timeWindow 窗口长度, 配合 timeUnit 表示"多长时间内最多放行 limit 个"
 	 * @param timeUnit timeWindow的单位
 	 * @return SlidingWindowRateLimiterBuilder
 	 */
