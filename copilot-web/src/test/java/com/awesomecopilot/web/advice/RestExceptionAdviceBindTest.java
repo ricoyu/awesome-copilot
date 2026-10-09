@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 表单提交 @Valid 校验失败(非 @RequestBody 那条 MethodArgumentNotValid 链路)时,
  * 没有重写方法可走, 落到父类默认实现: HTTP 400 + RFC7807 ProblemDetail——
  * 与全仓 "HTTP 200 + 统一 Result JSON" 的约定不符, 前端按 code 字段解析会拿到 undefined.
- * 本测试把恢复后的契约固定下来: 200 + Result(code=4001, message 带字段错误).
+ * 本测试把恢复后的契约固定下来: 200 + Result(code=40002, message 带字段错误).
  */
 class RestExceptionAdviceBindTest {
 	
@@ -39,9 +39,9 @@ class RestExceptionAdviceBindTest {
 				"响应体必须是统一 Result, 实际=" + (entity.getBody() == null ? "null" : entity.getBody().getClass()));
 		Result body = (Result) entity.getBody();
 		//2026-09-21 与主路径统一: Spring 6.0+ 表单校验实际抛子类 MethodArgumentNotValidException,
-		//走 handleMethodArgumentNotValid 返回 4002+同一 msgs 结构; 本方法只剩"应用代码直接抛裸
-		//BindException"的兜底职责, 业务码与其保持一致(此前 4001 与主路径 4002 两套码口径不一致)
-		assertEquals("4002", body.getCode(), "VALIDATION_FAIL 业务码, 与 @RequestBody 校验失败主路径一致");
+		//走 handleMethodArgumentNotValid 返回 40002+同一 msgs 结构; 本方法只剩"应用代码直接抛裸
+		//BindException"的兜底职责, 业务码与其保持一致(此前 BAD_REQUEST 与 VALIDATION_FAIL 两套码不一致)
+		assertEquals("40002", body.getCode(), "VALIDATION_FAIL 业务码, 与 @RequestBody 校验失败主路径一致");
 		//message 是 List<String[]>([字段,错误文本]), Jackson 在响应出口序列化成 JSON 数组;
 		//单元测试拿的是内存对象, 按结构断言, 不做 String.valueOf 文本匹配
 		Object msg = body.getMessage();

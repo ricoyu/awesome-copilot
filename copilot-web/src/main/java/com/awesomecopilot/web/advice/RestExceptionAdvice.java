@@ -115,7 +115,7 @@ public class RestExceptionAdvice extends ResponseEntityExceptionHandler implemen
 	/**
 	 * 表单提交数据校验失败(非 @RequestBody 那条 @Valid 校验链路, 那条由父类 handleMethodArgumentNotValid 分发).
 	 * 2025-03-21(e6bea5fd) 此方法被块注释停用, 评审修复轮把注释块整个删除——删除时未核功能是否还需要,
-	 * 属误删(用户指出表单校验出参依赖它). 现在恢复并按全仓统一约定出参: HTTP 200 + Result(4002, 字段错误列表),
+	 * 属误删(用户指出表单校验出参依赖它). 现在恢复并按全仓统一约定出参: HTTP 200 + Result(40002, 字段错误列表),
 	 * 不再返回 200 空 headers 的旧形态.
 	 * <p>
 	 * 关于 @SuppressWarnings("removal"): 父类钩子 6.0 起被标 forRemoval, IDEA 对"重写该类方法"报错.
@@ -162,7 +162,7 @@ public class RestExceptionAdvice extends ResponseEntityExceptionHandler implemen
 			 * 这边不要对msgs执行Jackson序列化, 如果这么做, 输出到前端的JSON串会对双引号转义, 看到的将会是类似这样:
 			 * <pre>
 			 * {
-			 *   "code": "4002",
+			 *   "code": "40002",
 			 *   "status": "fail",
 			 *   "message": "[[\"endTime\",\"结束时间不能为空\"],[\"name\",\"场次名称不能超过200个字符\"],[\"startTime\",\"开始时间不能为空\"]]"
 			 * }
@@ -195,7 +195,7 @@ public class RestExceptionAdvice extends ResponseEntityExceptionHandler implemen
 	}
 
 	/**
-	 * 响应序列化失败是服务端问题, 但旧实现返回 200+4001; 保持响应码不变(下游有依赖),
+	 * 响应序列化失败是服务端问题, 但旧实现返回 200+BAD_REQUEST 码; 保持响应码不变(下游有依赖),
 	 * 日志级别升为 error 并带上原因(评审报告 P2-2: 空消息补全)。
 	 */
 	@Override

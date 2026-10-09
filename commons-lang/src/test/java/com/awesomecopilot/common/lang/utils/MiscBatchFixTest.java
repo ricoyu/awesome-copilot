@@ -117,7 +117,7 @@ public class MiscBatchFixTest {
 
 	@Test
 	public void testBusinessExceptionFourArgKeepsDefaultMessage() {
-		BusinessException e = new BusinessException("5001", "stock.{count} shortage", null, "库存不足");
+		BusinessException e = new BusinessException("50001", "stock.{count} shortage", null, "库存不足");
 		//修复前实测: getMessage() 返回 null(四参构造从头到尾没给 message 赋值)
 		assertThat(e.getMessage()).isEqualTo("库存不足");
 	}
@@ -132,7 +132,7 @@ public class MiscBatchFixTest {
 
 	@Test
 	public void testServiceExceptionThreeArgKeepsTemplate() {
-		ServiceException e = new ServiceException("4002", "order.create.fail", "下单失败");
+		ServiceException e = new ServiceException("40002", "order.create.fail", "下单失败");
 		assertThat(e.getMessage()).isEqualTo("下单失败");
 		//修复前实测: 三参构造没人接收 messageTemplate, 类里也没有 getMsgTemplate
 		assertThat(e.getMsgTemplate()).isEqualTo("order.create.fail");

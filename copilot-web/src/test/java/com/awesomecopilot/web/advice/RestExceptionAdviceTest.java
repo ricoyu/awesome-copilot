@@ -83,7 +83,7 @@ public class RestExceptionAdviceTest {
 
 		assertEquals(HttpStatus.OK, entity.getStatusCode(), "自定义分支返回 200+Result(父类默认是 413+ProblemDetail)");
 		assertTrue(entity.getBody() instanceof Result);
-		assertEquals("4005", ((Result) entity.getBody()).getCode());
+		assertEquals("40005", ((Result) entity.getBody()).getCode());
 		String message = String.valueOf(((Result) entity.getBody()).getMessage());
 		// 修复前: ACTUAL_SIZE_PATTERN 的 .*...$ 结构永远匹配不上任何大小文本(见处置表),
 		// 且 Spring 6.1.5 的 getMessage() 只剩 "Maximum upload size of 104857600 bytes exceeded",
@@ -93,18 +93,18 @@ public class RestExceptionAdviceTest {
 	}
 
 	@Test
-	public void testMaxUploadSizeExceededWithoutCauseSizeStillReturnsCode4005() throws Exception {
+	public void testMaxUploadSizeExceededWithoutCauseSizeStillReturnsCode40005() throws Exception {
 		RestExceptionAdvice advice = new RestExceptionAdvice();
 
 		var entity = advice.handleException(new MaxUploadSizeExceededException(1024L), new ServletWebRequest(new MockHttpServletRequest()));
 
 		assertEquals(HttpStatus.OK, entity.getStatusCode());
-		assertEquals("4005", ((Result) entity.getBody()).getCode());
+		assertEquals("40005", ((Result) entity.getBody()).getCode());
 	}
 
 	/**
 	 * 独立评审 S-1: cause 文本里出现超过 Long 范围的数字时, 提取逻辑不能抛
-	 * NumberFormatException——异常解析器自己失败会落到 Spring 默认错误页, 客户端连 4005 都拿不到
+	 * NumberFormatException——异常解析器自己失败会落到 Spring 默认错误页, 客户端连 40005 都拿不到
 	 */
 	@Test
 	public void testAbsurdHugeNumberInCauseDoesNotBreakTheHandler() throws Exception {
@@ -115,8 +115,8 @@ public class RestExceptionAdviceTest {
 
 		var entity = advice.handleException(e, new ServletWebRequest(new MockHttpServletRequest()));
 
-		assertEquals(HttpStatus.OK, entity.getStatusCode(), "解析器自身不能抛异常, 至少降级返回 4005");
-		assertEquals("4005", ((Result) entity.getBody()).getCode());
+		assertEquals(HttpStatus.OK, entity.getStatusCode(), "解析器自身不能抛异常, 至少降级返回 40005");
+		assertEquals("40005", ((Result) entity.getBody()).getCode());
 	}
 
 	/**
@@ -184,13 +184,13 @@ public class RestExceptionAdviceTest {
 		appender.start();
 		adviceLogger.addAppender(appender);
 		try {
-			advice.handleBusinessException(new BusinessException("5001", "库存不足"));
-			advice.handleServiceException(new ServiceException("5002", "服务开小差"));
+			advice.handleBusinessException(new BusinessException("50001", "库存不足"));
+			advice.handleServiceException(new ServiceException("50002", "服务开小差"));
 			advice.handleEntityNotFoundException(new EntityNotFoundException("订单不存在"));
 			advice.handleUniqueConstraintViolationException(
 					new com.awesomecopilot.validation.exception.UniqueConstraintViolationException("uk_name"));
 			advice.handleLocalizedException(
-					new com.awesomecopilot.web.exception.LocalizedException("5001", "tpl.missing", "服务繁忙"));
+					new com.awesomecopilot.web.exception.LocalizedException("50001", "tpl.missing", "服务繁忙"));
 			advice.handleHttpRequestMethodNotSupported(
 					new HttpRequestMethodNotSupportedException("DELETE"),
 					new org.springframework.http.HttpHeaders(), HttpStatus.METHOD_NOT_ALLOWED, new ServletWebRequest(new MockHttpServletRequest()));

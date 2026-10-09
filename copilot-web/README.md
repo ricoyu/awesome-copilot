@@ -36,13 +36,13 @@ Web 层通用组件封装，为 Spring MVC / Spring Cloud 微服务提供全局�
 | `BusinessException` | HTTP 200 + 业务码，消息走 i18n（`I18N.i18nMessage`） |
 | `ServiceException` / `ApplicationException` | HTTP 200 + 异常自带 code/message |
 | `LocalizedException` | HTTP 200 + statusCode + 国际化消息（取不到消息时回退 defaultMessage，不会返回 null） |
-| `ValidationException` / `GeneralValidationException` / `MethodArgumentNotValidException` | HTTP 200 + `4002` + 字段错误列表 |
-| `UniqueConstraintViolationException` | HTTP 200 + `5001` |
+| `ValidationException` / `GeneralValidationException` / `MethodArgumentNotValidException` | HTTP 200 + `40002` + 字段错误列表 |
+| `UniqueConstraintViolationException` | HTTP 200 + `50001` |
 | `EntityNotFoundException` | HTTP 200 + `404` 段业务码 |
-| `HttpRequestMethodNotSupportedException` | HTTP 200 + `4051` |
+| `HttpRequestMethodNotSupportedException` | HTTP 200 + `40501` |
 | `HttpMessageNotReadableException`（请求体格式错误） | **HTTP 400** + `4001`（评审报告 P2-4 已修：原先返回 500） |
 | `TypeMismatchException` | 走 Spring 默认处理（HTTP 400） |
-| `MaxUploadSizeExceededException` | HTTP 200 + `4005` + i18n 消息（限制大小取 `e.getMaxUploadSize()`，实际大小沿 cause 链找 `getActualSize()`，消息含具体字节数） |
+| `MaxUploadSizeExceededException` | HTTP 200 + `40005` + i18n 消息（限制大小取 `e.getMaxUploadSize()`，实际大小沿 cause 链找 `getActualSize()`，消息含具体字节数） |
 | 其余 `Throwable` | 非业务异常返回 **HTTP 500**（便于微服务间调用方感知失败并触发熔断统计）；cause 里能翻出业务异常时按业务异常返回 200 |
 
 兼容 Sa-Token 的 `NotLoginException` / `NotPermissionException`（按类名匹配，避免硬依赖）。整合 Sentinel（存在 `restBlockExceptionHandler` Bean 时）会对异常调用 `Tracer.trace(e)` 计入熔断统计，响应仍由本 Advice 产出。
@@ -222,5 +222,5 @@ error.user.notfound=用户 {0} 不存在
 error.user.notfound=User {0} not found
 
 // 业务代码
-throw new LocalizedException("5001", "error.user.notfound", List.of(userId), "User not found");
+throw new LocalizedException("50001", "error.user.notfound", List.of(userId), "User not found");
 ```

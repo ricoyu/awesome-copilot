@@ -97,14 +97,14 @@ public class HttpUtilsFixesTest {
 	/**
 	 * 评审报告 P0-2：修复前 404 落到 ErrorUtils.checkError 的 switch 结尾什么都不做，
 	 * 错误响应体被当成正常结果返回。修复后：404 必须抛 BusinessException，
-	 * 错误码是 NOT_FOUND 对应的 "4041"。
+	 * 错误码是 NOT_FOUND 对应的 "40401"。
 	 */
 	@Test
 	public void test404ThrowsBusinessExceptionInsteadOfReturningBody() {
 		assertThatThrownBy(() -> HttpUtils.get(base + "/404").request())
 				.isInstanceOf(BusinessException.class)
 				// 异常允许被 HttpRequestException 包一层? 不允许——P1-6 修复点：BusinessException 原样抛出
-				.satisfies(t -> assertThat(((BusinessException) t).getCode()).isEqualTo("4041"));
+				.satisfies(t -> assertThat(((BusinessException) t).getCode()).isEqualTo("40401"));
 	}
 
 	/**
