@@ -20,7 +20,7 @@
 | ratelimit | `RateLimits` / `TokenBucketRateLimiter` / `LeakyBucketRateLimiter` / `SlidingWindow` | 三种限流算法 |
 | context | `ThreadContext` | 基于 TransmittableThreadLocal 的线程上下文传递 |
 | vo | `Result` / `Results` / `Page` / `PageDTO` / `OrderBean` / `Orders` | REST 通用返回体与分页/排序模型 |
-| errors / exception | `ErrorType` / `ErrorTypes` / `BusinessException` / `ServiceException` 等 | 错误码接口与统一异常体系 |
+| errors / exception | `ErrorType` / `ErrorTypes` / `BusinessException` / `ServiceException` 等 | 错误码接口与统一异常体系（见「1.4 错误码」） |
 | transformer | `Transformers` / `ValueHandlerFactory` | 数据类型转换扩展点 |
 | enums | `Gender` / `SizeUnit` | 通用枚举 |
 | constants | `DateConstants` / `HttpConstants` / `Units` / `RocketMQ5DelayLevels` | 常量 |
@@ -57,6 +57,32 @@ if (tb.canPass()) { ... }
 
 - `Result<T>`：REST 统一返回体（code/message/data/page），`Results.ok(...)` / `Results.fail(ErrorType)` 快速构造。
 - `Page`：pageNum/pageSize 分页模型；`PageDTO` 供查询 DTO 继承承载分页参数；`OrderBean`/`Orders` 承载排序条件。
+
+## 1.4 错误码（errors 包，ErrorTypes 枚举）
+
+21.0.9 起重写为统一格式，规则（新增错误码必须遵守，类头 javadoc 同步写明）：
+
+1. 接口调用成功的错误码一律为 **0**（`SUCCESS`）。`ResultSerializer` 序列化时以 `"0"` 判成功：非 0 不输出 `data` 字段，`Results.status(code, msg)` 按是否等于 0 置 `status` 为 success/fail。
+2. 错误码 **5 位定长：前 3 位是 HTTP status code 分类前缀，后 2 位是段内序号（不足补零）**。按前 3 位即可判断错误类别，如 40101/40110 都是 401（认证）类、50401 是 504（下游超时）类。
+3. 仅两个保留码不参与前缀分类：`SUCCESS("0")`、`FAIL("1")`（FAIL 是 `BusinessException(String)`/`ServiceException(String)` 未指定错误码时的默认码）。
+4. 分段选码原则：400=请求本身不合法；401=认证/凭证失败；403=已认证但无权限；404=资源不存在；405=方法不对；429=限流/熔断；500=服务端内部故障（含 ES 等依赖组件写失败）；504=服务端调用下游超时。
+5. 码值对外发布后不改；语义错误的新增替代并标 `@Deprecated`。
+
+全部 47 个码值（模板 key 均为 `msgTemplate` 列的国际化键，前端按 `code` 前 3 位归类处理）：
+
+| 段 | 码值 → 枚举 | 含义 |
+|----|-------------|------|
+| 保留 | 0 → SUCCESS；1 → FAIL | 成功；通用默认失败码 |
+| 400 | 40001 BAD_REQUEST；40002 VALIDATION_FAIL；40003 DUPLICATE_SUBMISSION；40005 MAX_UPLOAD_SIZE_EXCEEDED；40006 MISSING_TENANT_ID | 参数不合法/校验失败/重复提交/上传超限/缺租户ID |
+| 401 | 40101~40122：TOKEN_MISSING、TOKEN_INVALID、OAUTH2_GET_TOKENKEY_ERROR、TOKEN_EXPIRED、MISSING_IDEMPOTENT_TOKEN、USERNAME_PASSWORD_MISMATCH、ACCOUNT_LOCKED、ACCOUNT_DISABLED、ACCOUNT_EXPIRED、PASSWORD_EXPIRED、ALREADY_LOGIN、FIRST_LOGIN、MISSING_AUTHORIZATION、RSA_DECRYPT_FAIL、TIMESTAMP_MISSING、TIMESTAMP_INVALID、INVALID_URI_ACCESS、TIMESTAMP_MISMATCH、SMS_CODE_NOT_FOUND、SMS_CODE_EXPIRED、API_SIGN_FAILED、SMS_CODE_MISMATCH | token/密码/账户状态/验签/timestamp/验证码 |
+| 403 | 40301 ACCESS_DENIED | 已认证但无权限 |
+| 404 | 40401 NOT_FOUND；40402 GATEWAY_NOT_FOUND_SERVICE | 资源/目标服务不存在 |
+| 405 | 40501 METHOD_NOT_ALLOWED | HTTP 方法不对 |
+| 429 | 42900 TOO_MANY_REQUESTS；42901 FLOW_EXCEPTION；42902 DEGRADE_EXCEPTION；42903 HOT_PARAM_EXCEPTION；42904 SYSTEM_BLOCK_EXCEPTION；42905 AUTHORITY_BLOCK_EXCEPTION；42907 GATEWAY_FLOW_EXCEPTION；42908 GATEWAY_DEGRADE_EXCEPTION | Sentinel/网关流控熔断（42906 因与 42903 文案重复已删除，号位留空不复用） |
+| 500 | 50001 INTERNAL_SERVER_ERROR；50002 CREATE_INDEX_FAIL；50003 BULK_INDEX_FAIL；50004 INSERT_DOC_FAIL | 内部错误；ES 建索引/批量写/单条写失败（依赖组件故障，从旧 403 段挪来） |
+| 504 | 50401 CONNECT_TIMEOUT；50402 READ_TIMEOUT | 调用下游连接/读超时（从旧 500 段挪来，与 HTTP 504 的语义一致） |
+
+注意：本次把全部存量码值改成 5 位定长（如 4001→40001、4011→40101、5001→50001），前端或调用方若写死过旧码需同步；正确性由 `ErrorTypesTest` 契约测试固定（码值唯一、5 位格式、逐枚举登记分段、关键码值快照），改码不登记会直接测试失败。
 
 # 二 全局ID生成
 
