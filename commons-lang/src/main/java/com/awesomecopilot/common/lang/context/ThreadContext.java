@@ -204,5 +204,30 @@ public final class ThreadContext {
 				return null;
 			}
 		}
+
+		/**
+		 * TTL 在线程池场景下传播值时走的是本方法: 提交任务时 capture() 调用
+		 * copy(parentValue) 取快照, worker 线程执行任务前把返回值设置为自己的值。
+		 * TTL 默认的 copy() 直接返回父线程 Map 的引用, 那样提交线程和各个 worker
+		 * 会持有同一个 HashMap, 多线程无同步地并发写同一个 Map 会读到其他线程写的
+		 * 数据(比如 tenantId 串到别的请求上), 还会在并发扩容时丢数据,
+		 * 所以这里覆盖为返回浅拷贝, 让每个线程独占自己的 Map。
+		 * <p/>
+		 * <p>注意浅拷贝只隔离键值对这一层结构: value 指向的对象本身仍是跨线程共享引用,
+		 * worker 里修改 Page 这类对象的字段, 提交线程和其他 worker 依然看得见。
+		 * 需要线程独占的对象请按 key 整体 put 替换, 不要就地修改共享对象。</p>
+		 *
+		 * @param parentValue 提交线程(capture 时刻)的 Map
+		 * @return 该 Map 的浅拷贝; parentValue 为 null 时返回 null(提交线程没有绑定时,
+		 *         worker 后续 put 会各自懒创建新的 HashMap)
+		 */
+		@Override
+		public Map<Object, Object> copy(Map<Object, Object> parentValue) {
+			if (parentValue != null) {
+				return new HashMap<Object, Object>(parentValue);
+			} else {
+				return null;
+			}
+		}
 	}
 }
