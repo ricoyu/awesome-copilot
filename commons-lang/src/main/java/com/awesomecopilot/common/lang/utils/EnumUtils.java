@@ -267,7 +267,9 @@ public final class EnumUtils {
 	 */
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	private static <T extends Enum> T lookup(Class clazz, Long ordinal) {
-		if (ordinal == null) {
+		if (ordinal == null || ordinal < 0) {
+			//null 与负数都返回 null: "ordinal < size" 对负数同样成立,
+			//不拦截的话循环一次不跑, iterator.next() 会把第 0 个常量返回出去
 			return null;
 		}
 		
@@ -278,8 +280,10 @@ public final class EnumUtils {
 				iterator.next();
 			}
 			Enum rval = iterator.next();
-			assert (rval.ordinal() == ordinal.intValue());
-			return (T) rval;
+			//与 Integer 版一致的终校验; assert 在生产 JVM(默认 -da)不生效, 兜不住脏数据
+			if (rval.ordinal() == ordinal.longValue()) {
+				return (T) rval;
+			}
 		}
 		return null;
 	}
@@ -315,22 +319,29 @@ public final class EnumUtils {
 	 */
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	private static <T extends Enum> T lookup(Class clazz, BigInteger ordinal) {
-		if (ordinal == null) {
+		if (ordinal == null || ordinal.signum() < 0) {
+			//与 Integer/Long 版统一: null 与负数返回 null
 			return null;
 		}
 		
 		EnumSet enumSet = EnumSet.allOf(clazz);
-		if (ordinal.intValue() < enumSet.size()) {
+		//判界用 BigInteger 原值比较: intValue() 把超过 int 范围的数按低 32 位截断,
+		//2^32+1 截断成 1, 用截断值判界会落进范围内命中 ordinal=1 的常量
+		if (ordinal.compareTo(BigInteger.valueOf(enumSet.size())) < 0) {
+			int ordinalValue = ordinal.intValueExact();//此处原值已确认 < size(常量个数, int 级), 截断安全
 			Iterator<Enum> iterator = enumSet.iterator();
-			for (int i = 0; i < ordinal.intValue(); i++) {
+			for (int i = 0; i < ordinalValue; i++) {
 				iterator.next();
 			}
 			Enum rval = iterator.next();
-			assert (rval.ordinal() == ordinal.intValue());
-			return (T) rval;
+			//终校验按原值比较; assert 在生产 JVM(默认 -da)不生效, 兜不住脏数据
+			if (BigInteger.valueOf(rval.ordinal()).equals(ordinal)) {
+				return (T) rval;
+			}
 		}
-		throw new IllegalArgumentException(
-				"Invalid value " + ordinal + " for " + clazz.getName() + ", must be < " + enumSet.size());
+		//越界返回 null, 与 Integer/Long 版同名入口契约一致(修复前抛 IAE,
+		//调用方按 null 判空写, 接不住异常)
+		return null;
 	}
 	
 	@SuppressWarnings("rawtypes")
