@@ -32,7 +32,14 @@ public final class Transformers {
 			return null;
 		}
 		Objects.requireNonNull(targetType, "targetType cannot be null!");
-		
+
+		//值已经是目标类型(或其子类型)时直通, 与 ValueHandlerFactory.convert 同语义。
+		//修复前这里没有捷径: 反射按字段类型调 convert(如 ORM/ES 行转对象), 字段类型恰好
+		//是业务类时 determineAppropriateHandler 返回 null, 已经是目标类型的值反而被拒绝。
+		if (targetType.isAssignableFrom(value.getClass())) {
+			return (T) value;
+		}
+
 		ValueHandlerFactory.ValueHandler valueHandler = ValueHandlerFactory.determineAppropriateHandler(targetType);
 		if (valueHandler == null) {
 			//P2-27(CODE_REVIEW_REPORT): 修复前模板写 {3} 但只传 3 个参数(下标 0~2)——

@@ -15,7 +15,9 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 
@@ -530,10 +532,22 @@ public class ValueHandlerFactory {
 				}
 				String[] split = StringUtils.split(result);
 				return Arrays.asList(split);
-
 			}
 
-			return null;
+			//Collection 入参逐元素转字符串(元素为 null 保留 null)。
+			//修复前实测: 非 String 入参不报错直接 return null——Set 转 List 等场景
+			//下游拿到 null, 数据消失且查不到原因。
+			if (value instanceof Collection) {
+				Collection<?> collection = (Collection<?>) value;
+				List<String> converted = new ArrayList<String>(collection.size());
+				for (Object element : collection) {
+					converted.add(element == null ? null : element.toString());
+				}
+				return converted;
+			}
+
+			//其余入参显式报错, 不再返回 null
+			throw unknownConversion(value, List.class);
 		}
 	}
 
@@ -558,7 +572,20 @@ public class ValueHandlerFactory {
 				}).collect(toList());
 			}
 
-			return null;
+			//Collection 入参逐元素走 IntegerValueHandler 同一套语义(String/Long/BigDecimal 等
+			//元素可转, 转不了由 IntegerValueHandler 抛错并点名元素)。修复前实测: 非 String
+			//入参不报错直接 return null。
+			if (value instanceof Collection) {
+				Collection<?> collection = (Collection<?>) value;
+				List<Integer> converted = new ArrayList<Integer>(collection.size());
+				for (Object element : collection) {
+					converted.add(IntegerValueHandler.INSTANCE.convert(element));
+				}
+				return converted;
+			}
+
+			//其余入参显式报错, 不再返回 null
+			throw unknownConversion(value, List.class);
 		}
 	}
 
