@@ -433,8 +433,9 @@ public class ValueHandlerFactory {
 
 		@Override
 		public Boolean convert(Object value) {
+			//null 返回 null: 与同文件其余 handler 一致, 数据库 NULL 列/未知值不能伪装成 false
 			if (value == null) {
-				return false;
+				return null;
 			}
 			if (Boolean.class.isInstance(value)) {
 				return (Boolean) value;
@@ -451,27 +452,39 @@ public class ValueHandlerFactory {
 				}
 				return true;
 			}
+			if (Short.class.isInstance(value)) {
+				//Short 此前没有分支, 落到末尾 (Boolean) value 强转抛 ClassCastException
+				Short shortValue = (Short) value;
+				if (shortValue.shortValue() == 0) {
+					return false;
+				}
+				return true;
+			}
 			if (Long.class.isInstance(value)) {
+				//按 long 原值判零。此前先 intValue() 截断到 32 位再判:
+				//4294967296L(2^32) 截断后恰为 0, 非零的 bigint 标志位会被误判成 false。
 				Long longValue = (Long) value;
-				if (longValue.intValue() == 0) {
+				if (longValue.longValue() == 0L) {
 					return false;
 				}
 				return true;
 			}
 			if (BigInteger.class.isInstance(value)) {
+				//signum() 直接给出原值是否为 0, 不经过任何截断
 				BigInteger bigInteger = (BigInteger) value;
-				if (bigInteger.intValue() == 0) {
+				if (bigInteger.signum() == 0) {
 					return false;
 				}
 				return true;
 			}
 			if (Byte.class.isInstance(value)) {
+				//与 Integer/Long 统一"非 0 即 true"。此前只认 1: tinyint 列里的 2/-1
+				//会被判成 false, 与整型家族语义互相矛盾。
 				Byte byteValue = (Byte) value;
-				if (byteValue.byteValue() == (byte) 1) {
-					return true;
-				} else {
+				if (byteValue.byteValue() == 0) {
 					return false;
 				}
+				return true;
 			}
 			return (Boolean) value;
 		}
