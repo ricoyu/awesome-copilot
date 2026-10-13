@@ -80,6 +80,22 @@ public class PropertyReaderRequiredTest {
 	}
 
 	@Test
+	public void testGetBooleanAcceptsCommonTrueAndFalseRepresentations() {
+		for (int i = 0; i < 6; i++) {
+			assertThat(reader.getBoolean("boolean.true." + i)).isTrue();
+			assertThat(reader.getBoolean("boolean.false." + i)).isFalse();
+		}
+	}
+
+	@Test
+	public void testGetBooleanInvalidValueFallsBackToDefault() {
+		assertThat(reader.getBoolean("boolean.invalid")).isFalse();
+		assertThat(reader.getBoolean("boolean.invalid", true)).isTrue();
+		assertThat(reader.getBoolean("boolean.blank", true)).isTrue();
+		assertThat(reader.getBoolean("missing.boolean", true)).isTrue();
+	}
+
+	@Test
 	public void testMissingResourceErrorNamesAllSearchLocations() {
 		String resource = "missing-property-reader-" + ProcessHandle.current().pid();
 		PropertyReader missingReader = new PropertyReader(resource);

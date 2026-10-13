@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.PropertyResourceBundle;
@@ -311,7 +312,7 @@ public class PropertyReader {
 	}
 	
 	/**
-	 * 属性不存在返回false
+	 * 属性不存在返回false。接受 true/yes/1/on 与 false/no/0/off（忽略大小写）。
 	 *
 	 * @param property
 	 * @return boolean
@@ -325,11 +326,11 @@ public class PropertyReader {
 		if (empty(value)) {
 			return false;
 		}
-		return Boolean.parseBoolean(value.trim());
+		return parseBoolean(property, value, false);
 	}
 	
 	/**
-	 * 属性不存在返回默认值
+	 * 属性不存在返回默认值。接受 true/yes/1/on 与 false/no/0/off（忽略大小写）。
 	 *
 	 * @param property
 	 * @return boolean
@@ -339,7 +340,7 @@ public class PropertyReader {
 			return defaultValue;
 		}
 		String value = getString(property);
-		return empty(value) ? defaultValue : Boolean.parseBoolean(value.trim());
+		return empty(value) ? defaultValue : parseBoolean(property, value, defaultValue);
 	}
 	
 	public LocalDate getLocalDate(String property) {
@@ -429,6 +430,27 @@ public class PropertyReader {
 		return new IllegalStateException(String.format(
 				"配置资源 [%s] 缺少必填属性 [%s] 或其值为空；已搜索位置: %s",
 				resourceName, property, getSearchedLocations()));
+	}
+
+	private boolean parseBoolean(String property, String value, boolean defaultValue) {
+		String normalizedValue = value.trim().toLowerCase(Locale.ROOT);
+		switch (normalizedValue) {
+			case "true":
+			case "yes":
+			case "1":
+			case "on":
+				return true;
+			case "false":
+			case "no":
+			case "0":
+			case "off":
+				return false;
+			default:
+				logger.warn("配置资源 [{}] 的布尔属性 [{}] 值 [{}] 无效，接受 true/yes/1/on 或 false/no/0/off；"
+								+ "回退到默认值 {}。已搜索位置: {}",
+						resourceName, property, value, defaultValue, getSearchedLocations());
+				return defaultValue;
+		}
 	}
 
 	private String getSearchedLocations() {
