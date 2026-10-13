@@ -2,6 +2,9 @@ package com.awesomecopilot.common.lang.resource;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
 
@@ -108,5 +111,34 @@ public class PropertyReaderRequiredTest {
 				.hasMessageContaining(Paths.get(System.getProperty("user.dir"), "config", resource + ".properties")
 						.toAbsolutePath().normalize().toString())
 				.hasMessageContaining("required.key");
+	}
+
+	@Test
+	public void testClearResourceBundleCacheReloadsClasspathForNewInstances() throws Exception {
+		String resource = "property-reader-reload-" + ProcessHandle.current().pid();
+		Path resourceFile = Paths.get("target", "test-classes", resource + ".properties");
+		Files.createDirectories(resourceFile.getParent());
+		PropertyReader.clearResourceBundleCache();
+		try {
+			Files.writeString(resourceFile, "value=before\n", StandardCharsets.UTF_8);
+			PropertyReader original = new PropertyReader(resource);
+			assertThat(original.getString("value")).isEqualTo("before");
+
+			Files.writeString(resourceFile, "value=after\n", StandardCharsets.UTF_8);
+			assertThat(new PropertyReader(resource).getString("value"))
+					.as("JDK ResourceBundle 缓存未清除时，新建 reader 仍读取缓存内容")
+					.isEqualTo("before");
+			assertThat(original.getString("value"))
+					.as("清缓存也不会修改已创建 reader 持有的 bundle")
+					.isEqualTo("before");
+
+			PropertyReader.clearResourceBundleCache();
+			assertThat(new PropertyReader(resource).getString("value"))
+					.as("清除 ResourceBundle 缓存后，新建 reader 应重新读取 classpath 文件")
+					.isEqualTo("after");
+		} finally {
+			Files.deleteIfExists(resourceFile);
+			PropertyReader.clearResourceBundleCache();
+		}
 	}
 }

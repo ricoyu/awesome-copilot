@@ -103,6 +103,15 @@ public class PropertyReader {
 	
 	public PropertyReader() {
 	}
+
+	/**
+	 * 清除本类加载器的 JDK ResourceBundle 缓存，使后续新建的 PropertyReader 能重新读取 classpath 配置。
+	 * 工作目录配置每次构造实例都会重新读取，不受该缓存影响。
+	 * 已创建的 PropertyReader 实例不会更新；持有旧实例或据此初始化的静态状态仍需由调用方重建或重启。
+	 */
+	public static void clearResourceBundleCache() {
+		ResourceBundle.clearCache(PropertyReader.class.getClassLoader());
+	}
 	
 	/**
 	 * 判断是否找打了resource文件

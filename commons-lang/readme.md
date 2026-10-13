@@ -178,8 +178,9 @@ List<String> hosts = reader.requireStringList("elastic.hosts"); // 缺失或没�
 - `getBoolean` 接受 `true/yes/1/on` 和 `false/no/0/off`（忽略大小写及首尾空格）；未知非空值会记录 WARN 并回退到 false 或显式默认值，避免拼写错误被静默当作 false。
 - `getString` / `getInt` 等兼容型 getter 仍保留原有空值、哨兵和默认值语义；必填配置应使用 `requireString` / `requireInt` / `requireStringList`。配置资源在 classpath、工作目录和 `config/` 三处均未找到时会记录 WARN；fail-fast 异常会列明资源名、属性名和全部搜索位置。
 - 资源名可以带包路径（如 `config/jdbc`），`ResourceBundle` 还支持语言后缀文件（`elastic_zh_CN.properties` 优先于 `elastic.properties`）。
+- **配置不会自动热加载**：`PropertyReader` 在构造时读取工作目录与 `config/` 文件；已创建的实例不会随文件变化而更新。classpath 配置还会被 JDK `ResourceBundle` 缓存，因此仅 `new PropertyReader(...)` 也不保证读到 classpath 文件的新内容。变更后如需重新读取 classpath 配置，先调用 `PropertyReader.clearResourceBundleCache()`，再创建新实例。该方法清理 `PropertyReader` 所用类加载器的 ResourceBundle 缓存，影响该类加载器下所有资源；不会更新已有实例，也不会重建已初始化的 `static final` 消费方，后者需由应用重建或重启。
 - 编码：classpath 那份由 `ResourceBundle.getBundle` 读取（JDK 9+ 按 UTF-8 解码，非法 UTF-8 字节才回退 ISO-8859-1），工作目录/`config/` 那两份由 `new PropertyResourceBundle(FileInputStream)` 读取（JDK 21 同样是 UTF-8 优先）。实测同一份 UTF-8 中文值两个位置读出的字符完全一致（`你好世界`），**配置文件用 UTF-8 保存即可**；Windows 控制台打印出的"乱码"多是终端 GBK 显示问题，不是配置读错。
-- 实例每次 `new` 都重新读盘，建议创建一次长期复用。
+- 配置稳定时实例可长期复用；如果要应用文件变更，按上面的缓存与实例生命周期说明显式重建。
 
 ## YAML 用法（推荐入口 YamlProfileReaders）
 
@@ -196,7 +197,7 @@ if (yaml.exists()) {
 
 - **支持 Spring 风格的 profile**：主文件里有 `spring.profiles.active: prod` 时，会额外加载 `application-prod.yml`，取值时 profile 文件优先、profile 里没有的键回落到主文件。profile 文件同样按"config目录→工作目录→classpath"找。
 - **例外：`getBoolean` 没有这个回落**——profile 文件存在时它只查 profile 文件，profile 里没配就直接返回 null，不会回落到主文件（`getInt`/`getString` 都会回落）。布尔开关建议写在同一个文件里，或改用 `getBoolean(path, 默认值)` 显式给默认。
-- **进程级缓存**：同一资源名只读盘解析一次，之后 `instance()` 返回共享实例（构造后只读，线程安全）。改了磁盘上的 yml 想让它生效，要调 `YamlProfileReaders.clearCache()` 再重新 `instance()`——热加载和单元测试里最常踩的就是这个。
+- **进程级缓存**：同一资源名只读盘解析一次，之后 `instance()` 返回共享实例（构造后只读，线程安全）。改了磁盘上的 yml 想让它生效，要调 `YamlProfileReaders.clearCache()` 再重新 `instance()`；已保存旧引用的调用方也需重新获取实例。
 - **key 两种写法都能取**：`getInt("spring.redis.timeout")` 既能命中扁平写法（`spring.redis.timeout: 5000` 整体一个 key），也能命中嵌套写法（逐层缩进），内部先整体查、再按 `.` 拆开逐层下钻。
 - 取值返回**包装类型**，`null` 表示没有这个配置——和 PropertyReader 用 -1/false 当哨兵的风格相反，判空请以 `null` 为准。
 
