@@ -15,6 +15,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -367,7 +368,27 @@ public class ValueHandlerFactory {
 			if (value instanceof Date) {
 				return DateUtils.toLocalDateTime((Date) value);
 			}
-			return null;
+
+			if (value instanceof LocalDate) {
+				return DateUtils.toLocalDateTime((LocalDate) value);
+			}
+
+			if (value instanceof String) {
+				String text = (String) value;
+				LocalDateTime dateTime;
+				try {
+					dateTime = DateUtils.toLocalDateTime(text);
+				} catch (DateTimeParseException e) {
+					//纯日期字符串(如 "2026-10-11")只有日期分量, toLocalDateTime 会因缺时间分量抛异常
+					dateTime = null;
+				}
+				if (dateTime != null) {
+					return dateTime;
+				}
+				//纯日期字符串按当天零点转成 datetime
+				return DateUtils.toLocalDateTime(DateUtils.toLocalDate(text));
+			}
+			throw unknownConversion(value, LocalDateTime.class);
 		}
 
 	}
@@ -394,7 +415,7 @@ public class ValueHandlerFactory {
 				String time = (String) value;
 				return DateUtils.toLocalTime(time);
 			}
-			return null;
+			throw unknownConversion(value, LocalTime.class);
 		}
 	}
 
@@ -428,10 +449,14 @@ public class ValueHandlerFactory {
 				return ((Timestamp) value).toLocalDateTime().toLocalDate();
 			}
 
+			if (value instanceof LocalDateTime) {
+				return DateUtils.toLocalDate((LocalDateTime) value);
+			}
+
 			if (value instanceof String) {
 				return DateUtils.toLocalDate((String) value);
 			}
-			return null;
+			throw unknownConversion(value, LocalDate.class);
 		}
 
 	}
