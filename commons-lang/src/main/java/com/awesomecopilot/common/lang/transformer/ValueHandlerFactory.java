@@ -495,7 +495,11 @@ public class ValueHandlerFactory {
 				}
 				return true;
 			}
-			return (Boolean) value;
+			//M13(CODE_REVIEW_REPORT)同族补漏: 此前末尾是裸强转 (Boolean) value, Float/Double/
+			//BigDecimal/Character 及任意对象入参都抛 ClassCastException 而非 javadoc 承诺的
+			//IllegalArgumentException, 统一异常层按 IAE 收 400 的约定同样失效。显式报错,
+			//不新增 Float/Double/BigDecimal → Boolean 的判定分支(那类值做布尔标志位本身可疑)。
+			throw unknownConversion(value, Boolean.class);
 		}
 
 	}
@@ -514,10 +518,23 @@ public class ValueHandlerFactory {
 			if (Short.class.isInstance(value)) {
 				return (Short) value;
 			}
-			if (String.class.isInstance(value)) {
-				return Short.valueOf((String) value);
+			//M13(CODE_REVIEW_REPORT): 修复前这里只有 Short/String 两支, 其余入参落到末尾裸强转
+			//(Short) value——convert(1, Short.class) 实测抛 ClassCastException, 而 Transformers.convert
+			//的 javadoc 承诺"无法转换抛 IllegalArgumentException", 统一异常层按 IAE 收 400 的约定
+			//失效(实际对外 500)。与 Integer/Long handler 同族: Number 子类按原值窄化到 short。
+			if (value instanceof Number) {
+				return ((Number) value).shortValue();
 			}
-			return (Short) value;
+			if (String.class.isInstance(value)) {
+				//非数字与超出 short 范围都表现为 NumberFormatException, 按同族约定记警告后
+				//落到末尾显式抛 IAE, 不再向外漏 NumberFormatException/裸强转异常。
+				try {
+					return Short.valueOf(((String) value).trim());
+				} catch (NumberFormatException e) {
+					log.warn("{} 不是一个数字", value);
+				}
+			}
+			throw unknownConversion(value, Short.class);
 		}
 
 	}

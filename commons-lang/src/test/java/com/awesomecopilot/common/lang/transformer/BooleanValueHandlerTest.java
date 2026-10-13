@@ -3,9 +3,11 @@ package com.awesomecopilot.common.lang.transformer;
 import com.awesomecopilot.common.lang.transformer.ValueHandlerFactory.BooleanValueHandler;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * BooleanValueHandler 数值入参的布尔语义测试, 固定三条规则:
@@ -84,5 +86,19 @@ public class BooleanValueHandlerTest {
 		assertThat(BooleanValueHandler.INSTANCE.convert("true")).isTrue();
 		assertThat(BooleanValueHandler.INSTANCE.convert(" TRUE ")).isTrue();
 		assertThat(BooleanValueHandler.INSTANCE.convert("yes")).isFalse();
+	}
+
+	@Test
+	public void testUnsupportedInputFailsAsIllegalArgument() {
+		// M13 同族补漏: 末尾此前是裸强转 (Boolean) value, 未被前面分支覆盖的入参一律
+		// ClassCastException——统一异常层按 IAE 收 400 的约定失效。现在显式抛 IAE。
+		assertThatThrownBy(() -> BooleanValueHandler.INSTANCE.convert(1.5d))
+				.isInstanceOf(IllegalArgumentException.class)
+				.isNotInstanceOf(ClassCastException.class)
+				.hasMessageContaining("Unaware how to convert");
+		assertThatThrownBy(() -> ValueHandlerFactory.convert(new BigDecimal("1"), Boolean.class))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ValueHandlerFactory.convert(new Object(), Boolean.class))
+				.isInstanceOf(IllegalArgumentException.class);
 	}
 }
