@@ -6,6 +6,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,13 +58,20 @@ public class PropertyReader {
 	private ResourceBundle resourceBundle = null;
 	private ResourceBundle resourceBundle2 = null;
 	private ResourceBundle resourceBundle3 = null;
+	private String resourceName;
 	
 	public PropertyReader(String resource) {
+		if (isBlank(resource)) {
+			throw new IllegalArgumentException("配置资源名不能为空");
+		}
+		this.resourceName = resource;
 		try {
 			//默认读resource.properties
 			this.resourceBundle = ResourceBundle.getBundle(resource);
-		} catch (Throwable e) {
-			logger.debug("找不到{}", resource+".properties");
+		} catch (MissingResourceException e) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("classpath 中找不到配置资源 {}", resource + RESOURCE_SUFFIX);
+			}
 		}
 		try {
 			//P2-8: 修复前 FileInputStream 交给 PropertyResourceBundle 后就没人关——
@@ -71,19 +81,22 @@ public class PropertyReader {
 			try (FileInputStream in = new FileInputStream(WORKING_DIR + FILE_SEPRATOR + resource + RESOURCE_SUFFIX)) {
 				this.resourceBundle2 = new PropertyResourceBundle(in);
 			}
-		} catch (Throwable e) {
+		} catch (IOException e) {
 			if (logger.isDebugEnabled()) {
-				logger.debug("找不到{}", WORKING_DIR + "/" + resource);
+				logger.debug("工作目录中找不到或无法读取配置资源 {}", getWorkingDirectoryPath(resource));
 			}
 		}
 		try {
 			try (FileInputStream in = new FileInputStream(WORKING_DIR + FILE_SEPRATOR + "config" + FILE_SEPRATOR + resource + RESOURCE_SUFFIX)) {
 				this.resourceBundle3 = new PropertyResourceBundle(in); //P2-8: 同上
 			}
-		} catch (Throwable e) {
+		} catch (IOException e) {
 			if (logger.isDebugEnabled()) {
-				logger.debug("找不到{}", WORKING_DIR + "/config/" + resource);
+				logger.debug("config 目录中找不到或无法读取配置资源 {}", getConfigDirectoryPath(resource));
 			}
+		}
+		if (!isResourcePresent()) {
+			logger.warn("未找到配置资源 [{}]，已搜索位置: {}", resource, getSearchedLocations());
 		}
 	}
 	
@@ -115,9 +128,61 @@ public class PropertyReader {
 		try {
 			return Integer.parseInt(value);
 		} catch (NumberFormatException e) {
-			logger.error("", e);
+			logger.error("配置 [{}] 的属性 [{}] 值 [{}] 不是合法整数；已搜索位置: {}",
+					resourceName, property, value, getSearchedLocations(), e);
 		}
 		return -1;
+	}
+
+	/**
+	 * 获取必填字符串配置。属性缺失或为空白时抛出包含资源名、属性名和搜索位置的异常。
+	 *
+	 * @param property 属性名
+	 * @return 去除首尾空格后的属性值
+	 * @throws IllegalStateException 配置资源或必填属性缺失、属性值为空白时
+	 */
+	public String requireString(String property) {
+		String value = getString(property);
+		if (isBlank(value)) {
+			throw missingRequiredProperty(property);
+		}
+		return value;
+	}
+
+	/**
+	 * 获取必填整数配置。缺失、空白或非整数值均 fail-fast。
+	 *
+	 * @param property 属性名
+	 * @return 配置整数值
+	 * @throws IllegalStateException 配置缺失或不是合法整数时
+	 */
+	public int requireInt(String property) {
+		String value = requireString(property);
+		try {
+			return Integer.parseInt(value);
+		} catch (NumberFormatException e) {
+			throw new IllegalStateException(String.format(
+					"配置资源 [%s] 的必填属性 [%s] 值 [%s] 不是合法整数；已搜索位置: %s",
+					resourceName, property, value, getSearchedLocations()), e);
+		}
+	}
+
+	/**
+	 * 获取必填的逗号分隔字符串列表。属性缺失、空白或不含有效列表项时 fail-fast。
+	 *
+	 * @param property 属性名
+	 * @return 非空列表
+	 * @throws IllegalStateException 配置缺失或不含有效列表项时
+	 */
+	public List<String> requireStringList(String property) {
+		String value = requireString(property);
+		List<String> values = getStrList(property);
+		if (values.isEmpty()) {
+			throw new IllegalStateException(String.format(
+					"配置资源 [%s] 的必填属性 [%s] 不包含有效列表项，当前值为 [%s]；已搜索位置: %s",
+					resourceName, property, value, getSearchedLocations()));
+		}
+		return values;
 	}
 	
 	/**
@@ -283,8 +348,8 @@ public class PropertyReader {
 	}
 	
 	/**
-	 * 将格式为: company.accounts=RBKSCC:712579648001, CMTSCC:, JESCC:
-	 * 转成Map<String, String>
+	 * 将逗号分隔的 key:value 属性转成Map<String, String>。
+	 * 每项只在第一个冒号处分隔；有冒号但值为空时保留为空字符串，无冒号时值为null。
 	 *
 	 * @param property
 	 * @return Map<String, String>
@@ -303,7 +368,7 @@ public class PropertyReader {
 			if (isBlank(keyValue)) {
 				continue;
 			}
-			String[] keyValuePair = keyValue.split(":");
+			String[] keyValuePair = keyValue.split(":", 2);
 			String key = keyValuePair[0].trim();
 			if (isNotBlank(key)) {
 				if (keyValuePair.length == 1) {
@@ -358,5 +423,29 @@ public class PropertyReader {
 	 */
 	private boolean isResourcePresent() {
 		return resourceBundle != null || resourceBundle2 != null || resourceBundle3 != null;
+	}
+
+	private IllegalStateException missingRequiredProperty(String property) {
+		return new IllegalStateException(String.format(
+				"配置资源 [%s] 缺少必填属性 [%s] 或其值为空；已搜索位置: %s",
+				resourceName, property, getSearchedLocations()));
+	}
+
+	private String getSearchedLocations() {
+		if (resourceName == null) {
+			return "无（使用了不加载资源的无参构造器）";
+		}
+		return String.format("classpath:%s%s, %s, %s",
+				resourceName, RESOURCE_SUFFIX,
+				getWorkingDirectoryPath(resourceName),
+				getConfigDirectoryPath(resourceName));
+	}
+
+	private static Path getWorkingDirectoryPath(String resource) {
+		return Paths.get(WORKING_DIR, resource + RESOURCE_SUFFIX).toAbsolutePath().normalize();
+	}
+
+	private static Path getConfigDirectoryPath(String resource) {
+		return Paths.get(WORKING_DIR, "config", resource + RESOURCE_SUFFIX).toAbsolutePath().normalize();
 	}
 }

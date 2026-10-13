@@ -45,7 +45,7 @@ public final class TransportClientFactory {
 		 */
 		PropertyReader propertyReader = new PropertyReader("elastic");
 		
-		String clusterName = propertyReader.getString(CLUSTER_NAME);
+		String clusterName = propertyReader.requireString(CLUSTER_NAME);
 		String username = propertyReader.getString(USERNAME);
 		String password = propertyReader.getString(PASSWORD);
 		String keystorePath = propertyReader.getString("keystore.path");
@@ -53,7 +53,7 @@ public final class TransportClientFactory {
 		/*
 		 * 读取Elasticsearch地址, 可以指定ip,ip, 也可以是ip:port,ip:port形式
 		 */
-		List<String> hosts = propertyReader.getStrList("elastic.hosts");
+		List<String> hosts = propertyReader.requireStringList("elastic.hosts");
 		TransportAddress[] transportAddresses = hosts.stream()
 				.filter(Objects::nonNull)
 				.map((host) -> {

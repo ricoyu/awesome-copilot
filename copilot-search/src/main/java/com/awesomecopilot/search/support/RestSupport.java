@@ -6,8 +6,6 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.apache.commons.lang3.StringUtils.isBlank;
-
 /**
  * <p>
  * Copyright: (C), 2021-06-30 11:41
@@ -31,10 +29,7 @@ public final class RestSupport {
 	
 	static {
 		PropertyReader reader = new PropertyReader("elastic");
-		String hosts = reader.getString("elastic.rest.hosts");
-		if (isBlank(hosts)) {
-			HOSTS.add("localhost:9200");
-		} 
+		String hosts = reader.getString("elastic.rest.hosts", "localhost:9200");
 		
 		//192.168.100.101:9200,192.168.100.102:9200这种形式
 		if (hosts.contains(COMMA)) {

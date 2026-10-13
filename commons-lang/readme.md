@@ -157,15 +157,25 @@ if (reader.resourceExists()) {                            // 三个位置都没�
     boolean on = reader.getBoolean("elastic.auth", false);
     List<String> hosts = reader.getStrList("elastic.hosts");          // 逗号分隔转List
     Set<String> tags = reader.getStringAsSet("scan.tags");            // 逗号分隔转Set
-    Map<String, String> accounts = reader.getMap("company.accounts"); // "RBK:7125, CMT:" 转Map
+    Map<String, String> accounts = reader.getMap("company.accounts"); // 冒号后保留完整值；"CMT:" 的值为空字符串
     LocalDate day = reader.getLocalDate("stat.date");
 }
+```
+
+必填配置使用 fail-fast 接口，避免缺失时延迟到下游初始化或首次请求才暴露：
+
+```java
+String clusterName = reader.requireString("cluster.name"); // 缺失/空白时抛异常并列出资源名、key 和搜索位置
+int port = reader.requireInt("elastic.port");              // 缺失或非整数时抛异常并保留解析原因
+List<String> hosts = reader.requireStringList("elastic.hosts"); // 缺失或没有有效列表项时抛异常
 ```
 
 注意点：
 
 - **用带资源名的构造器**。无参构造器 `new PropertyReader()` 不加载任何文件，读出来全是默认值，是个空壳。
 - `getInt(property)`（不带默认值那种）找不到或不是数字时返回 **-1**——如果 -1 在你的配置里是合法值就区分不开了，建议一律用带默认值的重载。
+- `getMap(property)` 每项只按第一个冒号分隔，因此 URL 等含冒号的值会完整保留；显式空值（`CMT:`）返回空字符串，无冒号（`CMT`）仍返回 `null`。
+- `getString` / `getInt` 等兼容型 getter 仍保留原有空值、哨兵和默认值语义；必填配置应使用 `requireString` / `requireInt` / `requireStringList`。配置资源在 classpath、工作目录和 `config/` 三处均未找到时会记录 WARN；fail-fast 异常会列明资源名、属性名和全部搜索位置。
 - 资源名可以带包路径（如 `config/jdbc`），`ResourceBundle` 还支持语言后缀文件（`elastic_zh_CN.properties` 优先于 `elastic.properties`）。
 - 编码：classpath 那份由 `ResourceBundle.getBundle` 读取（JDK 9+ 按 UTF-8 解码，非法 UTF-8 字节才回退 ISO-8859-1），工作目录/`config/` 那两份由 `new PropertyResourceBundle(FileInputStream)` 读取（JDK 21 同样是 UTF-8 优先）。实测同一份 UTF-8 中文值两个位置读出的字符完全一致（`你好世界`），**配置文件用 UTF-8 保存即可**；Windows 控制台打印出的"乱码"多是终端 GBK 显示问题，不是配置读错。
 - 实例每次 `new` 都重新读盘，建议创建一次长期复用。
