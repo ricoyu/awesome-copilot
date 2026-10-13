@@ -30,7 +30,7 @@ import static java.util.Arrays.asList;
  */
 public class YamlReader implements YamlOps {
 	
-	private static final Logger log = LoggerFactory.getLogger(PropertyReader.class);
+	private static final Logger log = LoggerFactory.getLogger(YamlReader.class);
 	
 	private static final String WORKING_DIR = System.getProperty("user.dir");
 	
