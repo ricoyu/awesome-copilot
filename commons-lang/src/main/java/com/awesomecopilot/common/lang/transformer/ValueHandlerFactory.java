@@ -153,12 +153,16 @@ public class ValueHandlerFactory {
 				return null;
 			}
 
-			if (value instanceof Float) {
-				return (Float) value;
+			if (value instanceof Number) {
+				return ((Number) value).floatValue();
 			}
 
-			if (BigDecimal.class.isInstance(value)) {
-				return ((BigDecimal) value).floatValue();
+			if (value instanceof String) {
+				try {
+					return Float.parseFloat(((String) value).trim());
+				} catch (NumberFormatException e) {
+					log.warn("{} 不是一个数字", value);
+				}
 			}
 			throw unknownConversion(value, Float.class);
 		}
@@ -180,13 +184,16 @@ public class ValueHandlerFactory {
 				return null;
 			}
 
-			if (value instanceof Float) {
-				//P1-4: 原来直接 (Double) 强转 Float, 必抛 ClassCastException
-				return ((Float) value).doubleValue();
+			if (value instanceof Number) {
+				return ((Number) value).doubleValue();
 			}
 
-			if (BigDecimal.class.isInstance(value)) {
-				return ((BigDecimal) value).doubleValue();
+			if (value instanceof String) {
+				try {
+					return Double.parseDouble(((String) value).trim());
+				} catch (NumberFormatException e) {
+					log.warn("{} 不是一个数字", value);
+				}
 			}
 			throw unknownConversion(value, Double.class);
 		}

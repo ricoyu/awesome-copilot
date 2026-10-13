@@ -232,3 +232,5 @@ DynamicUtils.createObject(Bean.class, map); // byte-buddy 动态造对象并填�
 PrimitiveUtils                            // AtomicXxx 原子操作辅助
 Results.success(data).build();            // Result 快捷构造（另有 fail()/status(ErrorType)）
 ```
+
+`Transformers.convert(value, Float.class/Double.class)` 支持任意 `Number` 子类及数字字符串；无法解析的字符串或不支持的源类型会抛出带目标类型信息的 `IllegalArgumentException`。
