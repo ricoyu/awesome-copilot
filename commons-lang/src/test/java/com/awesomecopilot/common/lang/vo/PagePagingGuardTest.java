@@ -108,6 +108,27 @@ public class PagePagingGuardTest {
 	}
 
 	@Test
+	public void testPageDtoClampsExternalPagingParameters() {
+		PageDTO dto = new PageDTO();
+
+		dto.setPageSize(0);
+		assertThat(dto.getPageSize()).isEqualTo(1);
+		dto.setPageSize(-10);
+		assertThat(dto.getPageSize()).isEqualTo(1);
+		dto.setPageSize(Integer.MAX_VALUE);
+		assertThat(dto.getPageSize()).isEqualTo(Page.MAX_PAGE_SIZE);
+
+		dto.setPageNum(-5);
+		assertThat(dto.getPageNum()).isZero();
+
+		dto.setPageNum(300_000_000);
+		dto.setPageSize(10);
+		assertThat(dto.getPage().getFirstResult())
+				.as("PageDTO 转换出的偏移量也不得因 int 乘法溢出为负")
+				.isEqualTo(Integer.MAX_VALUE);
+	}
+
+	@Test
 	public void testTotalPagesZeroWhenTotalCountZero() {
 		Page page = new Page();
 		page.setTotalCount(0);

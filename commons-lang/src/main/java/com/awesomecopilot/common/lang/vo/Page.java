@@ -25,7 +25,7 @@ public class Page implements Serializable {
 	 * 单页条数上限: Page 是 @RequestBody 直连前端的对象, pageSize 外部可控,
 	 * 不设限则一次 pageSize=Integer.MAX_VALUE 就能把全表拉进内存。
 	 */
-	private static final int MAX_PAGE_SIZE = 1000;
+	public static final int MAX_PAGE_SIZE = 1000;
 
 	/**
 	 * 当前第几页, 从1开始
@@ -84,7 +84,7 @@ public class Page implements Serializable {
 		//long 乘法再饱和回 int: 修复前 (pageNum-1)*pageSize 是 int 乘法,
 		//pageNum=3亿/pageSize=10 溢出为 -1294967296 的负偏移直达 Hibernate。
 		//饱和到 MAX_VALUE 的后果只是"该页超出 int 可寻址范围, 查询返回空", 不再是负数。
-		long firstResult = (long) (pageNum - 1) * pageSize;
+		long firstResult = ((long) pageNum - 1L) * pageSize;
 		return firstResult > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) firstResult;
 	}
 

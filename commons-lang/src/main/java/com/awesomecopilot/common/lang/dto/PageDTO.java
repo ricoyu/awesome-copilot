@@ -83,7 +83,7 @@ public class PageDTO {
 	}
 
 	public void setPageSize(int pageSize) {
-		this.pageSize = pageSize;
+		this.pageSize = Math.min(Math.max(pageSize, 1), Page.MAX_PAGE_SIZE);
 	}
 
 	public int getPageNum() {
@@ -91,7 +91,7 @@ public class PageDTO {
 	}
 
 	public void setPageNum(int pageNum) {
-		this.pageNum = pageNum;
+		this.pageNum = Math.max(pageNum, 0);
 	}
 
 	public String getOrder() {
