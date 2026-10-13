@@ -32,7 +32,7 @@
 
 - `CopilotExecutors.of(name)` 创建带名字的线程池，方便日志定位；`ncoreFixedThreadPool` / `ioConcentratedFixedThreadPool` 按 CPU 密集型 / IO 密集型给默认参数。
 - `Concurrent`：`submit` 返回 `FutureResult`（出错抛 `AsyncExecutionException`），`execute` 批量提交并 `await`，`schedule` 定时任务。
-- `TraceThreadPoolExecutor`：提交任务时自动把父线程的 `ThreadContext`（含 TraceId）复制到子线程。
+- `TraceThreadPoolExecutor`：提交任务时自动把父线程的 MDC 复制到子线程（logback 的 `%X{traceId}` 取自 MDC，web 层 `TraceFilter` 写入的 traceId 就在这里）；任务结束后把执行线程的 MDC 还原为运行前状态——worker 线程还原为空（不跨任务残留），拒绝策略内联执行时还原为提交线程自己的值（不会清除提交者的 traceId）。它不传播 `ThreadContext`——跨线程传播 `ThreadContext` 请用 `Concurrent`（TtlExecutors 包装）。
 - `CopilotThreadFactory`：给线程命名；`AbortWithReportPolicy`：拒绝任务时打印队列积压信息再抛异常。
 - `Policy` 枚举提供常用拒绝策略选择。
 

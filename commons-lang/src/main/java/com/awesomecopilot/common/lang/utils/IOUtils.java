@@ -174,18 +174,21 @@ public class IOUtils {
 		if (!file.exists()) { //P2-13: 先判断存在性, 不存在直接抛, 不再伪装成空串
 			throw new IORuntimeException("file not found: " + filePath);
 		}
+		//弃用 Scanner——它捕获底层 IOException 不上抛(hasNextLine 直接返回 false,
+		//探针实测), 外层 catch (IOException) 永远不触发, 读取中途失败照样返回半截内容。
+		//改 BufferedReader: IOException 真实上抛, 包成 IORuntimeException。
 		StringBuilder result = new StringBuilder();
 		boolean firstLine = true;
-		try (Scanner scanner = new Scanner(file, UTF_8)) { //P2-13: 固定 UTF-8, 修复前用平台默认字符集
-			while (scanner.hasNextLine()) {
+		try (BufferedReader reader = Files.newBufferedReader(file.toPath(), UTF_8)) {
+			String line;
+			while ((line = reader.readLine()) != null) {
 				if (!firstLine) {
 					result.append(System.lineSeparator());
 				}
-				String line = scanner.nextLine();
 				result.append(line);
 				firstLine = false;
 			}
-		} catch (IOException e) { //P2-13: 读取中途失败不再返回半截内容
+		} catch (IOException e) {
 			throw new IORuntimeException("read file failed: " + filePath, e);
 		}
 		return result.toString();
@@ -206,18 +209,19 @@ public class IOUtils {
 			throw new IORuntimeException("file not found: " + file);
 		}
 
+		//同 readFileAsString(String): Scanner 捕获 IOException 不上抛, 半截内容照常返回, 改 BufferedReader
 		boolean firstLine = true;
 		StringBuilder result = new StringBuilder();
-		try (Scanner scanner = new Scanner(file, UTF_8)) { //P2-13(同类): 固定 UTF-8
-			while (scanner.hasNextLine()) {
+		try (BufferedReader reader = Files.newBufferedReader(file.toPath(), UTF_8)) {
+			String line;
+			while ((line = reader.readLine()) != null) {
 				if (!firstLine) {
 					result.append(System.lineSeparator());
 				}
-				String line = scanner.nextLine();
 				result.append(line);
 				firstLine = false;
 			}
-		} catch (IOException e) { //P2-13(同类): 不再返回半截内容
+		} catch (IOException e) {
 			throw new IORuntimeException("read file failed: " + file, e);
 		}
 		return result.toString();
@@ -595,45 +599,55 @@ public class IOUtils {
 	}
 
 	public static List<String> readLines(String filePath) {
+		//弃用 Scanner——它捕获底层 IOException 不上抛, 读失败只 log.warn 后返回半截/空列表, 改 BufferedReader。
+		//文件不存在或读取中途失败抛 IORuntimeException; 字符集固定 UTF_8(修复前用平台默认字符集,
+		//与兄弟方法 readFileAsString 的 P2-13 修复相反, GBK 环境读 UTF-8 文件乱码)。
 		List<String> lines = new ArrayList<String>();
-		File file = new File(filePath);
-		try (Scanner scanner = new Scanner(file)) {
-			while (scanner.hasNextLine()) {
-				String line = scanner.nextLine();
+		try (BufferedReader reader = Files.newBufferedReader(new File(filePath).toPath(), UTF_8)) {
+			String line;
+			while ((line = reader.readLine()) != null) {
 				lines.add(line);
 			}
-			scanner.close();
 		} catch (IOException e) {
-			log.warn(e.getMessage());
+			throw new IORuntimeException("read file failed: " + filePath, e);
 		}
 		return lines;
 	}
 
 	public static List<String> readLines(InputStream in) {
+		//同 readLines(String): Scanner 捕获 IOException 不上抛, 读失败返回半截列表。
+		//try-with-resources 关 reader 会连带关闭调用方的流, 与修复前(关 BufferedInputStream
+		//传染底层流)行为一致。字符集固定 UTF_8。
 		List<String> lines = new ArrayList<String>();
-		try (BufferedInputStream bufferedInputStream = new BufferedInputStream(in);
-		     Scanner scanner = new Scanner(bufferedInputStream)) {
-			while (scanner.hasNextLine()) {
-				String line = scanner.nextLine();
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, UTF_8))) {
+			String line;
+			while ((line = reader.readLine()) != null) {
 				lines.add(line);
 			}
-			scanner.close();
 		} catch (IOException e) {
-			log.warn(e.getMessage());
+			throw new IORuntimeException("read lines from InputStream failed", e);
 		}
 		return lines;
 	}
 
 	/**
-	 * 持续从命令行读取数据并交给consumer, 收到exit或者quit退出
+	 * 持续从命令行读取数据并交给consumer, 收到exit或者quit退出, 输入读完(EOF)自然结束。
 	 *
 	 * @param consumer
 	 */
 	public static void readCommandLine(Consumer<String> consumer) {
-		try (BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(System.in));) {
-
+		//不要放进 try-with-resources: 关闭 bufferedReader 会传染底层 System.in,
+		//同 JVM 后续任何标准输入读取直接报废(本文件 readUserInputOnce 注释记录过的教训)。
+		BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(System.in));
+		try {
 			while (true) {
 				String command = bufferedReader.readLine();
+				//readLine 返回 null 表示输入已读完(管道/重定向 EOF、Ctrl+Z/Ctrl+D)。
+				//修复前这里不拦截: null 既不满足 quit/exit 判定, 每轮又把 null 交给
+				//consumer, 循环永不结束——CPU 满转死循环且 consumer 持续收到 null。
+				if (command == null) {
+					break;
+				}
 				if ("quit".equalsIgnoreCase(command) || "exit".equalsIgnoreCase(command)) {
 					break;
 				}
@@ -664,13 +678,19 @@ public class IOUtils {
 	 */
 	public static String readAsString(InputStream in, boolean autoClose) {
 		List<String> lines = new ArrayList<String>();
-		//P1-13: 不能把包装器 BufferedInputStream、也不能把 Scanner(其 close() 对 Closeable 源
-		//同样连带关闭底层流)放进 try-with-resources——关它们会传染到调用方的流, autoClose=false 形同虚设。
-		//对内存流而言 scanner 本身无需 close, 读完即弃。
-		Scanner scanner = new Scanner(new BufferedInputStream(in));
-		while (scanner.hasNextLine()) {
-			String line = scanner.nextLine();
-			lines.add(line);
+		//弃用 Scanner——它捕获底层 IOException 不上抛, 读取中途失败返回半截内容;
+		//且不指定字符集时用平台默认字符集(探针实测本 JVM 默认 UTF-8 属侥幸, 换 GBK 环境
+		//读 UTF-8 中文流必乱码), 与同文件 P2-13 后固定 UTF-8 的兄弟方法相反。
+		//P1-13: 不能把包装器 BufferedReader/InputStreamReader 放进 try-with-resources——
+		//关它们会传染到调用方的流, autoClose=false 形同虚设。读完即弃, 按参数决定是否关 in。
+		BufferedReader reader = new BufferedReader(new InputStreamReader(in, UTF_8));
+		try {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				lines.add(line);
+			}
+		} catch (IOException e) {
+			throw new IORuntimeException("read content from InputStream failed", e);
 		}
 		if (autoClose) {
 			try {

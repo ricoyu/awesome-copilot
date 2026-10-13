@@ -57,7 +57,9 @@ public class PageDTO {
 			List<OrderBean> beans = new ArrayList<>();
 			for (String o : orderList) {
 				String[] arr = o.split(":");
-				DIRECTION direction = arr.length == 1 ? ASC : DIRECTION.of(arr[1]);
+				//方向段同样 trim: 修复前只 trim 了字段侧(P1-20), "a:asc ,b: desc" 的 " desc"
+				//进 DIRECTION.of 抛 IllegalArgumentException, 整个分页接口 400
+				DIRECTION direction = arr.length == 1 ? ASC : DIRECTION.of(arr[1].trim());
 				OrderBean orderBean = new OrderBean();
 				orderBean.setOrderBy(arr[0].trim()); //修复前: 不 trim, 第二个及以后的字段名带前导空格
 				orderBean.setDirection(direction);

@@ -60,6 +60,9 @@ public class TraceThreadPoolExecutor extends ThreadPoolExecutor {
 	public void execute(Runnable command) {
 		Map<String, String> contextMap = MDC.getCopyOfContextMap();
 		super.execute(() -> {
+			//运行前记录本线程原有的 MDC: worker 线程通常是 null, 但 CallerRuns 拒绝策略
+			//下任务在提交线程上内联执行, 这里就是提交线程自己的 traceId。
+			Map<String, String> previous = MDC.getCopyOfContextMap();
 			if (contextMap != null) {
 				// 如果提交者有本地变量，任务执行之前放入当前任务所在的线程的本地变量中
 				MDC.setContextMap(contextMap);
@@ -67,8 +70,14 @@ public class TraceThreadPoolExecutor extends ThreadPoolExecutor {
 			try {
 				command.run();
 			} finally {
-				// 任务执行完，清除本地变量，以防对后续任务有影响
-				MDC.clear();
+				//还原为运行前的状态而不是无条件清空: 提交线程上还原回自己的 traceId,
+				//避免该请求后续日志丢链路 ID; worker 线程还原为 null 等价清理,
+				//不产生跨任务残留。
+				if (previous != null) {
+					MDC.setContextMap(previous);
+				} else {
+					MDC.clear();
+				}
 			}
 		});
 	}

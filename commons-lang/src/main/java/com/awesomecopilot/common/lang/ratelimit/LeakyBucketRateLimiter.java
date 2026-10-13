@@ -78,6 +78,13 @@ public class LeakyBucketRateLimiter implements RateLimiter {
      */
     private final AtomicBoolean accepting = new AtomicBoolean(true);
 
+    /**
+     * 关闭是否已发起。重复的 shutdown()/close()（try-with-resources 与显式关闭叠加、
+     * 多线程同时关闭）经 CAS 短路直接返回——修复前第二次调用会向已终止的调度器
+     * 排队 drainAll 而抛 RejectedExecutionException，打断调用方的关闭流程。
+     */
+    private final AtomicBoolean shutdownStarted = new AtomicBoolean(false);
+
     //lastNanos/pendingNanos 只被单线程 scheduler 访问(漏出任务与 drainAll 在同一线程排队执行), 无需同步
     /**
      * 上一次 leakTick 的时刻（纳秒）。首次 tick 为 0 时先把基准设为当前时刻，
@@ -132,14 +139,34 @@ public class LeakyBucketRateLimiter implements RateLimiter {
      * 方法本身不阻塞，这也是"有界队列 + offer"取代"无界队列"的意义。
      *
      * @param request 需要处理的请求（将由漏出线程同步执行，执行期间桶的其他漏出暂停）
-     * @return 是否成功加入队列（true=已接管，后续会被处理；false=桶满或已关闭，请求未入队）
+     * @return 是否成功加入队列（true=已接管，后续会被处理；false=桶满或已关闭，请求未入队；
+     * 极端关闭竞态下也可能是"入队瞬间被撤销"，此时请求同样未被处理，语义归入 false）
      */
     public boolean submitRequest(Runnable request) {
         if (!accepting.get()) {
             return false;
         }
+        //包装成每次调用唯一的对象再入队: 撤销时必须按"本次提交的占位凭证"remove,
+        //不能用调用方传入的 Runnable 本身——两个线程提交同一实例(或 stateless lambda
+        //被 JVM 缓存为同一实例, 如 canPass 的空 Runnable)时, remove 会错撤别人的请求。
+        //lambda 捕获了 request, 每次 submitRequest 必然新建实例, 身份唯一。
+        Runnable ticket = () -> request.run();
         // 尝试将请求加入队列，队列满则返回false
-        return queue.offer(request);
+        if (!queue.offer(ticket)) {
+            return false;
+        }
+        //入队后复核 accepting: 上面检查通过后、offer 完成前, 另一线程可能恰好完成了
+        //"置 accepting=false → 排空队列 → 调度器终止"全流程, 此时入队的请求已无处理者,
+        //若直接返回 true 就是"承诺接管却永不执行"。复核发现已关闭则尝试撤回落入的请求:
+        //remove 成功(还没被漏出/排空取走)返回 false, 调用方按"未接管"自行处理;
+        //remove 失败说明它已被取出执行, 返回 true 与"已接管且已执行"一致。
+        //recheck 读到 accepting 为 true 时安全返回 true——accepting 是 volatile 语义的
+        //原子变量, 读到 true 即"置 false 尚未发生", 而排空任务必在置 false 之后才开始
+        //poll, 本请求先于那一刻入队, 必被排空(或漏出线程)取到。
+        if (!accepting.get() && queue.remove(ticket)) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -271,6 +298,11 @@ public class LeakyBucketRateLimiter implements RateLimiter {
         //P2-33: 修复前 javadoc 承诺"处理完队列中剩余请求", 实现却是 isRunning=false 后
         //漏出循环每 tick 直接 return——对外已承诺接收(submitRequest 已返回 true)的任务被丢弃:
         //不执行、不计数、无日志。现在真正排空: 停止接收 → 排队一个排空任务 → 等它执行完。
+        //幂等: try-with-resources 与显式 shutdown 叠加、多线程同时关闭时, 后到的调用直接返回,
+        //修复前会向已终止的调度器 execute(drainAll) 抛 RejectedExecutionException 打断关闭流程。
+        if (!shutdownStarted.compareAndSet(false, true)) {
+            return;
+        }
         accepting.set(false);
         scheduler.execute(this::drainAll);
         scheduler.shutdown(); //不再接受新任务; 已排队的 tick 与 drainAll 照常执行完
@@ -301,8 +333,10 @@ public class LeakyBucketRateLimiter implements RateLimiter {
 
     /**
      * 关闭排空任务：忽略漏出速率，把队列里剩余请求全部执行完。
-     * 由 shutdown() 排在漏出线程上执行，因此执行期间不可能再有新请求提交
-     * （accepting 已为 false），poll 到 null 即真正排空。
+     * 由 shutdown() 排在漏出线程上执行。与提交侧的约定：submitRequest 在入队后复核
+     * accepting, 晚于"accepting 置 false"落入的请求会被自己撤销(remove 成功则返回 false),
+     * 因此 drainAll poll 到 null 之后不存在"已被承诺接管却未被执行"的请求——
+     * 排空完成即全部交付(撤销的除外, 它们从未被承诺)。
      * 注意：排空阶段不再限速——语义是"已承诺的请求必须交付"，
      * 若队列积压很深、下游经不起连发，应在提交侧控制总入队量而不是指望这里匀速。
      */

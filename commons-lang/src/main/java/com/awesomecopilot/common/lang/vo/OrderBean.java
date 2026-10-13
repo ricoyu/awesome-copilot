@@ -19,6 +19,14 @@ import java.util.Locale;
  */
 public class OrderBean implements Serializable {
 
+	/**
+	 * 无参构造不预设任何排序: 修复前字段带默认值 create_time/DESC, Jackson 反序列化空对象
+	 * (如 {@code {"orders":[{}]}})或业务代码 new OrderBean() 忘了设字段, 都会产出一条
+	 * "服务端从未指定"的 ORDER BY create_time DESC——目标表没有该列时报的是查询期 SQL 错误,
+	 * 排查不出根因是空对象。现字段为 null, 由各消费方(JPACriteriaQuery.addOrder 判空跳过、
+	 * NativeSqlQueryBuilder 的 OrderByValidator 报错点名)自行处置; 需要默认排序的入口
+	 * (如 JpaDao/NativeSqlQueryBuilder 内部)走带参构造显式给出。
+	 */
 	public OrderBean(){}
 
 	public OrderBean(String orderBy, DIRECTION direction) {
@@ -31,14 +39,14 @@ public class OrderBean implements Serializable {
 	private static final long serialVersionUID = 1L;
 
 	/**
-	 * 默认的排序的数据库字段名
+	 * 默认的排序的数据库字段名; 无参构造时为 null(空对象不代表任何排序, 见构造器注释)
 	 */
-	private String orderBy = "create_time";
+	private String orderBy;
 
 	/**
-	 * 正序还是倒序
+	 * 正序还是倒序; 无参构造时为 null
 	 */
-	private DIRECTION direction = DIRECTION.DESC;
+	private DIRECTION direction;
 
 	public String getOrderBy() {
 		return orderBy;

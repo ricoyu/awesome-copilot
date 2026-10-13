@@ -22,6 +22,12 @@ public class Page implements Serializable {
 	private static final long serialVersionUID = 1L;
 
 	/**
+	 * 单页条数上限: Page 是 @RequestBody 直连前端的对象, pageSize 外部可控,
+	 * 不设限则一次 pageSize=Integer.MAX_VALUE 就能把全表拉进内存。
+	 */
+	private static final int MAX_PAGE_SIZE = 1000;
+
+	/**
 	 * 当前第几页, 从1开始
 	 */
 	private int pageNum = 1;
@@ -64,7 +70,7 @@ public class Page implements Serializable {
 
 	/**
 	 * firstRowIndex begins from 0
-	 * 
+	 *
 	 * @return
 	 */
 	@JsonIgnore
@@ -75,7 +81,11 @@ public class Page implements Serializable {
 		if (pageNum < 1) {
 			return 0;
 		}
-		return (pageNum - 1) * pageSize;
+		//long 乘法再饱和回 int: 修复前 (pageNum-1)*pageSize 是 int 乘法,
+		//pageNum=3亿/pageSize=10 溢出为 -1294967296 的负偏移直达 Hibernate。
+		//饱和到 MAX_VALUE 的后果只是"该页超出 int 可寻址范围, 查询返回空", 不再是负数。
+		long firstResult = (long) (pageNum - 1) * pageSize;
+		return firstResult > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) firstResult;
 	}
 
 	/**
@@ -93,11 +103,11 @@ public class Page implements Serializable {
 	}
 	
 	/**
-	 * 页码从1开始
+	 * 页码从1开始; 负数收敛为 0(与 pageNum=0 的既有特殊语义一致——从第一条开始, 不跳过)。
 	 * @param pageNum
 	 */
 	public void setPageNum(int pageNum) {
-		this.pageNum = pageNum;
+		this.pageNum = pageNum < 0 ? 0 : pageNum;
 	}
 
 	public int getTotalCount() {
@@ -162,7 +172,9 @@ public class Page implements Serializable {
 	}
 
 	public void setPageSize(int pageSize) {
-		this.pageSize = pageSize;
+		//收敛到 [1, MAX_PAGE_SIZE]: 0/负数使 totalPages 除零(按 JLS 饱和成 Integer.MAX_VALUE)
+		//并产出非法的 limit 参数; 超大值一次拉全表打穿接口。
+		this.pageSize = Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE);
 		//P2-31(CODE_REVIEW_REPORT): 修复前只有 setTotalCount 触发重算——实测
 		//setTotalCount(95) 后 totalPages=10, 再 setPageSize(20) 仍 10(期望 5)。
 		//Jackson 反序列化按字段顺序先 total 后 pageSize 时必踩。同步重算。
