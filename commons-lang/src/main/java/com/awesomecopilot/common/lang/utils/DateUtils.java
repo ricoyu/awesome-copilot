@@ -274,6 +274,10 @@ public final class DateUtils {
 	/**
 	 * 将本地时间localDateTime转成HTTP请求头使用的日期格式<p>
 	 * 时区会转成GMT时区, 英语, 如: Sun, 06 Nov 1994 08:49:37 GMT
+	 * <p>
+	 * H6 附带修复: 原用 ZoneId.systemDefault() 把 localDateTime 视为系统默认时区, 容器常为 UTC 时
+	 * 与 +8 约定不一致, 同瞬间换算出的 GMT 值差 8 小时。现统一视为 +8, 与 toLocalDateTime(Date)/
+	 * toLocalDate(Date)/toEpochMilis(LocalDateTime) 同一时区实现。
 	 *
 	 * @param localDateTime
 	 * @return String
@@ -283,7 +287,7 @@ public final class DateUtils {
 			return null;
 		}
 		
-		ZonedDateTime zonedDateTime = localDateTime.atZone(ZoneId.systemDefault());
+		ZonedDateTime zonedDateTime = localDateTime.atZone(ZONE_ID_SHANG_HAI);
 		ZonedDateTime utc = zonedDateTime.withZoneSameInstant(ZONE_ID_GMT);
 		return utc.format(DFT_DATETIME_FORMAT_RFC);
 	}
@@ -647,7 +651,10 @@ public final class DateUtils {
 	}
 	
 	/**
-	 * 将Date用系统默认时区转成LocalDate
+	 * 将Date用+8(东8区 Asia/Shanghai)时区转成LocalDate
+	 * <p>
+	 * H6修复: 修复前用 ZoneId.systemDefault(), 与 toLocalDateCTT(Date) 的 +8 约定不一致——
+	 * 容器常为 UTC 时同瞬间可能比 +8 路径差一天。现统一 +8, 与 toLocalDateCTT(Date) 同一实现。
 	 *
 	 * @param date
 	 * @return LocalDate
@@ -657,12 +664,14 @@ public final class DateUtils {
 			return null;
 		}
 		Instant instant = date.toInstant();
-		LocalDateTime localDateTime = LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
+		LocalDateTime localDateTime = LocalDateTime.ofInstant(instant, ZONE_ID_SHANG_HAI);
 		return localDateTime.toLocalDate();
 	}
 	
 	/**
-	 * 将Date用系统默认时区转成LocalDate
+	 * 将Date用+8(东8区 Asia/Shanghai)时区转成LocalDate
+	 * <p>
+	 * H6修复: 同 toLocalDate(Date), 修复前用 ZoneId.systemDefault()。现统一 +8。
 	 *
 	 * @param date
 	 * @return LocalDate
@@ -672,7 +681,7 @@ public final class DateUtils {
 			return null;
 		}
 		Instant instant = new Date(date.getTime()).toInstant();
-		LocalDateTime localDateTime = LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
+		LocalDateTime localDateTime = LocalDateTime.ofInstant(instant, ZONE_ID_SHANG_HAI);
 		return localDateTime.toLocalDate();
 	}
 	
@@ -768,7 +777,12 @@ public final class DateUtils {
 			 */
 			ZonedDateTime zonedDateTime = toZonedDateTime(source);
 			if (zonedDateTime != null) {
-				return zonedDateTime.toLocalDateTime();
+				// H6修复: 带时区指示的串(如 "2021-05-22T02:01:43.003Z")原直接 toLocalDateTime()
+				// 丢时区取 UTC 墙钟 02:01:43, 与 toLocalDateTime(long) 的 +8 墙钟 10:01:43 不一致,
+				// 再经 LocalDateTimeSerializer(+8) 写回 epoch 整体静默偏移 8 小时。
+				// 现统一换算到 +8 墙钟, 与 toLocalDateTime(long) / toLocalDateTimeCTT(Date) /
+				// ZONE_ID_SHANG_HAI 同一时区实现。纯本地串(无时区指示)不换算, 按原值返回
+				return zonedDateTime.withZoneSameInstant(ZONE_ID_SHANG_HAI).toLocalDateTime();
 			}
 			try {
 				Date date = SDT_GMT.get().parse(source);
@@ -783,7 +797,11 @@ public final class DateUtils {
 	}
 	
 	/**
-	 * 将Date用系统默认时区转成LocalDateTime
+	 * 将Date用+8(东8区 Asia/Shanghai)时区转成LocalDateTime
+	 * <p>
+	 * H6修复: 修复前用 ZoneId.systemDefault(), 与 toLocalDateTime(long)/toLocalDateTimeCTT(Date)
+	 * 的 +8 约定不一致——容器常为 UTC 时同一绝对时刻比数字路径差 8 小时。现统一 +8,
+	 * 与 toLocalDateTimeCTT(Date) 同一实现。
 	 *
 	 * @param date
 	 * @return LocalDateTime
@@ -793,7 +811,7 @@ public final class DateUtils {
 			return null;
 		}
 		Instant instant = date.toInstant();
-		return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
+		return LocalDateTime.ofInstant(instant, ZONE_ID_SHANG_HAI);
 	}
 	
 	/**
@@ -848,7 +866,10 @@ public final class DateUtils {
 	}
 	
 	/**
-	 * 用系统默认时区将LocalDate转成LocalDateTime
+	 * 用+8(东八区 Asia/Shanghai)时区将LocalDate转成LocalDateTime(取当日零点)
+	 * <p>
+	 * H6 附带修复: 原用 ZoneId.systemDefault(), 容器常为 UTC 时与 +8 约定不一致。
+	 * 现统一 +8, 与 toLocalDate(Date)/toLocalDateTime(Date) 同一时区实现。
 	 *
 	 * @param localDate
 	 * @return LocalDateTime, localDate 为 null 时返回 null(P2-24: 与 toLocalDate(Date)、
@@ -858,8 +879,8 @@ public final class DateUtils {
 		if (localDate == null) {
 			return null;
 		}
-		long milis = localDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-		return LocalDateTime.ofInstant(Instant.ofEpochMilli(milis), ZoneId.systemDefault());
+		long milis = localDate.atStartOfDay(ZONE_ID_SHANG_HAI).toInstant().toEpochMilli();
+		return LocalDateTime.ofInstant(Instant.ofEpochMilli(milis), ZONE_ID_SHANG_HAI);
 	}
 	
 	/**
@@ -894,14 +915,16 @@ public final class DateUtils {
 	}
 	
 	/**
-	 * 用系统默认时区将LocalDateTime转成Date对象
+	 * 用+8(东八区 Asia/Shanghai)时区将LocalDateTime转成Date对象
+	 * <p>
+	 * H6 附带修复: 原用 ZoneId.systemDefault(), 容器常为 UTC 时与 +8 约定不一致。
+	 * 现统一 +8, 与 toLocalDateTime(Date)/toDate(LocalDateTime, ZoneId) 同一时区实现。
 	 *
 	 * @param localDateTime
 	 * @return Date
 	 */
 	public static Date toDate(LocalDateTime localDateTime) {
-		ZoneId zone = ZoneId.systemDefault();
-		Instant instant = localDateTime.atZone(zone).toInstant();
+		Instant instant = localDateTime.atZone(ZONE_ID_SHANG_HAI).toInstant();
 		return Date.from(instant);
 	}
 	
@@ -1197,7 +1220,10 @@ public final class DateUtils {
 	}
 	
 	/**
-	 * 用默认时区将LocalDateTime转成1970-1-1 00:00:00以来的毫秒数
+	 * 用+8(东八区 Asia/Shanghai)时区将LocalDateTime转成1970-1-1 00:00:00以来的毫秒数
+	 * <p>
+	 * H6 附带修复: 原用 ZoneId.systemDefault(), 容器常为 UTC 时与 +8 约定不一致。
+	 * 现统一 +8, 与 toLocalDateTime(long)/toEpochMilis(String, ZoneId) 同一时区实现。
 	 *
 	 * @param localDateTime
 	 * @return
@@ -1206,7 +1232,7 @@ public final class DateUtils {
 		if (localDateTime == null) {
 			return null;
 		}
-		return localDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+		return localDateTime.atZone(ZONE_ID_SHANG_HAI).toInstant().toEpochMilli();
 	}
 	
 	/**

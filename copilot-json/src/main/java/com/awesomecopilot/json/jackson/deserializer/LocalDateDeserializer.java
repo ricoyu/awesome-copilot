@@ -83,7 +83,10 @@ public class LocalDateDeserializer extends JSR310DateTimeDeserializerBase<LocalD
 					// format).
 					if (string.length() > 10 && string.charAt(10) == 'T') {
 						if (string.endsWith("Z")) {
-							return LocalDateTime.ofInstant(Instant.parse(string), ZoneOffset.UTC).toLocalDate();
+							// H6修复: 原走 ZoneOffset.UTC 取 UTC 墙钟日期, 与数字路径(+8)在 UTC 16:00 后
+							// 同瞬间给出不同日期。现统一换算到 +8 再取日期, 与 LocalDateSerializer /
+							// DateUtils.ZONE_ID_SHANG_HAI / 数字路径同一时区实现
+							return LocalDateTime.ofInstant(Instant.parse(string), ZoneOffset.ofHours(8)).toLocalDate();
 						} else {
 							return LocalDate.parse(string, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
 						}

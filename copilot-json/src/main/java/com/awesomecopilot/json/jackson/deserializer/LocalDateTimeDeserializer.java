@@ -97,8 +97,9 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 			}
 			
 			try {
-				LocalDateTime localDateTime = DateUtils.toLocalDateTime(string);
-				return localDateTime;
+				// H6: 时区换算收口在 DateUtils.toLocalDateTime(String) 内, 带时区指示的串
+				// (Z / +08:00 等) 统一换算到 +8 墙钟, 与数字路径 / LocalDateTimeSerializer 同一时区实现
+				return DateUtils.toLocalDateTime(string);
 			} catch (Exception e) {
 				throw new UnsupportedOperationException("Cannot deserize value: ["+string+"] to type " + LocalDateTime.class.getName());
 			}
@@ -134,7 +135,13 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 			return LocalDateTime.of(year, month, day, hour, minute);
 		}
 		if (parser.hasToken(JsonToken.VALUE_EMBEDDED_OBJECT)) {
-			return (LocalDateTime) parser.getEmbeddedObject();
+			Object embedded = parser.getEmbeddedObject();
+			if (embedded instanceof java.util.Date) {
+				// H6修复: Date 路径原走 DateUtils.toLocalDateTime(Date) 用 ZoneId.systemDefault(),
+				// 容器常为 UTC → 与数字路径(+8)差 8 小时。现统一用 +8(与 toLocalDateTime(long) 一致)
+				return DateUtils.toLocalDateTimeCTT((java.util.Date) embedded);
+			}
+			return (LocalDateTime) embedded;
 		}
 		
 		throw context.wrongTokenException(parser, LocalDateTime.class, JsonToken.VALUE_STRING, "Expected array or string.");
