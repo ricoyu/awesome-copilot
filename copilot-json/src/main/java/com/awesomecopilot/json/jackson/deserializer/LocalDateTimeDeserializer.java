@@ -83,8 +83,11 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 	@Override
 	public LocalDateTime deserialize(JsonParser parser, DeserializationContext context) throws IOException {
 		//数字类型的毫秒数形式：1520007540000
+		// 按毫秒数+东八区直接换算: 相邻值 formatter(INSTANT_SECONDS 定宽段)解析不了
+		// "0"/"500"/"-1000" 这类位数不足或带负号的数字串(实测直接抛 DateTimeParseException),
+		// 换算时区与 MillisToLocalDateTimeDeserializer/LocalDateTimeSerializer 一致(+8)
 		if (parser.hasTokenId(JsonTokenId.ID_NUMBER_INT)) {
-			return LocalDateTime.parse(parser.getValueAsString(), _formatter);
+			return DateUtils.toLocalDateTime(parser.getLongValue());
 		}
 		
 		if (parser.hasTokenId(JsonTokenId.ID_STRING)) {

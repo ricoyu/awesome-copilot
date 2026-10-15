@@ -14,15 +14,15 @@ public class ShuZiDianDao2 {
 	 */
 	public static void main(String[] args) {
 		Scanner input = new Scanner(System.in);
-		int a = input.nextInt();
-		String ss = String.valueOf(a);
+		
+		String ss = String.valueOf(input.nextInt());
 		System.out.println(getReverse(ss));
+		input.close();
 	}
 	
 	public static String getReverse(String str) {
-		StringBuilder sb = new StringBuilder();
-		
+		StringBuffer sb = new StringBuffer();
+		sb.append(str);
 		return sb.reverse().toString();
-		
 	}
 }
