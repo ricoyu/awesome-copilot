@@ -67,7 +67,7 @@ public class ObjectMapperDecorator {
 	 * jackson.epoch.date=false
 	 */
 	private static final PropertyReader propertyReader = new PropertyReader("jackson");
-	private static Set<String> enumProperties = propertyReader.getStringAsSet("copilot.jackson.enum.propertes");
+	private static Set<String> enumProperties = propertyReader.getStringAsSet("copilot.jackson.enum.properties");
 	private static boolean epochBased = propertyReader.getBoolean("copilot.jackson.epochBased", false);
 	private static boolean ignorePropertiesCase = propertyReader.getBoolean("copilot.jackson.ignore_case", false);
 	private static boolean failOnUnknownProperties = propertyReader.getBoolean("copilot.jackson.fail.on.unknown.properties", false);
@@ -79,15 +79,15 @@ public class ObjectMapperDecorator {
 		} else {
 			stringBasedObjectMapper(objectMapper);
 		}
-
+		
 		//允许将空字符串强制转换为 null
 		objectMapper.configure(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT, true);
-
+		
 		/**
 		 * EnumDeserializer支持反序列化字符串到Enum类型, 并且是大小写不敏感的
 		 * 正常的话字符串"ASC" 可以反序列化成 Direction.ASC, 而字符串"asc"是不可以反序列化为Direction.ASC的
 		 * 加上EnumDeserializer后, 就可以支持字符串大小写不敏感匹配了
-		 * 
+		 *
 		 * 如果指定了enumProperties, 那么可以根据指定enum的属性来反序列化为Enum类型, 默认根据ordinal 或者 name
 		 */
 		SimpleModule customModule = new SimpleModule();
@@ -97,12 +97,12 @@ public class ObjectMapperDecorator {
 			@SuppressWarnings({"unchecked", "rawtypes"})
 			@Override
 			public JsonDeserializer modifyEnumDeserializer(DeserializationConfig config,
-														   final JavaType type,
-														   BeanDescription beanDesc,
-														   final JsonDeserializer<?> deserializer) {
+			                                               final JavaType type,
+			                                               BeanDescription beanDesc,
+			                                               final JsonDeserializer<?> deserializer) {
 				return new EnumDeserializer((Class<Enum<?>>) type.getRawClass(), enumProperties, deserializer);
 			}
-
+			
 		});
 		//Page对象在序列化的时候不希望把order输出到json, 但是反序列化的时候要可以接收order
 		customModule.addDeserializer(Page.class, new PageDeserializer(Page.class));
@@ -151,15 +151,15 @@ public class ObjectMapperDecorator {
 		// 两条路都通. 旧实现"先注册ofPattern版再注册后塞epoch版覆盖"依赖 SimpleModule 懒setup的内部时序,
 		// 最终生效的就是epoch版, 这里直接注册它, 只留一次.
 		javaTimeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer());
-
+		
 		javaTimeModule.addSerializer(LocalDate.class, new com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer(ofPattern("yyyy-MM-dd")));
 		//javaTimeModule.addDeserializer(LocalDate.class, new com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer(ofPattern("yyyy-MM-dd")));
 		javaTimeModule.addDeserializer(LocalDate.class, new LocalDateDeserializer());
 		javaTimeModule.addDeserializer(Date.class, new DateDeserializer());
-
+		
 		javaTimeModule.addSerializer(LocalTime.class, new LocalTimeSerializer(ofPattern("HH:mm:ss")));
 		javaTimeModule.addDeserializer(LocalTime.class, new com.fasterxml.jackson.datatype.jsr310.deser.LocalTimeDeserializer(ofPattern("HH:mm:ss")));
-
+		
 		/*
 		 * 如果在Spring环境使用, 从Spring容器中拿到的objectMapper实例已经注册过javaTimeModule
 		 * 默认是不支持重复注册的, 即我们这里注册的会被忽略,
@@ -167,7 +167,7 @@ public class ObjectMapperDecorator {
 		 */
 		objectMapper.disable(MapperFeature.IGNORE_DUPLICATE_MODULE_REGISTRATIONS);
 		objectMapper.registerModule(javaTimeModule);
-
+		
 		/*
 		 * java.util.Date 序列化格式. 带 .SSS 毫秒段: 旧格式秒级精度会吃掉毫秒,
 		 * toJson->toObject 往返一次时间静默偏移最多999ms(实测). 识别链已在
@@ -175,7 +175,7 @@ public class ObjectMapperDecorator {
 		 */
 		SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS");
 		objectMapper.setDateFormat(simpleDateFormat);
-
+		
 		objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 		objectMapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
 		objectMapper.setVisibility(objectMapper.getSerializationConfig().getDefaultVisibilityChecker()
@@ -193,9 +193,9 @@ public class ObjectMapperDecorator {
 		JavaTimeModule module = new JavaTimeModule();
 		module.addSerializer(LocalDate.class, new com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer(ofPattern("yyyy-MM-dd")));
 		module.addDeserializer(LocalDate.class, new LocalDateDeserializer());
-
+		
 		module.addDeserializer(Date.class, new DateDeserializer());
-
+		
 		module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer());
 		module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(epochMilisFormatter));
 		

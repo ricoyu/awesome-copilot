@@ -36,7 +36,9 @@ public class MapSerializer extends com.fasterxml.jackson.databind.ser.std.MapSer
 		if (input instanceof SortedMap<?, ?>) {
 			return input;
 		}
-		return new TreeMap<Object, Object>(new KeyComparator(input));
+		TreeMap<Object, Object> sorted = new TreeMap<>(new KeyComparator());
+		sorted.putAll(input);
+		return sorted;
 	}
 
 }
