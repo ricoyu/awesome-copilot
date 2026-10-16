@@ -200,6 +200,7 @@ public class ObjectMapperDecorator {
 		module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(epochMilisFormatter));
 		
 		module.addSerializer(LocalTime.class, new LocalTimeSerializer(ofPattern("HH:mm:ss")));
+		objectMapper.disable(MapperFeature.IGNORE_DUPLICATE_MODULE_REGISTRATIONS);
 		objectMapper.registerModule(module);
 		
 		objectMapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
