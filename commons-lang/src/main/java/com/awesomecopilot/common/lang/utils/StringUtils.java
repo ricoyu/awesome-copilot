@@ -481,13 +481,26 @@ public abstract class StringUtils {
 	}
 
 	/**
-	 * 转义HTML标签, 但是保留人民币符号
+	 * 转义HTML标签, 但是保留人民币符号。
+	 * <p>
+	 * 幂等: 已转义的输入再次转义结果不变 (先 unescape 还原再统一 escape, 避免
+	 * {@code &lt;} 变 {@code &amp;lt;} 的二次转义问题)。
+	 * 额外转义单引号 ({@code '} → {@code &#39;}), HTML4 实体表不含单引号,
+	 * 不补则 {@code onclick='alert(1)'} 类单引号属性上下文注入穿透。
 	 * @param html
 	 * @return
 	 */
 	public static String escapeHtml4(String html) {
-		// 先转义所有字符，再还原人民币符号
-		String escaped = StringEscapeUtils.escapeHtml4(html).replace("&yen;", "¥");
+		if (html == null) {
+			return null;
+		}
+		// 先反转义, 让已转义的输入回到原始字符, 再统一转义 → 幂等
+		String unescaped = StringEscapeUtils.unescapeHtml4(html);
+		String escaped = StringEscapeUtils.escapeHtml4(unescaped);
+		// 还原人民币符号
+		escaped = escaped.replace("&yen;", "¥");
+		// HTML4 实体表不含单引号, 补 &#39;
+		escaped = escaped.replace("'", "&#39;");
 		return escaped;
 	}
 	

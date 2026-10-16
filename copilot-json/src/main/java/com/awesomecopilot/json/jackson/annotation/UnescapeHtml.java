@@ -7,11 +7,14 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 类级别转义豁免注解
- * ✅ 标注在VO类上 → 整个VO的所有字符串字段序列化时，全部原样输出（豁免HTML转义）
- * ✅ 未标注 → 全局默认自动转义
+ * 转义豁免注解。
+ * <p>
+ * 标注在 VO 类上 → 整个类的所有字符串字段序列化时原样输出（豁免 HTML 转义）。
+ * 标注在单个字段上 → 仅该字段豁免，其余字段照常转义。
+ * <p>
+ * 未标注 → 全局默认自动转义（需开启 copilot.filter.xss-enabled=true）。
  */
-@Target({ElementType.TYPE})  // 仅作用于类
+@Target({ElementType.TYPE, ElementType.FIELD})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface UnescapeHtml {
