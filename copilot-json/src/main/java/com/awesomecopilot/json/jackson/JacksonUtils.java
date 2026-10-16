@@ -19,7 +19,6 @@ import java.util.Map;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.emptyList;
-import static java.util.Collections.emptyMap;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 /**
@@ -101,6 +100,11 @@ public final class JacksonUtils {
 	}
 	
 	public static <T> T toObject(byte[] src, Class<T> clazz) {
+		// 空输入契约与 String 版一致: null/零长字节数组返回 null,
+		// 否则 null 入参时 Jackson 直接抛的 IllegalArgumentException 会漏出方法外(catch(IOException)拦不住它), 空数组则抛内容缺失异常
+		if (src == null || src.length == 0) {
+			return null;
+		}
 		try {
 			return objectMapper.readValue(src, clazz);
 		} catch (IOException e) {
@@ -167,8 +171,9 @@ public final class JacksonUtils {
 	 * @return
 	 */
 	public static <K, V> Map<K, V> toGenericMap(String json) {
+		// 空输入契约与 toObject/toMap 一致: blank 返回 null(修复前返回 emptyMap, 五个入口三种形态)
 		if (isBlank(json)) {
-			return emptyMap();
+			return null;
 		}
 		try {
 			return objectMapper.readValue(json, new TypeReference<Map<K, V>>() {
@@ -279,30 +284,54 @@ public final class JacksonUtils {
 	
 	/**
 	 * 根据JSON字符串生成ObjectNode
+	 * <p>
+	 * 空输入契约与 {@link #toObject(String, Class)} 一致: null/blank 返回 null;
+	 * 解析失败或顶层不是对象抛 {@link JacksonException}, 与门面其余入口统一.
+	 *
 	 * @param jsonStr
-	 * @return
-	 * @throws Exception
+	 * @return ObjectNode, 入参 blank 时为 null
 	 */
-	public static ObjectNode toJsonNode(String jsonStr) throws Exception {
-		JsonNode jsonNode = objectMapper.readTree(jsonStr);
-		// 校验顶层是否为对象，防止数组/基础类型报错
-		if (!jsonNode.isObject()) {
-			throw new IllegalArgumentException("传入JSON顶层不是对象，无法转为ObjectNode");
+	public static ObjectNode toJsonNode(String jsonStr) {
+		if (isBlank(jsonStr)) {
+			return null;
 		}
-		return (ObjectNode) jsonNode;
+		try {
+			JsonNode jsonNode = objectMapper.readTree(jsonStr);
+			// 校验顶层是否为对象，防止数组/基础类型报错
+			if (!jsonNode.isObject()) {
+				throw new JacksonException("传入JSON顶层不是对象，无法转为ObjectNode: " + jsonSummary(jsonStr));
+			}
+			return (ObjectNode) jsonNode;
+		} catch (IOException e) {
+			log.error("将JSON串[{}]转成ObjectNode失败", jsonSummary(jsonStr), e);
+			throw new JacksonException(e);
+		}
 	}
-	
+
 	/**
 	 * 将JSON字符串解析成 ObjectNode JSON对象
+	 * <p>
+	 * 空输入契约与 {@link #toObject(String, Class)} 一致: null/blank 返回 null;
+	 * 解析失败或顶层不是对象抛 {@link JacksonException}(修复前抛出的是未包装的 RuntimeException,
+	 * 调用方 catch JacksonException 拦不住).
 	 * @param json
-	 * @return ObjectNode
+	 * @return ObjectNode, 入参 blank 时为 null
 	 */
 	public static ObjectNode parseObject(String json) {
-		// 3. Jackson 转 ObjectNode（和 fastjson JSON.parseObject 完全对应）
+		if (isBlank(json)) {
+			return null;
+		}
 		try {
-			return objectMapper.readValue(json, ObjectNode.class);
-		} catch (JsonProcessingException e) {
-			throw new RuntimeException("解析json字符串报错: ", e);
+			ObjectNode node = objectMapper.readValue(json, ObjectNode.class);
+			// readValue 对 "[1,2]" 这类顶层非对象内容会直接抛 MismatchedInputException(IOException 子类),
+			// 走下方统一包装; 这里再显式判空一次, 覆盖绑定结果为 null 的情况
+			if (node == null) {
+				throw new JacksonException("传入JSON顶层不是对象，无法转为ObjectNode: " + jsonSummary(json));
+			}
+			return node;
+		} catch (IOException e) {
+			log.error("将JSON串[{}]转成ObjectNode失败", jsonSummary(json), e);
+			throw new JacksonException(e);
 		}
 	}
 	
