@@ -29,6 +29,9 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer;
 import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -59,7 +62,9 @@ import static java.time.format.DateTimeFormatter.ofPattern;
  * @version 1.0
  */
 public class ObjectMapperDecorator {
-	
+
+	private static final Logger log = LoggerFactory.getLogger(ObjectMapperDecorator.class);
+
 	/**
 	 * 这里可以自定义Jackson的一些行为, 默认读取的是classpath根目录下的jackson.properties文件
 	 * <p>
@@ -72,6 +77,14 @@ public class ObjectMapperDecorator {
 	private static boolean ignorePropertiesCase = propertyReader.getBoolean("copilot.jackson.ignore_case", false);
 	private static boolean failOnUnknownProperties = propertyReader.getBoolean("copilot.jackson.fail.on.unknown.properties", false);
 	private static boolean xssEnabled = propertyReader.getBoolean("copilot.filter.xss-enabled", false);
+
+	// M4 修复(2026-10-18): 静态字段在类加载时一次性读完后不可变, 没有“实际读到了哪个文件/什么值”日志,
+	// 配置不生效时排查困难. 这里打 INFO 记录快照, 启动日志里就能看到真实生效值.
+	static {
+		log.info("Jackson 配置快照: resourceFound={}, epochBased={}, ignoreCase={}, failOnUnknown={}, xssEnabled={}, enumProperties={}",
+				propertyReader.resourceExists(), epochBased, ignorePropertiesCase,
+				failOnUnknownProperties, xssEnabled, enumProperties);
+	}
 	
 	public ObjectMapper decorate(ObjectMapper objectMapper) {
 		if (epochBased) {

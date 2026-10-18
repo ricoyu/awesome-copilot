@@ -1,29 +1,79 @@
 package com.awesomecopilot.json.jackson.serializer;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.BeanProperty;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 
-public class LocalDateTimeSerializer extends StdSerializer<LocalDateTime> {
+/**
+ * M8 修复(2026-10-18): 改为继承 jsr310 LocalDateTimeSerializer, 支持 @JsonFormat(pattern=...).
+ * 旧实现继承 StdSerializer, 纯 Contextual 缺失, 所有标了 @JsonFormat 的字段仍输出毫秒数字,
+ * 注解静默被忽略, 绕过 setDateFormat 与 WRITE_DATES_AS_TIMESTAMPS.
+ * <p>
+ * 默认行为保持: 无 @JsonFormat 时输出 epoch 毫秒数字 (与 +8 时区对称, 这点是对的).
+ */
+public class LocalDateTimeSerializer extends com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer {
 	private static final long serialVersionUID = 1L;
-	
+
 	private ZoneOffset zoneOffset = ZoneOffset.ofHours(8);
 
+	/**
+	 * 标记: 本实例是否由 @JsonFormat(pattern=...) 创建.
+	 * true 时 serialize 走父类字符串输出; false 时输出 epoch 毫秒.
+	 */
+	private boolean hasCustomFormat = false;
+
 	public LocalDateTimeSerializer() {
-		super(LocalDateTime.class);
+		super();
 	}
-	
+
 	public LocalDateTimeSerializer(ZoneOffset zoneOffset) {
-		super(LocalDateTime.class);
+		super();
 		this.zoneOffset = zoneOffset;
+	}
+
+	/**
+	 * 内部构造: @JsonFormat 命中时创建, 带 formatter 且标记 hasCustomFormat=true.
+	 */
+	private LocalDateTimeSerializer(DateTimeFormatter formatter, ZoneOffset zoneOffset) {
+		super(formatter);
+		this.zoneOffset = zoneOffset;
+		this.hasCustomFormat = true;
 	}
 
 	@Override
 	public void serialize(LocalDateTime date, JsonGenerator generator, SerializerProvider provider) throws IOException {
-		generator.writeNumber(date.atZone(zoneOffset).toInstant().toEpochMilli());
+		if (!hasCustomFormat) {
+			// 默认: 输出 epoch 毫秒数字 (保持旧行为)
+			generator.writeNumber(date.atZone(zoneOffset).toInstant().toEpochMilli());
+		} else {
+			// @JsonFormat(pattern=...) 命中: 走父类字符串输出
+			super.serialize(date, generator, provider);
+		}
+	}
+
+	/**
+	 * M8 核心修复: 覆写 createContextual, 识别 @JsonFormat(pattern=...).
+	 * 有 pattern 时返回带 formatter 的新实例 (hasCustomFormat=true), serialize 走字符串;
+	 * 无 pattern 时返回 this, serialize 走 epoch 毫秒.
+	 */
+	@Override
+	public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException {
+		if (property != null) {
+			JsonFormat format = property.getAnnotation(JsonFormat.class);
+			if (format != null && format.pattern() != null && !format.pattern().isEmpty()) {
+				return new LocalDateTimeSerializer(
+						DateTimeFormatter.ofPattern(format.pattern(), prov.getConfig().getLocale()),
+						zoneOffset);
+			}
+		}
+		return this;
 	}
 }

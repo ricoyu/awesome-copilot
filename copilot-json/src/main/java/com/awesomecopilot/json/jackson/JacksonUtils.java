@@ -4,6 +4,7 @@ import com.awesomecopilot.json.ObjectMapperDecorator;
 import com.awesomecopilot.json.exception.JacksonException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
@@ -37,6 +38,16 @@ public final class JacksonUtils {
 	private static final Logger log = LoggerFactory.getLogger(JacksonUtils.class);
 	
 	private static ObjectMapper objectMapper = null;
+
+	/**
+	 * M3 修复(2026-10-18): isValidJson 专用的严格 ObjectMapper.
+	 * 全局 mapper 开了 ALLOW_SINGLE_QUOTES(Decorator L115), 单引号 JSON 也判 true,
+	 * 下游严格解析器(JSON.parse/网关)拒绝——校验通过反而误导排障.
+	 * 这里用默认配置的裸 mapper, 不允许单引号/注释/尾随垃圾, 只做纯 RFC 8259 校验.
+	 * FAIL_ON_TRAILING_TOKENS 确保 {"a":1}garbage 这类尾随垃圾也判 false.
+	 */
+	private static final ObjectMapper strictMapper = new ObjectMapper()
+			.configure(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, true);
 	
 	/**
 	 * 美化输出用的 ObjectWriter. ObjectWriter 是不可变的线程安全对象, 复用避免每次 writeValue 都新建;
@@ -196,11 +207,17 @@ public final class JacksonUtils {
 	}
 	
 	/**
-	 * 将对象转成json串
+	 * 将对象转成 json 串。
+	 * <p>
+	 * <b>String 入参原样透传</b>（M2 显式声明）：{@code toJson("abc")} 返回 {@code abc}，
+	 * 不是合法 JSON 片段。这是缓存/预序列化直通场景的刚需（UnMarshaller 闭环已复核），
+	 * 但手工拼报文 {@code "{\"k\":\"" + toJson(userInput) + "\"}"} 遇含引号/反斜杠输入
+	 * 会产出非法 JSON。需要把任意字符串安全嵌入 JSON 值位请用 {@link #formatJsonString(String)}，
+	 * 它走 Jackson 一次转义，输出带双引号包裹的合法 JSON 字符串字面量。
 	 *
 	 * @param object
 	 * @param <T>
-	 * @return
+	 * @return json 字符串；null 入参返回 null；String 入参原样返回
 	 */
 	public static <T> String toJson(T object) {
 		if (object == null) {
@@ -217,6 +234,16 @@ public final class JacksonUtils {
 		}
 	}
 	
+	/**
+	 * 将对象序列化成 JSON 字节数组。
+	 * <p>
+	 * <b>String 入参原样透传</b>（M2 显式声明，与 {@link #toJson(Object)} 一致）：
+	 * {@code toBytes("abc")} 返回 {@code "abc".getBytes(UTF_8)}，不做 JSON 转义。
+	 * 需要安全嵌入 JSON 值位请用 {@link #formatJsonString(String)}。
+	 *
+	 * @param object
+	 * @return JSON 字节数组；null 入参返回 null；String 入参按 UTF-8 原样转字节
+	 */
 	public static byte[] toBytes(Object object) {
 		if (object == null) {
 			return null;
@@ -347,16 +374,20 @@ public final class JacksonUtils {
 	}
 
 	/**
-	 * 判断一个字符串是否是合法的JSON字符串
-	 * @param json
-	 * @return
+	 * 判断一个字符串是否是合法的 JSON 字符串。
+	 * <p>
+	 * M3 修复(2026-10-18): 改用严格 mapper 校验, 不受全局 ALLOW_SINGLE_QUOTES 影响.
+	 * 单引号 JSON、含尾随垃圾的 {@code {...}垃圾后缀} 均返回 false, 与 RFC 8259 一致.
+	 *
+	 * @param json 待校验字符串
+	 * @return true 当且仅当 json 是合法 JSON
 	 */
 	public static boolean isValidJson(String json) {
 		if (isBlank(json)) {
 			return false;
 		}
         try {
-            objectMapper.readTree(json);
+			strictMapper.readTree(json);
 			return true;
         } catch (JsonProcessingException e) {
 			// 调用方要的就是布尔结果, 非法JSON是业务常态(校验失败), 打整串堆栈是纯噪音;
