@@ -7,6 +7,7 @@ import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.JsonTokenId;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.datatype.jsr310.deser.JSR310DateTimeDeserializerBase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,12 +54,23 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 			.appendValue(ChronoField.MILLI_OF_SECOND, 3)
 			.toFormatter().withZone(ZoneOffset.ofHours(8));
 	
+	// M10修复: 标记 _formatter 是否由 @JsonFormat(pattern=...) 显式设置。
+	// 默认构造器将 _formatter 设为 UTC_EPOC_HMILIS_FORMATER(非 null),
+	// 仅靠 _formatter != null 无法区分"默认值"与"用户定制", 故用此标志位
+	private final boolean _customFormatSet;
+	
 	public LocalDateTimeDeserializer() {
 		this(UTC_EPOC_HMILIS_FORMATER);
 	}
 	
 	public LocalDateTimeDeserializer(DateTimeFormatter formatter) {
 		super(LocalDateTime.class, formatter);
+		this._customFormatSet = false;
+	}
+	
+	private LocalDateTimeDeserializer(DateTimeFormatter formatter, boolean customFormatSet) {
+		super(LocalDateTime.class, formatter);
+		this._customFormatSet = customFormatSet;
 	}
 	
 	@Override
@@ -68,7 +80,9 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 	
 	@Override
 	protected JSR310DateTimeDeserializerBase<LocalDateTime> withDateFormat(DateTimeFormatter formatter) {
-		return new LocalDateTimeDeserializer(formatter);
+		// 基类 createContextual 检测到 @JsonFormat(pattern=...) 时调用此方法,
+		// 标记 customFormatSet=true, 使 deserialize 时走定制 formatter 路径
+		return new LocalDateTimeDeserializer(formatter, true);
 	}
 	
 	@Override
@@ -78,6 +92,7 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 	
 	protected LocalDateTimeDeserializer(LocalDateTimeDeserializer base, Boolean leniency) {
 		super(base, leniency);
+		this._customFormatSet = base._customFormatSet;
 	}
 	
 	@Override
@@ -96,12 +111,27 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 				return null;
 			}
 			
+			// M10修复: 仅当 @JsonFormat(pattern=...) 显式设置了定制 formatter 时,
+			// 才用 _formatter 解析; 否则走 DateUtils.toLocalDateTime 自动识别
+			if (_customFormatSet && _formatter != null) {
+				try {
+					return LocalDateTime.parse(string, _formatter);
+				} catch (Exception e) {
+					throw JsonMappingException.from(parser,
+						"Failed to parse LocalDateTime value '" + string + "' with formatter '"
+								+ _formatter + "': " + e.getMessage(),
+						e);
+				}
+			}
+			
 			try {
 				// H6: 时区换算收口在 DateUtils.toLocalDateTime(String) 内, 带时区指示的串
 				// (Z / +08:00 等) 统一换算到 +8 墙钟, 与数字路径 / LocalDateTimeSerializer 同一时区实现
 				return DateUtils.toLocalDateTime(string);
 			} catch (Exception e) {
-				throw new UnsupportedOperationException("Cannot deserize value: ["+string+"] to type " + LocalDateTime.class.getName());
+				throw JsonMappingException.from(parser,
+					"Failed to parse LocalDateTime value '" + string + "': " + e.getMessage(),
+					e);
 			}
 		}
 		

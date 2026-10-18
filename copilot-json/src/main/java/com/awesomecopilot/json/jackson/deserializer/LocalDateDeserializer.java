@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.datatype.jsr310.deser.JSR310DateTimeDeserializerBase;
 
 import java.io.IOException;
@@ -73,10 +74,22 @@ public class LocalDateDeserializer extends JSR310DateTimeDeserializerBase<LocalD
 			if (string.length() == 0) {
 				return null;
 			}
+			// M10修复: @JsonFormat(pattern=...) 设置后 _formatter 非 DEFAULT_FORMATTER,
+			// 直接用定制 formatter 解析, 不再走 DateUtils.toLocalDate 自动识别
+			DateTimeFormatter format = _formatter;
+			if (format != null && format != DEFAULT_FORMATTER) {
+				try {
+					return LocalDate.parse(string, format);
+				} catch (DateTimeException e) {
+					throw JsonMappingException.from(parser,
+						"Failed to parse LocalDate value '" + string + "' with formatter '"
+								+ format + "': " + e.getMessage(),
+						e);
+				}
+			}
 			// as per [datatype-jsr310#37], only check for optional (and, incorrect...) time
 			// marker 'T'
 			// if we are using default formatter
-			DateTimeFormatter format = _formatter;
 			try {
 				if (format == DEFAULT_FORMATTER) {
 					// JavaScript by default includes time in JSON serialized Dates (UTC/ISO instant
@@ -94,8 +107,9 @@ public class LocalDateDeserializer extends JSR310DateTimeDeserializerBase<LocalD
 				}
 				return DateUtils.toLocalDate(string);
 			} catch (DateTimeException e) {
-				throw new UnsupportedOperationException("Cannot update object of type "
-						+ LocalDate.class.getName() + " (by deserializer of type " + getClass().getName() + ")");
+				throw JsonMappingException.from(parser,
+					"Failed to parse LocalDate value '" + string + "': " + e.getMessage(),
+					e);
 			}
 		}
 		if (parser.hasToken(JsonToken.VALUE_NUMBER_INT)) {

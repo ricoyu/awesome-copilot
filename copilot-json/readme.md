@@ -55,7 +55,7 @@ ObjectMapper customized = new ObjectMapperDecorator()
 | Map 按 key 排序 | `MapSerializer` + `KeyComparator` | 输出稳定顺序（签名/对账场景常用） |
 | Result 空 page | `ResultSerializer` | `page == null` 时 JSON 里不出现 page 字段 |
 | 全局 HTML 转义 | `HtmlEscapeStringSerializer` | 所有字符串输出转义；某类不想转义标 `@UnescapeHtml` |
-| XSS 入参清洗 | `XssStringJsonDeserializer` | 读入字符串时先清洗 |
+| XSS 入参清洗 | `XssStringJsonDeserializer` | 读入字符串时先清洗；需显式注册(SimpleModule 或 `@JsonDeserialize`)，否则为死代码；字段/类标注 `@UnescapeHtml` 可豁免 |
 | 枚举国际化 | `@EnumI18N` | 枚举输出按 MessageSource 取国际化名 |
 
 # 五 JsonPath（2026-09-26 改造后）

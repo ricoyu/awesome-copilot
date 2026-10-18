@@ -32,7 +32,7 @@ public final class JsonNodeUtils {
 	
 	public static String readStr(JsonNode rootNode, String nodeName) {
 		JsonNode jsonNode = rootNode.get(nodeName);
-		if (jsonNode == null) {
+		if (jsonNode == null || jsonNode.isNull()) {
 			return null;
 		}
 		
@@ -50,7 +50,7 @@ public final class JsonNodeUtils {
 	 */
 	public static String readStr(JsonNode rootNode, String nodeName, String defaultValue) {
 		JsonNode jsonNode = rootNode.get(nodeName);
-		if (jsonNode == null) {
+		if (jsonNode == null || jsonNode.isNull()) {
 			return defaultValue;
 		}
 		
@@ -64,6 +64,15 @@ public final class JsonNodeUtils {
 	public static <T> T readEnum(JsonNode rootNode, String nodeName, Class<?> clazz) {
 		String value = readStr(rootNode, nodeName);
 		if (isBlank(value)) {
+			return null;
+		}
+		
+		// M12修复: 数字字符串(如 "2") 走 2-param lookupEnum 会回落到 ordinal 匹配,
+		// 与 3-param 版按 property 匹配的语义分裂(继承自 commons-lang L15 记录的两制问题)。
+		// 数字串在此处应视为非法枚举名, 直接返回 null, 避免静默命中错误枚举实例
+		if (value.matches("\\d+")) {
+			log.warn("readEnum: numeric string '{}' is not a valid enum name for {}, returning null",
+					value, clazz.getSimpleName());
 			return null;
 		}
 		
@@ -98,11 +107,21 @@ public final class JsonNodeUtils {
 	
 	public static Integer readInt(JsonNode node, String nodeName) {
 		JsonNode jsonNode = node.get(nodeName);
-		if (jsonNode == null) {
+		if (jsonNode == null || jsonNode.isNull()) {
 			return null;
 		}
-		
-		return jsonNode.isNull() ? null : jsonNode.intValue();
+		// M12修复: 原代码对 STRING 类型节点直接 intValue(), "abc" 返回 0, 与 readLong 同输入返回 null 不一致。
+		// 现对 STRING 类型节点尝试 parse, 失败返回 null, 与 readLong 契约统一
+		if (jsonNode.getNodeType() == JsonNodeType.STRING) {
+			String strValue = jsonNode.asText();
+			try {
+				return Integer.parseInt(strValue);
+			} catch (NumberFormatException e) {
+				log.error("{} 节点读取到的值是 {}, 转成Integer类型失败", nodeName, strValue);
+			}
+			return null;
+		}
+		return jsonNode.intValue();
 	}
 	
 	/**

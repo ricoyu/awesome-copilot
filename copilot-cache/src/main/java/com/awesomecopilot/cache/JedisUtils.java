@@ -1920,6 +1920,13 @@ public final class JedisUtils {
 		 */
 		public static <T> T hget(String key, Object field, JavaType javaType) {
 			byte[] data = jedisOperations.hget(toBytes(key), toBytes(field));
+			// M15修复: field 不存在时 jedisOperations.hget 返回 null,
+			// UnMarshaller.toString(null) 返回 null,
+			// objectMapper().readValue(null, javaType) 抛 IAE 直冒。
+			// 与姊妹重载 hget(..., Class) 同场景返回 null 的契约统一, 避免 miss 语义两制
+			if (data == null || data.length == 0) {
+				return null;
+			}
 			try {
 				return JacksonUtils.objectMapper().readValue(UnMarshaller.toString(data), javaType);
 			} catch (IOException e) {
