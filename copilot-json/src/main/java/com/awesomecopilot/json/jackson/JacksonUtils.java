@@ -64,19 +64,16 @@ public final class JacksonUtils {
 	}
 	
 	/**
-	 * 日志里引用JSON报文用的摘要: 长度 + hashCode + 前128字符.
-	 * 失败路径禁止把原始JSON整串打进日志——2MB的坏报文单次 log.error 实测425ms(同步appender),
-	 * 坏数据风暴时会把业务线程全拖进日志IO.
+	 * 日志里引用JSON报文用的摘要: 长度 + hashCode.
+	 * M19 修复(2026-10-18): 不再携带报文前 128 字符原文——失败日志可能含 token/身份证/手机号,
+	 * 进日志系统即泄险面。长度 + hashCode 足够定位与去重。
 	 */
-	private static String jsonSummary(String json) {
+	static String jsonSummary(String json) {
 		if (json == null) {
 			return "null";
 		}
-		int previewLength = 128;
-		String preview = json.length() <= previewLength ? json : json.substring(0, previewLength);
 		return "length=" + json.length()
-				+ ", hash=" + Integer.toHexString(json.hashCode())
-				+ ", preview=" + preview;
+				+ ", hash=" + Integer.toHexString(json.hashCode());
 	}
 	
 	/**

@@ -65,8 +65,6 @@ public final class JsonPathUtils {
 
     private static final Logger log = LoggerFactory.getLogger(JsonPathUtils.class);
 
-    private static final int JSON_LOG_PREVIEW_LENGTH = 128;
-
     private static final Configuration CONFIG;
 
     static {
@@ -272,6 +270,17 @@ public final class JsonPathUtils {
         if (value != null && clazz.isInstance(value) && isImmutableScalar(value)) {
             return clazz.cast(value);
         }
+        // M18 修复(2026-10-18): 树级展开(parse unwrapEmbedded)把内嵌 JSON 字符串提升为 Map/List 后,
+        // 老用法 readNode(json, "$.field", String.class) 取原始字符串会变成 Jackson 把 Map 序列化
+        // 成 JSON 串(如 "{\"k\":1}")——静默行为变化, 升级即中招。
+        // 保护: 值是容器(Map/List)而目标是非容器标量类型(如 String/Integer)时返回 null,
+        // 与旧的"字符串值被 parse 成 Map 后 convertValue 抛 MappingException→吞→null"语义对齐。
+        // 目标类型是 Map/List/Object 时不受影响, 正常走下面的 mappingProvider。
+        if (value != null && (value instanceof Map || value instanceof List)
+                && !Map.class.isAssignableFrom(clazz) && !List.class.isAssignableFrom(clazz)
+                && clazz != Object.class) {
+            return null;
+        }
         // mappingProvider 走 objectMapper.convertValue, 产物已是目标类型的新实例
         // (Map/List 是深拷贝副本, 不暴露 ctx 共享树)。标量与容器直接返回:
         // 只有"mapped 还不是目标类型的标量"(如需要字符串二次解析成数字)才交给 ValueHandler。
@@ -334,16 +343,17 @@ public final class JsonPathUtils {
         return false;
     }
 
-    private static String jsonSummary(String json) {
+    /**
+     * 日志里引用JSON报文用的摘要: 长度 + hashCode.
+     * M19 修复(2026-10-18): 不再携带报文前 128 字符原文——失败日志可能含 token/身份证/手机号,
+     * 进日志系统即泄险面。长度 + hashCode 足够定位与去重。
+     */
+    static String jsonSummary(String json) {
         if (json == null) {
             return "null";
         }
-        String preview = json.length() <= JSON_LOG_PREVIEW_LENGTH
-                ? json
-                : json.substring(0, JSON_LOG_PREVIEW_LENGTH);
         return "length=" + json.length()
-                + ", hash=" + Integer.toHexString(json.hashCode())
-                + ", preview=" + preview;
+                + ", hash=" + Integer.toHexString(json.hashCode());
     }
 
     // ---------------------------------------------------------------------------------------

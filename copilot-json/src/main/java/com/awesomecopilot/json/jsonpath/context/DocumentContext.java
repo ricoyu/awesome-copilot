@@ -1,7 +1,5 @@
 package com.awesomecopilot.json.jsonpath.context;
 
-import java.lang.reflect.Type;
-
 /**
  *  
  * <p>
@@ -15,6 +13,7 @@ import java.lang.reflect.Type;
  */
 public interface DocumentContext extends com.jayway.jsonpath.DocumentContext {
 
-    <T> T read(String path, Type type);
+    // M17(2026-10-18): 原 read(String, Type) 已删除——硬强转 CopilotMappingProvider 必 CCE,
+    // 全仓零调用, 属死代码。类型化读取请走 JsonPathUtils.readNode(ctx, path, Class)。
 
 }

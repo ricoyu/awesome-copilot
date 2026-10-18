@@ -1,6 +1,5 @@
 package com.awesomecopilot.json.jsonpath.context;
 
-import com.awesomecopilot.json.jsonpath.mapper.CopilotMappingProvider;
 import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.EvaluationListener;
 import com.jayway.jsonpath.JsonPath;
@@ -12,7 +11,6 @@ import com.jayway.jsonpath.TypeRef;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.lang.reflect.Type;
 import java.util.List;
 
 import static com.jayway.jsonpath.JsonPath.compile;
@@ -102,10 +100,9 @@ public class JsonContext implements DocumentContext {
         return convert(read(path), type, configuration);
     }
 
-	@Override
-	public <T> T read(String path, Type type) {
-		return ((CopilotMappingProvider)configuration.mappingProvider()).map(read(path), type, configuration);
-	}
+	// M17(2026-10-18): 原 read(String, Type) 已删除——硬强转 CopilotMappingProvider 无 instanceof,
+	// 凡走非 CopilotMappingProvider 的 ctx 必 CCE; 全仓零调用, 属死代码。
+	// 类型化读取请走 JsonPathUtils.readNode(ctx, path, Class)。
 	
     @Override
     public ReadContext limit(int maxResults){

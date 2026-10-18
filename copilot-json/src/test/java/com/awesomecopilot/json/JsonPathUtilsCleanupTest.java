@@ -101,4 +101,43 @@ public class JsonPathUtilsCleanupTest {
 		assertThat((Object) JsonPathUtils.readNode(singleQuotes, "$.name")).isEqualTo("John");
 		assertThat((Object) JsonPathUtils.readNode(singleQuotes, "$.age")).isEqualTo(30);
 	}
+
+	/**
+	 * M18 回归(2026-10-18): 树级展开把内嵌 JSON 字符串提升为 Map 后,
+	 * 类型化入口 readNode(json, path, String.class) 必须返回 null,
+	 * 而不是让 Jackson 把 Map 序列化成 JSON 字符串(如 "{\"k\":1}")。
+	 * 这条保护与旧的"字符串值被 parse 成 Map 后 convertValue 抛 MappingException→吞→null"语义对齐。
+	 */
+	@Test
+	public void typedEntryReturnsNullWhenFieldWasUnwrappedToMap() {
+		String json = "{\"method\":\"save\",\"billJson\":\"{\\\"FBillNo\\\":\\\"XSCK001\\\",\\\"qty\\\":2}\",\"userName\":\"张三\"}";
+
+		// 非类型化入口: 拿到的是展开后的 Map(已有用例锁定)
+		Object billJson = JsonPathUtils.readNode(json, "$.billJson");
+		assertThat(billJson).isInstanceOf(java.util.Map.class);
+
+		// M18 保护: 类型化入口读 String, 但值已是 Map → 返回 null(不是 JSON 序列化串)
+		String asString = JsonPathUtils.readNode(json, "$.billJson", String.class);
+		assertThat(asString).isNull();
+
+		// 同理: 读 Integer 也返回 null
+		Integer asInt = JsonPathUtils.readNode(json, "$.billJson", Integer.class);
+		assertThat(asInt).isNull();
+
+		// 读 Map.class 不受影响, 正常返回
+		@SuppressWarnings("unchecked")
+		java.util.Map<String, Object> asMap = JsonPathUtils.readNode(json, "$.billJson", java.util.Map.class);
+		assertThat(asMap).isNotNull();
+		assertThat(asMap.get("FBillNo")).isEqualTo("XSCK001");
+	}
+
+	/**
+	 * M18 补充: 未被展开的普通字符串字段, 类型化入口照常工作。
+	 */
+	@Test
+	public void typedEntryStillWorksForNonUnwrappedFields() {
+		String json = "{\"method\":\"save\",\"userName\":\"张三\",\"qty\":42}";
+		assertThat(JsonPathUtils.readNode(json, "$.userName", String.class)).isEqualTo("张三");
+		assertThat(JsonPathUtils.readNode(json, "$.qty", Integer.class)).isEqualTo(42);
+	}
 }

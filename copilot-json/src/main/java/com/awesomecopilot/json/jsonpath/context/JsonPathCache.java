@@ -33,15 +33,26 @@ public final class JsonPathCache {
      * 避免同一路径因首尾空白产生两个缓存条目、两个入口行为不一致
      * (2026-09-26 评审实测: 不 trim 时 readNode(ctx,"  $.a  ") 返回 null 而 ctx.read 同串能读到)。
      * <p>
-     * 含 '(' 的函数表达式(如 $.nums.sum($.nums)、$.x.max()、append)不进缓存:
+     * 函数表达式(如 $.nums.sum($.nums)、$.x.max())不进缓存:
      * json-path 3.0.0 的 FunctionPathToken 在求值期会把函数参数写进共享编译产物的
      * Parameter 字段(lateBinding/evaluated 非 volatile), 同一条缓存实例被多线程跨报文复用时
      * 参数互相覆盖——实测 8 线程读两份报文 48 万次串值 10.4 万次且无任何异常。
      * 函数路径每次重新 compile, 单条短路径 compile 实测约 2.6-6.5µs, 远比数据串台错误的代价低。
+     * <p>
+     * 过滤器谓词(如 $.users[?(@.age>18)])虽也含 '(', 但走的是 FilterToken/ComparisonPredicate,
+     * 不存在 FunctionPathToken 的共享参数问题, 编译产物纯不可变且线程安全, 正常进缓存。
+     * (2026-10-18 M16 修复: 旧实现 indexOf('(')>=0 一刀切把所有含 '(' 的路径都排除,
+     * 过滤器场景的"缓存加速"静默失效; 现改为精确识别——含 '[?' 的过滤器路径走缓存,
+     * 不含 '[?' 且含 '(' 的才视为函数路径不缓存)
      */
     public static JsonPath compiled(String path) {
         String key = path.trim();
-        if (key.indexOf('(') >= 0) {
+        /*
+         * 含 '(' 但非过滤器谓词(不含 '[?')的路径视为函数表达式, 不进缓存。
+         * 过滤器语法 [?(@...)] 必含 '[?', 其编译产物纯不可变、线程安全, 正常缓存;
+         * json-path 的 FunctionPathToken 才有共享参数并发缺陷, 比较谓词无此问题。
+         */
+        if (key.indexOf('(') >= 0 && key.indexOf("[?") < 0) {
             return JsonPath.compile(key);
         }
         return PATH_CACHE.get(key, JsonPath::compile);
