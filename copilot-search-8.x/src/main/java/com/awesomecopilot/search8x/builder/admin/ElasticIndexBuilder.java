@@ -1,6 +1,9 @@
 package com.awesomecopilot.search8x.builder.admin;
 
 import co.elastic.clients.elasticsearch._types.mapping.Property;
+import co.elastic.clients.elasticsearch._types.mapping.PropertyBase;
+import java.util.Arrays;
+import java.util.List;
 import co.elastic.clients.elasticsearch._types.mapping.TypeMapping;
 import co.elastic.clients.elasticsearch._types.mapping.DynamicMapping;
 import co.elastic.clients.elasticsearch.indices.CreateIndexRequest;
@@ -128,18 +131,24 @@ public final class ElasticIndexBuilder {
 	}
 	
 	@SuppressWarnings("unchecked")
-	static TypeMapping buildTypeMapping(Map<String, Object> mappingMap) {
+	public static TypeMapping buildTypeMapping(Map<String, Object> mappingMap) {
 		return TypeMapping.of(b -> {
 			if (mappingMap == null) {
 				return b;
 			}
-			String dynamic = (String) mappingMap.get("dynamic");
-			if ("true".equals(dynamic)) {
-				b.dynamic(DynamicMapping.True);
-			} else if ("strict".equals(dynamic)) {
-				b.dynamic(DynamicMapping.Strict);
-			} else {
-				b.dynamic(DynamicMapping.False);
+			// dynamic 未声明时不下发该设置, 交给 Elasticsearch 用自身默认值(true)
+			Object dynamicValue = mappingMap.get("dynamic");
+			if (dynamicValue != null) {
+				String dynamic = String.valueOf(dynamicValue);
+				if ("true".equals(dynamic)) {
+					b.dynamic(DynamicMapping.True);
+				} else if ("false".equals(dynamic)) {
+					b.dynamic(DynamicMapping.False);
+				} else if ("strict".equals(dynamic)) {
+					b.dynamic(DynamicMapping.Strict);
+				} else {
+					throw new IllegalArgumentException("Unrecognized dynamic value [" + dynamic + "], expected one of true/false/strict");
+				}
 			}
 			
 			Map<String, Object> source = (Map<String, Object>) mappingMap.get("_source");
@@ -158,11 +167,23 @@ public final class ElasticIndexBuilder {
 		});
 	}
 	
+	/**
+	 * mapping 定义里支持的字段类型, 与 Elasticsearch 的 type 名称一致
+	 */
+	private static final List<String> SUPPORTED_MAPPING_TYPES = Arrays.asList(
+			"text", "keyword", "long", "integer", "float", "double", "date", "boolean",
+			"object", "nested", "ip", "geo_point", "binary", "join", "completion", "search_as_you_type");
+	
+	/**
+	 * 把注解/模板推导出的 mapping 定义转成客户端的字段类型对象
+	 */
 	@SuppressWarnings("unchecked")
-	static Property buildProperty(Map<String, Object> fieldMapping) {
+	public static Property buildProperty(Map<String, Object> fieldMapping) {
 		String type = (String) fieldMapping.get("type");
 		if (type == null) {
-			type = "keyword";
+			// 没写 type 的字段定义就是对象结构(注解推导路径下 object/nested 的子字段是这个形态),
+			// 以前在这里兜底成 keyword, 会把整棵子字段变成一个字符串字段
+			type = "object";
 		}
 		switch (type) {
 			case "text":
@@ -185,6 +206,7 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						t.store(true);
 					}
+					applySubFields(t, fieldMapping);
 					return t;
 				}));
 			case "keyword":
@@ -204,6 +226,7 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						k.store(true);
 					}
+					applySubFields(k, fieldMapping);
 					return k;
 				}));
 			case "long":
@@ -217,6 +240,7 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						l.store(true);
 					}
+					applySubFields(l, fieldMapping);
 					return l;
 				}));
 			case "integer":
@@ -230,6 +254,7 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						i.store(true);
 					}
+					applySubFields(i, fieldMapping);
 					return i;
 				}));
 			case "double":
@@ -243,6 +268,7 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						d.store(true);
 					}
+					applySubFields(d, fieldMapping);
 					return d;
 				}));
 			case "float":
@@ -256,20 +282,22 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						f.store(true);
 					}
+					applySubFields(f, fieldMapping);
 					return f;
 				}));
 			case "date":
-				return Property.of(p -> p.date(d -> {
+				return Property.of(p -> p.date(dd -> {
 					if (fieldMapping.containsKey("format")) {
-						d.format(fieldMapping.get("format").toString());
+						dd.format(fieldMapping.get("format").toString());
 					}
 					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
-						d.index(false);
+						dd.index(false);
 					}
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
-						d.store(true);
+						dd.store(true);
 					}
-					return d;
+					applySubFields(dd, fieldMapping);
+					return dd;
 				}));
 			case "boolean":
 				return Property.of(p -> p.boolean_(b -> {
@@ -279,6 +307,7 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						b.store(true);
 					}
+					applySubFields(b, fieldMapping);
 					return b;
 				}));
 			case "object":
@@ -286,10 +315,20 @@ public final class ElasticIndexBuilder {
 					if (fieldMapping.containsKey("enabled")) {
 						o.enabled(Boolean.TRUE.equals(fieldMapping.get("enabled")));
 					}
+					applySubFields(o, fieldMapping);
 					return o;
 				}));
 			case "nested":
-				return Property.of(p -> p.nested(n -> n));
+				return Property.of(p -> p.nested(n -> {
+					if (fieldMapping.containsKey("enabled")) {
+						n.enabled(Boolean.TRUE.equals(fieldMapping.get("enabled")));
+					}
+					if (Boolean.TRUE.equals(fieldMapping.get("include_in_parent"))) {
+						n.includeInParent(true);
+					}
+					applySubFields(n, fieldMapping);
+					return n;
+				}));
 			case "ip":
 				return Property.of(p -> p.ip(i -> {
 					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
@@ -298,12 +337,78 @@ public final class ElasticIndexBuilder {
 					if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
 						i.store(true);
 					}
+					applySubFields(i, fieldMapping);
 					return i;
 				}));
 			case "geo_point":
-				return Property.of(p -> p.geoPoint(g -> g));
+				return Property.of(p -> p.geoPoint(g -> {
+					if (Boolean.TRUE.equals(fieldMapping.get("ignore_malformed"))) {
+						g.ignoreMalformed(true);
+					}
+					applySubFields(g, fieldMapping);
+					return g;
+				}));
+			case "completion":
+				return Property.of(p -> p.completion(c -> {
+					if (fieldMapping.containsKey("analyzer")) {
+						c.analyzer(fieldMapping.get("analyzer").toString());
+					}
+					if (fieldMapping.containsKey("search_analyzer")) {
+						c.searchAnalyzer(fieldMapping.get("search_analyzer").toString());
+					}
+					if (fieldMapping.containsKey("max_input_length")) {
+						c.maxInputLength(Integer.parseInt(fieldMapping.get("max_input_length").toString()));
+					}
+					return c;
+				}));
+			case "search_as_you_type":
+				return Property.of(p -> p.searchAsYouType(s -> {
+					if (fieldMapping.containsKey("analyzer")) {
+						s.analyzer(fieldMapping.get("analyzer").toString());
+					}
+					if (fieldMapping.containsKey("search_analyzer")) {
+						s.searchAnalyzer(fieldMapping.get("search_analyzer").toString());
+					}
+					if (fieldMapping.containsKey("max_shingle_size")) {
+						s.maxShingleSize(Integer.parseInt(fieldMapping.get("max_shingle_size").toString()));
+					}
+					if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
+						s.index(false);
+					}
+					applySubFields(s, fieldMapping);
+					return s;
+				}));
+			case "binary":
+				return Property.of(p -> p.binary(b -> b));
+			case "join":
+				Object relationsDef = fieldMapping.get("relations");
+				if (!(relationsDef instanceof Map)) {
+					throw new IllegalArgumentException("join field requires [relations], current mapping is " + fieldMapping);
+				}
+				Map<String, List<String>> relations = (Map<String, List<String>>) relationsDef;
+				return Property.of(p -> p.join(j -> j.relations(relations)));
 			default:
-				return Property.of(p -> p.keyword(k -> k));
+				throw new IllegalArgumentException("Unsupported mapping type [" + type + "], supported types " + SUPPORTED_MAPPING_TYPES);
+		}
+	}
+	
+	/**
+	 * 递归带上子字段(properties)与多字段(fields)。参数收 PropertyBase 的公共父类型,
+	 * 因为每种字段类型都从它继承这两个设置
+	 */
+	@SuppressWarnings("unchecked")
+	private static void applySubFields(PropertyBase.AbstractBuilder<?> builder, Map<String, Object> fieldMapping) {
+		Map<String, Object> properties = (Map<String, Object>) fieldMapping.get("properties");
+		if (properties != null) {
+			for (Map.Entry<String, Object> entry : properties.entrySet()) {
+				builder.properties(entry.getKey(), buildProperty((Map<String, Object>) entry.getValue()));
+			}
+		}
+		Map<String, Object> fields = (Map<String, Object>) fieldMapping.get("fields");
+		if (fields != null) {
+			for (Map.Entry<String, Object> entry : fields.entrySet()) {
+				builder.fields(entry.getKey(), buildProperty((Map<String, Object>) entry.getValue()));
+			}
 		}
 	}
 	

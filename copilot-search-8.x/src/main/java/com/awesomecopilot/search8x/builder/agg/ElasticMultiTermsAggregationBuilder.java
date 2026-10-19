@@ -3,8 +3,8 @@ package com.awesomecopilot.search8x.builder.agg;
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
-import co.elastic.clients.elasticsearch._types.Script;
-import co.elastic.clients.json.JsonData;
+import co.elastic.clients.elasticsearch._types.aggregations.MultiTermLookup;
+import co.elastic.clients.elasticsearch._types.aggregations.MultiTermsAggregation;
 import co.elastic.clients.util.NamedValue;
 import com.awesomecopilot.common.lang.vo.Page;
 import com.awesomecopilot.search8x.ElasticUtils;
@@ -143,23 +143,8 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 	}
 	
 	public Aggregation buildWithoutSubAggregations() {
-		return Aggregation.of(a -> a.terms(t -> {
-			if (size != null) {
-				t.size(size);
-			}
-			if (shardSize != null) {
-				t.shardSize(shardSize);
-			}
-			Map<String, JsonData> params = new HashMap<>();
-			params.put("fields", JsonData.of(fields));
-			//ElasticUtils.Cluster.createMultiFieldAgg 创建的stored script名字是这个: multi_fields
-			Script painless = Script.of(s -> s.id("multi_fields").params(params));
-			t.script(painless);
-			if (!sortOrderEnums.isEmpty()) {
-				List<NamedValue<co.elastic.clients.elasticsearch._types.SortOrder>> order = 
-						sortOrderEnums.stream().map(SortOrderEnum::toBucketOrder).collect(Collectors.toList());
-				t.order(order);
-			}
+		return Aggregation.of(a -> a.multiTerms(t -> {
+			applyMultiTermsOptions(t);
 			return t;
 		}));
 	}
@@ -168,23 +153,8 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 	public Aggregation build() {
 		Map<String, Aggregation> subAggsMap = buildSubAggregationsMap(subAggregations);
 		return Aggregation.of(a -> {
-			var cb = a.terms(t -> {
-				if (size != null) {
-					t.size(size);
-				}
-				if (shardSize != null) {
-					t.shardSize(shardSize);
-				}
-				Map<String, JsonData> params = new HashMap<>();
-				params.put("fields", JsonData.of(fields));
-				//ElasticUtils.Cluster.createMultiFieldAgg 创建的stored script名字是这个: multi_fields
-				Script painless = Script.of(s -> s.id("multi_fields").params(params));
-				t.script(painless);
-				if (!sortOrderEnums.isEmpty()) {
-					List<NamedValue<co.elastic.clients.elasticsearch._types.SortOrder>> order = 
-							sortOrderEnums.stream().map(SortOrderEnum::toBucketOrder).collect(Collectors.toList());
-					t.order(order);
-				}
+			var cb = a.multiTerms(t -> {
+				applyMultiTermsOptions(t);
 				return t;
 			});
 			if (subAggsMap != null) {
@@ -192,6 +162,33 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 			}
 			return a;
 		});
+	}
+	
+	/**
+	 * 原生 multi_terms: 每个分组字段一个 terms 项, 不再依赖集群里注册的 stored script(multi_fields)
+	 */
+	private void applyMultiTermsOptions(MultiTermsAggregation.Builder t) {
+		List<MultiTermLookup> lookups = new ArrayList<>();
+		if (fields != null) {
+			for (String field : fields) {
+				lookups.add(MultiTermLookup.of(m -> m.field(field)));
+			}
+		}
+		if (lookups.isEmpty()) {
+			throw new IllegalArgumentException("multi_terms aggregation needs at least one group field, agg [" + name + "]");
+		}
+		t.terms(lookups);
+		if (size != null) {
+			t.size(size);
+		}
+		if (shardSize != null) {
+			t.shardSize(shardSize);
+		}
+		if (!sortOrderEnums.isEmpty()) {
+			List<NamedValue<co.elastic.clients.elasticsearch._types.SortOrder>> order =
+					sortOrderEnums.stream().map(SortOrderEnum::toBucketOrder).collect(Collectors.toList());
+			t.order(order);
+		}
 	}
 	
 	@Override

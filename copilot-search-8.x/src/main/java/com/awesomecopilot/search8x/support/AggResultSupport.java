@@ -1,6 +1,9 @@
 package com.awesomecopilot.search8x.support;
 
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregate;
+import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.aggregations.MultiTermsAggregate;
+import co.elastic.clients.elasticsearch._types.aggregations.MultiTermsBucket;
 import co.elastic.clients.elasticsearch._types.aggregations.StringTermsAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.LongTermsAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.RangeAggregate;
@@ -58,6 +61,11 @@ public final class AggResultSupport {
 			String aggName = entry.getKey();
 			Aggregate aggregate = entry.getValue();
 			
+			if (aggregate.isMultiTerms()) {
+				aggResults.addAll(multiTermsRows(aggregate.multiTerms()));
+				continue;
+			}
+
 			// 处理 Nested 聚合: 自动解包进入内部查找 Terms 聚合
 			if (aggregate.isNested()) {
 				var nestedAgg = aggregate.nested();
@@ -145,6 +153,11 @@ public final class AggResultSupport {
 		
 		if (aggregate == null) {
 			return aggResults;
+		}
+
+		// multi_terms 单独走一条解析分支, 它的 key 是数组而不是单值
+		if (aggregate.isMultiTerms()) {
+			return multiTermsRows(aggregate.multiTerms());
 		}
 
 		// 处理 StringTerms 聚合
@@ -861,5 +874,37 @@ public final class AggResultSupport {
 		}
 		
 		return 0;
+	}
+
+	/**
+	 * multi_terms 桶解析: key 保持成 List<String>(每个分组字段一项), 另附 key_as_string,
+	 * 子聚合按已有约定平铺进同一行
+	 */
+	private static <T> List<Map<String, T>> multiTermsRows(MultiTermsAggregate multiTerms) {
+		List<Map<String, T>> rows = new ArrayList<>();
+		Buckets<MultiTermsBucket> buckets = multiTerms.buckets();
+		if (buckets == null || !buckets.isArray()) {
+			return rows;
+		}
+		for (MultiTermsBucket bucket : buckets.array()) {
+			Map<String, T> result = new HashMap<>();
+			List<String> keys = new ArrayList<>();
+			for (FieldValue value : bucket.key()) {
+				keys.add(value.isString() ? value.stringValue() : String.valueOf(value._get()));
+			}
+			result.put("key", (T) keys);
+			if (bucket.keyAsString() != null) {
+				result.put("key_as_string", (T) bucket.keyAsString());
+			}
+			result.put("doc_count", (T) Long.valueOf(bucket.docCount()));
+			if (bucket.aggregations() != null && !bucket.aggregations().isEmpty()) {
+				Map<String, Object> subAggMap = parseSubAggregations(bucket.aggregations());
+				for (Map.Entry<String, Object> entry : subAggMap.entrySet()) {
+					result.put(entry.getKey(), (T) entry.getValue());
+				}
+			}
+			rows.add(result);
+		}
+		return rows;
 	}
 }

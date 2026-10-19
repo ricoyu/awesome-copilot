@@ -1,10 +1,17 @@
 package com.awesomecopilot.search8x.support;
 
 import com.awesomecopilot.common.lang.utils.ReflectionUtils;
+import com.awesomecopilot.json.jackson.JacksonUtils;
 import com.awesomecopilot.search8x.annotation.Field;
 import com.awesomecopilot.search8x.annotation.Index;
 import com.awesomecopilot.search8x.enums.Analyzer;
 import com.awesomecopilot.search8x.enums.FieldType;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyName;
+import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
+import com.fasterxml.jackson.databind.BeanDescription;
+import com.fasterxml.jackson.databind.introspect.AnnotatedMethod;
+import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 
 import java.time.LocalDateTime;
 import java.util.Date;
@@ -13,6 +20,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
+import static com.awesomecopilot.search8x.enums.FieldType.NESTED;
+import static com.awesomecopilot.search8x.enums.FieldType.OBJECT;
 import static com.awesomecopilot.search8x.enums.FieldType.TEXT;
 
 /**
@@ -54,14 +63,34 @@ public final class MappingSupport {
 		source.put("enabled", sourceEnabled);
 		mapping.put("_source", source);
 		
+		// 字段级 mapping 与子对象递归共用同一套命名规则; 根类自身先进入 ancestors, 自引用类型才停得下来
+		Set<Class<?>> ancestors = new java.util.LinkedHashSet<>();
+		ancestors.add(entity);
+		mapping.put("properties", collectProperties(entity, ancestors));
+		return mapping;
+	}
+	
+	/**
+	 * 收集实体类里所有 @Field 字段的 mapping 定义; type 是 object/nested 的字段继续往里收集子字段
+	 *
+	 * @param ancestors 这条链上已经展开过的类型, 用来阻止自引用类型无限递归
+	 */
+	private static Map<String, Object> collectProperties(Class<?> entity, Set<Class<?>> ancestors) {
 		// 获取字段级别的Mapping设置
 		Map<String, Object> properties = new HashMap<>();
+		// 文档写进 ES 的字段名由 Jackson 决定(认 @JsonProperty), mapping 必须用同一套名字,
+		// 否则注解建出来的字段永远没有数据
+		Map<String, String> serializedNames = jacksonSerializedNames(entity);
 		Set<java.lang.reflect.Field> fields = ReflectionUtils.filterFieldByAnnotation(entity, Field.class);
 		for (java.lang.reflect.Field field : fields) {
 			Field annotation = field.getAnnotation(Field.class);
-			// ES中的字段名
+			// ES中的字段名: @Field 显式写的名字优先
 			String fieldName = annotation.value();
-			// 如果没有指定ES字段名, 那么默认取Entity的字段名
+			// 没写名字时, 取 Jackson 为该字段计算出的实际序列化字段名
+			if (isBlank(fieldName)) {
+				fieldName = serializedNames.get(field.getName());
+			}
+			// Jackson 也认不出这个属性时(例如没参与序列化的字段), 退回 Java 字段名
 			if (isBlank(fieldName)) {
 				fieldName = field.getName();
 			}
@@ -117,13 +146,106 @@ public final class MappingSupport {
 				fieldMapping.put("format", format);
 			}
 			
+			// object/nested 还要把子字段一起写进 mapping, 否则建出来的索引只有外层字段名,
+			// 子对象内容落在 dynamic 之外, 查不到也不会报错
+			if (fieldType == OBJECT || fieldType == NESTED) {
+				Class<?> elementType = elementType(field);
+				if (!isLeafType(elementType) && !ancestors.contains(elementType)) {
+					Set<Class<?>> chain = new java.util.LinkedHashSet<>(ancestors);
+					chain.add(elementType);
+					Map<String, Object> subProperties = collectProperties(elementType, chain);
+					if (!subProperties.isEmpty()) {
+						fieldMapping.put("properties", subProperties);
+					}
+				}
+			}
+			
 			properties.put(fieldName, fieldMapping);
 		}
 		
-		mapping.put("properties", properties);
-		return mapping;
+		return properties;
 	}
 	
+	/**
+	 * 取字段的文档对象类型: List<SkuEs> 得到 SkuEs, 数组取组件类型, 其余用声明类型
+	 */
+	private static Class<?> elementType(java.lang.reflect.Field field) {
+		Class<?> declared = field.getType();
+		if (declared.isArray()) {
+			return declared.getComponentType();
+		}
+		java.lang.reflect.Type generic = field.getGenericType();
+		if (generic instanceof java.lang.reflect.ParameterizedType) {
+			java.lang.reflect.Type[] args = ((java.lang.reflect.ParameterizedType) generic).getActualTypeArguments();
+			if (args.length >= 1 && args[args.length - 1] instanceof Class) {
+				Class<?> candidate = (Class<?>) args[args.length - 1];
+				if (!isLeafType(candidate)) {
+					return candidate;
+				}
+			}
+		}
+		return declared;
+	}
+	
+	/**
+	 * 不需要再往里展开的类型: 值类型、JDK 自带类型、Map/Collection 本身
+	 */
+	private static boolean isLeafType(Class<?> type) {
+		String name = type.getName();
+		return type.isPrimitive() || type.isEnum()
+				|| CharSequence.class.isAssignableFrom(type)
+				|| Number.class.isAssignableFrom(type)
+				|| type == Boolean.class || type == Character.class
+				|| java.util.Map.class.isAssignableFrom(type)
+				|| java.util.Collection.class.isAssignableFrom(type)
+				|| name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jakarta.");
+	}
+
+	
+	/**
+	 * 读取 Jackson 为该实体算出的属性名, 返回 Java 成员名 -> 实际序列化字段名
+	 */
+	private static Map<String, String> jacksonSerializedNames(Class entity) {
+		Map<String, String> names = new HashMap<>();
+		ObjectMapper mapper = JacksonUtils.objectMapper();
+		BeanDescription description = mapper.getSerializationConfig().introspect(mapper.constructType(entity));
+		for (BeanPropertyDefinition property : description.findProperties()) {
+			PropertyName fullName = property.getFullName();
+			String serialized = (fullName != null && fullName.getSimpleName() != null)
+					? fullName.getSimpleName()
+					: property.getName();
+			AnnotatedMember primaryMember = property.getPrimaryMember();
+			if (primaryMember == null) {
+				continue;
+			}
+			// 注解标在字段上时成员名就是 Java 字段名; 标在 getter 上时按 JavaBean 规则反推字段名
+			names.putIfAbsent(primaryMember.getName(), serialized);
+			if (primaryMember instanceof AnnotatedMethod) {
+				String beanName = toBeanName(primaryMember.getName());
+				if (beanName != null) {
+					names.putIfAbsent(beanName, serialized);
+				}
+			}
+		}
+		return names;
+	}
+
+	/**
+	 * getXxx / isXxx 反推成 xxx
+	 */
+	private static String toBeanName(String methodName) {
+		String stripped = null;
+		if (methodName.startsWith("get") && methodName.length() > 3) {
+			stripped = methodName.substring(3);
+		} else if (methodName.startsWith("is") && methodName.length() > 2) {
+			stripped = methodName.substring(2);
+		}
+		if (stripped == null) {
+			return null;
+		}
+		return Character.toLowerCase(stripped.charAt(0)) + stripped.substring(1);
+	}
+
 	private static boolean isNotBlank(String str) {
 		return str != null && !str.trim().isEmpty();
 	}

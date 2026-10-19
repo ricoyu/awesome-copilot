@@ -99,8 +99,13 @@ public class ElasticIndexDocBuilder {
             final String pipelineToUse = this.pipeline;
             final boolean doRefresh = this.refresh;
 
+            // 没有显式传 id 时回退到文档自己的 @DocId 值, 两者都没有才让 ES 生成
+            final String effectiveId = (id != null && !id.isBlank()) ? id : ElasticUtils.extractIdValue(doc);
             IndexRequest<Map<String, Object>> request = IndexRequest.of(b -> {
-                b.index(index).id(id).document(docToIndex);
+                b.index(index).document(docToIndex);
+                if (effectiveId != null && !effectiveId.isEmpty()) {
+                    b.id(effectiveId);
+                }
                 if (pipelineToUse != null && !pipelineToUse.isBlank()) {
                     b.pipeline(pipelineToUse);
                 }

@@ -41,9 +41,9 @@ public class ElasticPage<T> extends Page implements Serializable {
 	 */
 	public static <T> ElasticPage<T> emptyResult() {
 		ElasticPage<T> page = new ElasticPage<>();
-		// TODO: Lombok should generate these setters
-		// page.setResults(Collections.emptyList());
-		// page.setSort(new Object[0]);
+		// 空结果也给可遍历的空集合, 调用方不必先判 null
+		page.setResults(Collections.emptyList());
+		page.setSort(new Object[0]);
 		return page;
 	}
 	
@@ -70,9 +70,8 @@ public class ElasticPage<T> extends Page implements Serializable {
 		
 		public ElasticPage<T> build() {
 			ElasticPage<T> page = new ElasticPage<>();
-			// TODO: Lombok should generate these setters
-			// page.setResults(results);
-			// page.setSort(sort);
+			page.setResults(results);
+			page.setSort(sort);
 			return page;
 		}
 	}

@@ -3,8 +3,6 @@ package com.awesomecopilot.search8x;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.Conflicts;
 import co.elastic.clients.elasticsearch._types.Refresh;
-import co.elastic.clients.elasticsearch._types.mapping.DynamicMapping;
-import co.elastic.clients.elasticsearch._types.mapping.Property;
 import co.elastic.clients.elasticsearch._types.mapping.TypeMapping;
 import co.elastic.clients.elasticsearch._types.query_dsl.FunctionScore;
 import co.elastic.clients.elasticsearch.cluster.GetClusterSettingsResponse;
@@ -58,6 +56,7 @@ import com.awesomecopilot.common.lang.utils.EnumUtils;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import com.awesomecopilot.search8x.builder.ElasticBulkIndexBuilder;
+import com.awesomecopilot.search8x.cache.ElasticCacheUtils;
 import com.awesomecopilot.search8x.builder.ElasticBulkUpdateBuilder;
 import com.awesomecopilot.search8x.builder.ElasticContextSuggestBuilder;
 import com.awesomecopilot.search8x.builder.ElasticIndexDocBuilder;
@@ -221,8 +220,7 @@ public final class ElasticUtils {
             return null;
         }
         
-        String id = extractId(doc);
-        return index(index, doc, id);
+        return index(index, doc, extractIdValue(doc));
     }
 
 
@@ -242,11 +240,14 @@ public final class ElasticUtils {
         }
         
         try {
-            IndexRequest<Map<String, Object>> request = IndexRequest.of(builder -> builder
-                    .index(index)
-                    .id(id)
-                    .document(toMap(doc))
-            );
+            final String docId = id;
+            IndexRequest<Map<String, Object>> request = IndexRequest.of(builder -> {
+                builder.index(index).document(toMap(doc));
+                if (docId != null && !docId.isEmpty()) {
+                    builder.id(docId);
+                }
+                return builder;
+            });
             
             IndexResponse response = INDEX_CLIENT.index(request);
             return response.id();
@@ -1048,18 +1049,20 @@ public final class ElasticUtils {
     /**
      * 从文档对象中提取ID值
      * <p>
-     * 当前实现返回随机UUID, 后续需要从注解提取ID
+     * 取的是实体上 @DocId 标注字段的值(数字类型会转成字符串), 与 Elasticsearch 里的 _id 保持一致:
+     * 同一份数据重复保存只会覆盖同一条文档, 业务 id 可以直接 GET 到文档。<p>
+     * 文档是 Map、或者实体没有标 @DocId、或者 id 字段还没赋值时返回 null,
+     * 这种情况不自己造 UUID, 交给 Elasticsearch 生成 _id
      *
      * @param doc 文档对象
-     * @return 文档ID
+     * @return 文档ID, 取不到时为 null
      */
     public static String extractIdValue(Object doc) {
-        // TODO: 需要从注解提取ID
-        return UUID.randomUUID().toString();
-    }
-    
-    private static String extractId(Object doc) {
-        return extractIdValue(doc);
+        if (doc == null) {
+            return null;
+        }
+        String id = ElasticCacheUtils.getIdValue(doc);
+        return (id == null || id.isEmpty()) ? null : id;
     }
 
     // ==================== Admin 内部类 ====================
@@ -1194,7 +1197,7 @@ public final class ElasticUtils {
             final String indexName = index;
 
             try {
-                TypeMapping typeMapping = buildTypeMapping(mappingMap);
+                TypeMapping typeMapping = ElasticIndexBuilder.buildTypeMapping(mappingMap);
                 IndexSettings indexSettings = buildIndexSettings(settingsMap);
 
                 CreateIndexRequest request = CreateIndexRequest.of(b -> b
@@ -1393,7 +1396,7 @@ public final class ElasticUtils {
 
                 Map<String, Object> mappingsMap = (Map<String, Object>) templateBody.get("mappings");
                 if (mappingsMap != null) {
-                    templateMappingBuilder.mappings(buildTypeMapping(mappingsMap));
+                    templateMappingBuilder.mappings(ElasticIndexBuilder.buildTypeMapping(mappingsMap));
                     hasTemplateContent = true;
                 }
 
@@ -1572,151 +1575,6 @@ public final class ElasticUtils {
             });
         }
 
-        @SuppressWarnings("unchecked")
-        private static TypeMapping buildTypeMapping(Map<String, Object> mappingMap) {
-            return TypeMapping.of(b -> {
-                if (mappingMap == null) {
-                    return b;
-                }
-                String dynamic = (String) mappingMap.get("dynamic");
-                if ("true".equals(dynamic)) {
-                    b.dynamic(DynamicMapping.True);
-                } else if ("strict".equals(dynamic)) {
-                    b.dynamic(DynamicMapping.Strict);
-                } else {
-                    b.dynamic(DynamicMapping.False);
-                }
-
-                Map<String, Object> source = (Map<String, Object>) mappingMap.get("_source");
-                if (source != null && Boolean.FALSE.equals(source.get("enabled"))) {
-                    b.source(s -> s.enabled(false));
-                }
-
-                Map<String, Object> propsMap = (Map<String, Object>) mappingMap.get("properties");
-                if (propsMap != null) {
-                    for (Map.Entry<String, Object> entry : propsMap.entrySet()) {
-                        Map<String, Object> fieldMapping = (Map<String, Object>) entry.getValue();
-                        b.properties(entry.getKey(), buildProperty(fieldMapping));
-                    }
-                }
-                return b;
-            });
-        }
-
-        @SuppressWarnings("unchecked")
-        private static Property buildProperty(Map<String, Object> fieldMapping) {
-            String type = (String) fieldMapping.get("type");
-            if (type == null) {
-                type = "keyword";
-            }
-            switch (type) {
-                case "text":
-                    return Property.of(p -> p.text(t -> {
-                        if (fieldMapping.containsKey("analyzer")) {
-                            t.analyzer(fieldMapping.get("analyzer").toString());
-                        }
-                        if (fieldMapping.containsKey("search_analyzer")) {
-                            t.searchAnalyzer(fieldMapping.get("search_analyzer").toString());
-                        }
-                        if (fieldMapping.containsKey("copy_to")) {
-                            t.copyTo(Collections.singletonList(fieldMapping.get("copy_to").toString()));
-                        }
-                        if (Boolean.TRUE.equals(fieldMapping.get("eager_global_ordinals"))) {
-                            t.eagerGlobalOrdinals(true);
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
-                            t.index(false);
-                        }
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
-                            t.store(true);
-                        }
-                        return t;
-                    }));
-                case "keyword":
-                    return Property.of(p -> p.keyword(k -> {
-                        if (fieldMapping.containsKey("null_value")) {
-                            k.nullValue(fieldMapping.get("null_value").toString());
-                        }
-                        if (Boolean.TRUE.equals(fieldMapping.get("eager_global_ordinals"))) {
-                            k.eagerGlobalOrdinals(true);
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) {
-                            k.index(false);
-                        }
-                        if (fieldMapping.containsKey("copy_to")) {
-                            k.copyTo(Collections.singletonList(fieldMapping.get("copy_to").toString()));
-                        }
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) {
-                            k.store(true);
-                        }
-                        return k;
-                    }));
-                case "long":
-                    return Property.of(p -> p.long_(l -> {
-                        if (fieldMapping.containsKey("null_value")) {
-                            l.nullValue(Long.parseLong(fieldMapping.get("null_value").toString()));
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) l.index(false);
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) l.store(true);
-                        return l;
-                    }));
-                case "integer":
-                    return Property.of(p -> p.integer(i -> {
-                        if (fieldMapping.containsKey("null_value")) {
-                            i.nullValue(Integer.parseInt(fieldMapping.get("null_value").toString()));
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) i.index(false);
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) i.store(true);
-                        return i;
-                    }));
-                case "double":
-                    return Property.of(p -> p.double_(d -> {
-                        if (fieldMapping.containsKey("null_value")) {
-                            d.nullValue(Double.parseDouble(fieldMapping.get("null_value").toString()));
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) d.index(false);
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) d.store(true);
-                        return d;
-                    }));
-                case "float":
-                    return Property.of(p -> p.float_(f -> {
-                        if (fieldMapping.containsKey("null_value")) {
-                            f.nullValue(Float.parseFloat(fieldMapping.get("null_value").toString()));
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) f.index(false);
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) f.store(true);
-                        return f;
-                    }));
-                case "date":
-                    return Property.of(p -> p.date(d -> {
-                        if (fieldMapping.containsKey("format")) {
-                            d.format(fieldMapping.get("format").toString());
-                        }
-                        if (fieldMapping.containsKey("null_value")) {
-                            d.nullValue(co.elastic.clients.util.DateTime.ofEpochMilli(
-                                    Long.parseLong(fieldMapping.get("null_value").toString())));
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) d.index(false);
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) d.store(true);
-                        return d;
-                    }));
-                case "boolean":
-                    return Property.of(p -> p.boolean_(bl -> {
-                        if (fieldMapping.containsKey("null_value")) {
-                            bl.nullValue(Boolean.parseBoolean(fieldMapping.get("null_value").toString()));
-                        }
-                        if (Boolean.FALSE.equals(fieldMapping.get("index"))) bl.index(false);
-                        if (Boolean.TRUE.equals(fieldMapping.get("store"))) bl.store(true);
-                        return bl;
-                    }));
-                case "object":
-                    return Property.of(p -> p.object(o -> o));
-                case "nested":
-                    return Property.of(p -> p.nested(n -> n));
-                default:
-                    return Property.of(p -> p.keyword(k -> k));
-            }
-        }
     }
     // ==================== Mappings 内部类 ====================
     

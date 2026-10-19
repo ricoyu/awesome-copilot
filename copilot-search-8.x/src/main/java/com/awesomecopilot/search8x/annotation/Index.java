@@ -33,9 +33,10 @@ public @interface Index {
 	
 	/**
 	 * Mapping设置<p>
-	 * 设置索引的dynamic属性: true false strict
+	 * 设置索引的dynamic属性: true false strict, 默认跟随 Elasticsearch 自身默认值 true<p>
+	 * 设成 false 时新增字段只写进 _source 不进倒排索引, 搜索与聚合拿不到, 且写入不报错
 	 */
-	Dynamic dynamic() default Dynamic.FALSE;
+	Dynamic dynamic() default Dynamic.TRUE;
 	
 	/**
 	 * 是否要存储_source
