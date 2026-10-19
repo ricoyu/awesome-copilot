@@ -14,20 +14,18 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoField;
 
 /**
- * 序列化LocalTime 
+ * 序列化LocalTime
+ * <p>
+ * M9 修复(2026-10-18):
+ * ① useTimestamp=true 输出毫秒/纳秒数而非组件数组 [h,m,s,nano];
+ * ② 覆写 createContextual, 确保返回子类实例而非父类实例.
  * <p>
  * Copyright: Copyright (c) 2019-10-15 9:59
  * <p>
  * Company: Sexy Uncle Inc.
- * <p>
- 
+ * 
  * @author Rico Yu  ricoyu520@gmail.com
  * @version 1.0
- */
-/**
- * M9 修复(2026-10-18):
- * ① useTimestamp=true 输出毫秒/纳秒数而非组件数组 [h,m,s,nano];
- * ② 覆写 createContextual, 确保返回子类实例而非父类实例.
  */
 public class LocalTimeSerializer extends com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer {
 
