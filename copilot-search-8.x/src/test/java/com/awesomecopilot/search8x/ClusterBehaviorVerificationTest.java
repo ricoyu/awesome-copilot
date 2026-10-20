@@ -202,4 +202,45 @@ public class ClusterBehaviorVerificationTest {
 		assertThat((List<?>) key).hasSize(2);
 		assertThat(((Number) rows.get(0).get("doc_count")).longValue()).isPositive();
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	public void testDoubleTermsBucketsAreParsedOnServer() {
+		// price 是 double 字段, terms 聚合的结果类型是 dterms, 修复前解析层没有这个分支, 恒返回空列表
+		List<Map<String, Object>> rows = ElasticUtils.Aggs.terms(AGG_INDEX)
+				.of("price_agg", "price")
+				.size(10)
+				.get();
+		log.info("dterms 桶: {}", JacksonUtils.toJson(rows));
+
+		assertThat(rows).as("浮点字段的 terms 聚合应解析出桶").isNotEmpty();
+		assertThat(rows).hasSizeLessThanOrEqualTo(10);
+		Map<String, Object> first = rows.get(0);
+		assertThat(first).containsKeys("key", "doc_count");
+		assertThat(Double.parseDouble(String.valueOf(first.get("key")))).isPositive();
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	public void testTopHitsSubAggregationReturnsRealDocuments() {
+		List<Map<String, Object>> rows = ElasticUtils.Aggs.terms(AGG_INDEX)
+				.of("province_agg", "province")
+				.size(3)
+				.subAggregation(SubAggregations.topHits("top_docs").size(2).includeSources("province", "product_name"))
+				.get();
+
+		assertThat(rows).isNotEmpty();
+		Object topDocs = rows.get(0).get("top_docs");
+		assertThat(topDocs).as("top_hits 必须是文档列表, 不能是占位字符串").isInstanceOf(List.class);
+
+		List<Map<String, Object>> docs = (List<Map<String, Object>>) topDocs;
+		assertThat(docs).isNotEmpty();
+		for (Map<String, Object> doc : docs) {
+			assertThat(doc.get("_id")).as("每条命中都要有 _id").isNotNull();
+			Map<String, Object> source = (Map<String, Object>) doc.get("_source");
+			assertThat(source).isNotNull();
+			assertThat(source.get("province")).isEqualTo(rows.get(0).get("key"));
+		}
+		log.info("top_hits 取回 {} 条, _id 示例: {}", docs.size(), docs.get(0).get("_id"));
+	}
 }

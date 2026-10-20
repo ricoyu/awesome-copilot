@@ -1,16 +1,9 @@
 package com.awesomecopilot.search8x;
 
-import co.elastic.clients.elasticsearch._types.FieldValue;
-import co.elastic.clients.elasticsearch._types.aggregations.Aggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
-import co.elastic.clients.elasticsearch._types.aggregations.Buckets;
-import co.elastic.clients.elasticsearch._types.aggregations.MultiTermsBucket;
-import co.elastic.clients.elasticsearch._types.aggregations.StringTermsAggregate;
-import co.elastic.clients.elasticsearch._types.aggregations.StringTermsBucket;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import co.elastic.clients.util.NamedValue;
 import com.awesomecopilot.search8x.builder.agg.sub.SubAggregations;
-import com.awesomecopilot.search8x.support.AggResultSupport;
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,23 +11,20 @@ import org.junit.jupiter.api.Test;
 
 import java.io.StringWriter;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
 
 /**
- * Aggs.multiTerms 必须产出 Elasticsearch 原生 multi_terms 聚合(不依赖集群里预置的 stored script),
- * 并且结果解析层要能读回 multi_terms 的桶(key 是每个字段一项的数组)
+ * Aggs.multiTerms 必须产出 Elasticsearch 原生 multi_terms 聚合, 不依赖集群里预置的 stored script。
+ * 测试只通过 ElasticUtils.Aggs 发起: 一条真跑查询看服务端返回的桶, 其余检查它生成的 DSL。
+ * 结果解析层的多桶类型覆盖见 AggsResultClusterTest(全部走 Aggs)。
  */
 public class MultiTermsAggregationDslTest {
 
 	private static final Logger log = LoggerFactory.getLogger(MultiTermsAggregationDslTest.class);
 	
-	private static final String JIANGSU = "江苏";
-	private static final String SHOUJI = "手机";
 	
 	private String toJson(Aggregation aggregation) {
 		JacksonJsonpMapper mapper = new JacksonJsonpMapper();
@@ -43,14 +33,6 @@ public class MultiTermsAggregationDslTest {
 			aggregation.serialize(generator, mapper);
 		}
 		return writer.toString();
-	}
-	
-	private Aggregate multiTermsAggregate(List<MultiTermsBucket> buckets) {
-		return Aggregate.of(a -> a.multiTerms(mt -> mt.buckets(Buckets.of(bs -> bs.array(buckets)))));
-	}
-	
-	private MultiTermsBucket jiangsuShoujiBucket(long docCount) {
-		return MultiTermsBucket.of(b -> b.key(JIANGSU, SHOUJI).docCount(docCount));
 	}
 	
 	@Test
@@ -121,61 +103,8 @@ public class MultiTermsAggregationDslTest {
 		assertThat(order).hasSize(1);
 	}
 	
-	@Test
-	public void testTermsResultParsesMultiTermsBuckets() {
-		Aggregate aggregate = multiTermsAggregate(Collections.singletonList(jiangsuShoujiBucket(7L)));
-		assertThat(aggregate.isMultiTerms()).isTrue();
-		
-		List<Map<String, Object>> rows = AggResultSupport.termsResult(Collections.singletonMap("mt", aggregate));
-		
-		assertThat(rows).hasSize(1);
-		assertThat(rows.get(0).get("doc_count")).isEqualTo(7L);
-		Object key = rows.get(0).get("key");
-		assertThat(key).isInstanceOf(List.class);
-		assertThat((List<?>) key).isEqualTo(Arrays.asList(JIANGSU, SHOUJI));
-	}
 	
-	@Test
-	public void testTermsResultParsesMultiTermsSubAggregations() {
-		MultiTermsBucket bucket = MultiTermsBucket.of(b -> b
-				.key(JIANGSU)
-				.docCount(2L)
-				.aggregations("avg_price", Aggregate.of(a -> a.avg(avg -> avg.value(1999.0)))));
-		List<Map<String, Object>> rows = AggResultSupport
-				.termsResult(Collections.singletonMap("mt", multiTermsAggregate(Collections.singletonList(bucket))));
-		
-		assertThat(rows).hasSize(1);
-		assertThat(rows.get(0).get("avg_price")).isEqualTo(1999.0);
-	}
 	
-	@Test
-	public void testTermsResultParsesBothStringTermsAndMultiTerms() {
-		Aggregate stringTerms = Aggregate.of(a -> a.sterms(s -> s.buckets(Buckets.of(bs -> bs.array(
-				Collections.singletonList(StringTermsBucket.of(b -> b.key(FieldValue.of("a")).docCount(3L))))))));
-		assertThat(stringTerms.isSterms()).isTrue();
-		
-		Map<String, Aggregate> aggregations = new LinkedHashMap<>();
-		aggregations.put("t1", stringTerms);
-		aggregations.put("t2", multiTermsAggregate(Arrays.asList(jiangsuShoujiBucket(7L), jiangsuShoujiBucket(4L))));
-		
-		List<Map<String, Object>> rows = AggResultSupport.termsResult(aggregations);
-		// 两类桶都要被解析出来: 修复前 multi_terms 落到无人处理的分支, 只剩 1 行
-		assertThat(rows).hasSize(3);
-	}
 	
-	@Test
-	public void testSingleAggregateTermsResultAlsoParsesMultiTerms() {
-		Aggregate aggregate = multiTermsAggregate(Collections.singletonList(jiangsuShoujiBucket(9L)));
-		List<Map<String, Object>> rows = AggResultSupport.termsResult(aggregate);
-		assertThat(rows).hasSize(1);
-		assertThat(rows.get(0).get("doc_count")).isEqualTo(9L);
-	}
 	
-	@Test
-	public void testMultiTermsAggregateTypeIsUsable() {
-		// 守卫: StringTermsAggregate 这类已有分支不受影响
-		StringTermsAggregate st = StringTermsAggregate.of(s -> s.buckets(Buckets.of(bs -> bs.array(
-				Collections.singletonList(StringTermsBucket.of(b -> b.key(FieldValue.of("a")).docCount(3L)))))));
-		assertThat(st.buckets().isArray()).isTrue();
-	}
 }

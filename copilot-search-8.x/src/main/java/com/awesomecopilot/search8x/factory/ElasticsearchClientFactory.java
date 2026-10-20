@@ -11,6 +11,7 @@ import org.apache.http.HttpHost;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.UsernamePasswordCredentials;
 import org.apache.http.client.CredentialsProvider;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.nio.client.HttpAsyncClientBuilder;
 import org.elasticsearch.client.RestClient;
@@ -18,8 +19,10 @@ import org.elasticsearch.client.RestClientBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -41,8 +44,24 @@ public final class ElasticsearchClientFactory {
 	private static final String USERNAME_KEY = CONFIG_PREFIX + ".username";
 	private static final String PASSWORD_KEY = CONFIG_PREFIX + ".password";
 
+	// P0-6 修复：超时与连接池可配置入口
+	// 默认值与 elasticsearch-rest-client 8.19.14 RestClientBuilder.java:51-54 保持一致
+	private static final String CONNECT_TIMEOUT_KEY = CONFIG_PREFIX + ".rest.connect-timeout";
+	private static final String SOCKET_TIMEOUT_KEY = CONFIG_PREFIX + ".rest.socket-timeout";
+	private static final String CONNECTION_REQUEST_TIMEOUT_KEY = CONFIG_PREFIX + ".rest.connection-request-timeout";
+	private static final String MAX_CONN_TOTAL_KEY = CONFIG_PREFIX + ".rest.max-conn-total";
+	private static final String MAX_CONN_PER_ROUTE_KEY = CONFIG_PREFIX + ".rest.max-conn-per-route";
+
+	// 默认值（与 ES RestClientBuilder 原生默认一致）
+	private static final int DEFAULT_CONNECT_TIMEOUT_MS = 1000;
+	private static final int DEFAULT_SOCKET_TIMEOUT_MS = 30000;
+	private static final int DEFAULT_CONNECTION_REQUEST_TIMEOUT_MS = 500;
+	private static final int DEFAULT_MAX_CONN_TOTAL = 30;
+	private static final int DEFAULT_MAX_CONN_PER_ROUTE = 10;
+
 	private static volatile ElasticsearchClient sharedQueryClient;
 	private static volatile RestClient sharedRestClient;
+	private static final AtomicBoolean SHUTDOWN_HOOK_REGISTERED = new AtomicBoolean(false);
 
 	private ElasticsearchClientFactory() {
 	}
@@ -78,7 +97,17 @@ public final class ElasticsearchClientFactory {
 			String username = getConfigValue(USERNAME_KEY, "");
 			String password = getConfigValue(PASSWORD_KEY, "");
 
-			log.info("初始化 ES 8.x 客户端, hosts={}, username={}", hostsStr, username);
+			// P0-6 修复：读取超时与连接池配置
+			int connectTimeoutMs = getIntConfigValue(CONNECT_TIMEOUT_KEY, DEFAULT_CONNECT_TIMEOUT_MS);
+			int socketTimeoutMs = getIntConfigValue(SOCKET_TIMEOUT_KEY, DEFAULT_SOCKET_TIMEOUT_MS);
+			int connectionRequestTimeoutMs = getIntConfigValue(CONNECTION_REQUEST_TIMEOUT_KEY, DEFAULT_CONNECTION_REQUEST_TIMEOUT_MS);
+			int maxConnTotal = getIntConfigValue(MAX_CONN_TOTAL_KEY, DEFAULT_MAX_CONN_TOTAL);
+			int maxConnPerRoute = getIntConfigValue(MAX_CONN_PER_ROUTE_KEY, DEFAULT_MAX_CONN_PER_ROUTE);
+
+			log.info("初始化 ES 8.x 客户端, hosts={}, username={}, connectTimeout={}ms, socketTimeout={}ms, " +
+					"connectionRequestTimeout={}ms, maxConnTotal={}, maxConnPerRoute={}",
+					hostsStr, username, connectTimeoutMs, socketTimeoutMs,
+					connectionRequestTimeoutMs, maxConnTotal, maxConnPerRoute);
 
 			// 2. 解析 HTTP Hosts
 			List<HttpHost> httpHosts = parseHosts(hostsStr);
@@ -86,27 +115,43 @@ public final class ElasticsearchClientFactory {
 			// 3. 创建 RestClient
 			RestClientBuilder builder = RestClient.builder(httpHosts.toArray(new HttpHost[0]));
 
-			// 4. 配置认证(如果需要)
-			if (username != null && !username.trim().isEmpty()) {
-				final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
-				credentialsProvider.setCredentials(AuthScope.ANY,
-						new UsernamePasswordCredentials(username, password));
+			// 4. P0-6 修复：配置超时（setRequestConfigCallback）
+			builder.setRequestConfigCallback((RequestConfig.Builder requestConfig) -> {
+				requestConfig.setConnectTimeout(connectTimeoutMs);
+				requestConfig.setSocketTimeout(socketTimeoutMs);
+				requestConfig.setConnectionRequestTimeout(connectionRequestTimeoutMs);
+				return requestConfig;
+			});
 
-				builder.setHttpClientConfigCallback(httpClientBuilder ->
-						httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider)
-				);
-			}
+			// 5. P0-6 修复：配置认证 + 连接池（setHttpClientConfigCallback）
+			builder.setHttpClientConfigCallback((HttpAsyncClientBuilder httpClientBuilder) -> {
+				// 连接池配置
+				httpClientBuilder.setMaxConnTotal(maxConnTotal);
+				httpClientBuilder.setMaxConnPerRoute(maxConnPerRoute);
+
+				// 认证配置
+				if (username != null && !username.trim().isEmpty()) {
+					final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+					credentialsProvider.setCredentials(AuthScope.ANY,
+							new UsernamePasswordCredentials(username, password));
+					httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
+				}
+				return httpClientBuilder;
+			});
 
 			sharedRestClient = builder.build();
 
-			// 5. 创建 ES 8.x Transport
+			// 6. 注册 JVM 关闭钩子，确保连接池被释放
+			registerShutdownHook();
+
+			// 7. 创建 ES 8.x Transport
 			ObjectMapper mapper = ObjectMapperFactory.createOrFromBeanFactory();
 			RestClientTransport transport = new RestClientTransport(
 					sharedRestClient,
 					new JacksonJsonpMapper(mapper)
 			);
 
-			// 6. 创建 ElasticsearchClient
+			// 8. 创建 ElasticsearchClient
 			ElasticsearchClient client = new ElasticsearchClient(transport);
 
 			log.info("ES 8.x 客户端初始化成功");
@@ -119,6 +164,45 @@ public final class ElasticsearchClientFactory {
 	}
 
 	/**
+	 * 关闭底层 RestClient，释放连接池与 IO 线程。
+	 * <p>
+	 * 调用后 {@link #createQueryClient()} 会重新初始化客户端（下次调用时）。
+	 * 生产环境通常不需要主动调用——JVM 关闭钩子会自动执行；
+	 * 但在测试、热重载或需要切换集群的场景下可以显式调用。
+	 */
+	public static synchronized void close() {
+		if (sharedRestClient != null) {
+			try {
+				sharedRestClient.close();
+				log.info("ES RestClient 已关闭");
+			} catch (IOException e) {
+				log.warn("关闭 ES RestClient 时出现异常", e);
+			}
+			sharedRestClient = null;
+			sharedQueryClient = null;
+		}
+	}
+
+	/**
+	 * 注册 JVM 关闭钩子，保证进程退出时连接池被释放、IO 线程被回收。
+	 * 只注册一次（幂等）。
+	 */
+	private static void registerShutdownHook() {
+		if (SHUTDOWN_HOOK_REGISTERED.compareAndSet(false, true)) {
+			Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+				if (sharedRestClient != null) {
+					try {
+						sharedRestClient.close();
+						log.info("JVM 关闭钩子：ES RestClient 已关闭");
+					} catch (IOException e) {
+						log.warn("JVM 关闭钩子：关闭 ES RestClient 异常", e);
+					}
+				}
+			}, "es-rest-client-shutdown-hook"));
+		}
+	}
+
+	/**
 	 * 聚合等模块暂用的 HLRC（7.17.x REST 适配）。
 	 * TODO: Migrate to ES 8.x Java Client API
 	 */
@@ -127,11 +211,36 @@ public final class ElasticsearchClientFactory {
 	}
 
 	/**
+	 * 读取整数型配置值。读取顺序与 {@link #getConfigValue} 一致：
+	 * Spring Environment → 系统属性 → 环境变量 → 本地配置文件 → 硬默认值。
+	 * 配置值为空、非数字或 ≤ 0 时回落硬默认值。
+	 */
+	private static int getIntConfigValue(String key, int defaultValue) {
+		String strValue = getConfigValue(key, null);
+		if (strValue == null || strValue.trim().isEmpty()) {
+			return defaultValue;
+		}
+		try {
+			int value = Integer.parseInt(strValue.trim());
+			if (value <= 0) {
+				log.warn("配置项 {} = {} 无效（须为正整数），使用默认值 {}", key, strValue, defaultValue);
+				return defaultValue;
+			}
+			return value;
+		} catch (NumberFormatException e) {
+			log.warn("配置项 {} = {} 不是合法整数，使用默认值 {}", key, strValue, defaultValue);
+			return defaultValue;
+		}
+	}
+
+	/**
 	 * 获取配置值,按优先级读取:
 	 * 1. Spring Environment (支持 Nacos)
 	 * 2. 系统属性
 	 * 3. 环境变量(将.转换为_并转大写)
 	 * 4. 本地配置文件
+	 *
+	 * @param defaultValue 默认值，传 null 表示无默认
 	 */
 	private static String getConfigValue(String key, String defaultValue) {
 		// 1. 尝试 Spring Environment (如果存在)

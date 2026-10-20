@@ -4,8 +4,6 @@ import co.elastic.clients.elasticsearch._types.aggregations.Aggregate;
 import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.aggregations.MultiTermsAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.MultiTermsBucket;
-import co.elastic.clients.elasticsearch._types.aggregations.StringTermsAggregate;
-import co.elastic.clients.elasticsearch._types.aggregations.LongTermsAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.RangeAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.HistogramAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.DateHistogramAggregate;
@@ -19,11 +17,23 @@ import co.elastic.clients.elasticsearch._types.aggregations.ExtendedStatsAggrega
 import co.elastic.clients.elasticsearch._types.aggregations.CardinalityAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.ValueCountAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.Buckets;
+import co.elastic.clients.elasticsearch._types.aggregations.CompositeBucket;
+import co.elastic.clients.elasticsearch._types.aggregations.DoubleTermsBucket;
+import co.elastic.clients.elasticsearch._types.aggregations.LongRareTermsBucket;
+import co.elastic.clients.elasticsearch._types.aggregations.LongTermsBucket;
+import co.elastic.clients.elasticsearch._types.aggregations.SignificantLongTermsBucket;
+import co.elastic.clients.elasticsearch._types.aggregations.SignificantStringTermsBucket;
+import co.elastic.clients.elasticsearch._types.aggregations.StringRareTermsBucket;
+import co.elastic.clients.elasticsearch._types.aggregations.TopHitsAggregate;
+import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.elasticsearch.core.search.HitsMetadata;
+import co.elastic.clients.json.JsonData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -50,9 +60,10 @@ public final class AggResultSupport {
 	 * @param aggregations ES 8.x 聚合 Map (name -> Aggregate)
 	 * @return 聚合结果列表，每个元素是一个桶的统计信息
 	 */
+	@SuppressWarnings("unchecked")
 	public static <T> List<Map<String, T>> termsResult(Map<String, Aggregate> aggregations) {
 		List<Map<String, T>> aggResults = new ArrayList<>();
-		
+
 		if (aggregations == null || aggregations.isEmpty()) {
 			return aggResults;
 		}
@@ -60,82 +71,22 @@ public final class AggResultSupport {
 		for (Map.Entry<String, Aggregate> entry : aggregations.entrySet()) {
 			String aggName = entry.getKey();
 			Aggregate aggregate = entry.getValue();
-			
-			if (aggregate.isMultiTerms()) {
-				aggResults.addAll(multiTermsRows(aggregate.multiTerms()));
+			if (aggregate == null) {
 				continue;
 			}
 
-			// 处理 Nested 聚合: 自动解包进入内部查找 Terms 聚合
+			// Nested 聚合自动解包, 继续往里找桶
 			if (aggregate.isNested()) {
 				var nestedAgg = aggregate.nested();
 				if (nestedAgg.aggregations() != null && !nestedAgg.aggregations().isEmpty()) {
-					List<Map<String, T>> innerResult = termsResult(nestedAgg.aggregations());
-					aggResults.addAll(innerResult);
+					aggResults.addAll(termsResult(nestedAgg.aggregations()));
 				}
 				continue;
 			}
-			
-			// 处理 StringTerms 聚合
-			if (aggregate.isSterms()) {
-				StringTermsAggregate stringTerms = aggregate.sterms();
-				Buckets buckets = stringTerms.buckets();
-						
-				if (buckets.isArray()) {
-					List<?> bucketList = buckets.array();
-					for (Object obj : bucketList) {
-						var bucket = (StringTermsBucket) obj;
-						Map<String, T> result = new HashMap<>();
-						String key = bucket.key().stringValue();
-						long docCount = bucket.docCount();
-						
-						log.debug("Terms Bucket [{}]: Key={}, DocCount={}", aggName, key, docCount);
-						// 使用与 DSL 对齐的格式: key 和 doc_count 作为独立字段
-						result.put("key", (T) key);
-						result.put("doc_count", (T) Long.valueOf(docCount));
-						
-						// 处理子聚合，直接平铺到顶层（与 DSL 输出格式对齐）
-						if (bucket.aggregations() != null && !bucket.aggregations().isEmpty()) {
-							Map<String, Object> subAggResults = parseSubAggregations(bucket.aggregations());
-							for (Map.Entry<String, Object> subEntry : subAggResults.entrySet()) {
-								result.put(subEntry.getKey(), (T) subEntry.getValue());
-							}
-						}
-						
-						aggResults.add(result);
-					}
-				}
-			}
-			// 处理 LongTerms 聚合
-			else if (aggregate.isLterms()) {
-				LongTermsAggregate longTerms = aggregate.lterms();
-				Buckets buckets = longTerms.buckets();
-						
-				if (buckets.isArray()) {
-					List<?> bucketList = buckets.array();
-					for (Object obj : bucketList) {
-						var bucket = (co.elastic.clients.elasticsearch._types.aggregations.LongTermsBucket) obj;
-						Map<String, T> result = new HashMap<>();
-						// LongTermsBucket.key() 返回 long 类型
-						String key = String.valueOf(bucket.key());
-						long docCount = bucket.docCount();
-						
-						log.debug("Terms Bucket [{}]: Key={}, DocCount={}", aggName, key, docCount);
-						// 使用与 DSL 对齐的格式: key 和 doc_count 作为独立字段
-						result.put("key", (T) key);
-						result.put("doc_count", (T) Long.valueOf(docCount));
-						
-						// 处理子聚合，直接平铺到顶层（与 DSL 输出格式对齐）
-						if (bucket.aggregations() != null && !bucket.aggregations().isEmpty()) {
-							Map<String, Object> subAggResults = parseSubAggregations(bucket.aggregations());
-							for (Map.Entry<String, Object> subEntry : subAggResults.entrySet()) {
-								result.put(subEntry.getKey(), (T) subEntry.getValue());
-							}
-						}
-						
-						aggResults.add(result);
-					}
-				}
+
+			// 其余桶类结果统一按 kind 分派解析
+			for (Map<String, Object> row : rowsFor(aggName, aggregate)) {
+				aggResults.add((Map<String, T>) (Map<String, ?>) row);
 			}
 		}
 
@@ -148,81 +99,12 @@ public final class AggResultSupport {
 	 * @param aggregate ES 8.x 聚合对象
 	 * @return 聚合结果列表
 	 */
+	@SuppressWarnings("unchecked")
 	public static <T> List<Map<String, T>> termsResult(Aggregate aggregate) {
 		List<Map<String, T>> aggResults = new ArrayList<>();
-		
-		if (aggregate == null) {
-			return aggResults;
+		for (Map<String, Object> row : rowsFor("terms", aggregate)) {
+			aggResults.add((Map<String, T>) (Map<String, ?>) row);
 		}
-
-		// multi_terms 单独走一条解析分支, 它的 key 是数组而不是单值
-		if (aggregate.isMultiTerms()) {
-			return multiTermsRows(aggregate.multiTerms());
-		}
-
-		// 处理 StringTerms 聚合
-		if (aggregate.isSterms()) {
-			StringTermsAggregate stringTerms = aggregate.sterms();
-			Buckets buckets = stringTerms.buckets();
-						
-			if (buckets.isArray()) {
-				List<?> bucketList = buckets.array();
-				for (Object obj : bucketList) {
-					// ES 8.x StringTermsBucket 的 key() 返回 FieldValue，需要转换为字符串
-					var bucket = (StringTermsBucket) obj;
-					Map<String, T> result = new HashMap<>();
-					String key = bucket.key().stringValue();
-					long docCount = bucket.docCount();
-					
-					log.debug("Terms Bucket: Key={}, DocCount={}", key, docCount);
-					// 使用与 DSL 对齐的格式: key 和 doc_count 作为独立字段
-					result.put("key", (T) key);
-					result.put("doc_count", (T) Long.valueOf(docCount));
-					
-					// 处理子聚合，直接平铺到顶层（与 DSL 输出格式对齐）
-					if (bucket.aggregations() != null && !bucket.aggregations().isEmpty()) {
-						Map<String, Object> subAggResults = parseSubAggregations(bucket.aggregations());
-						for (Map.Entry<String, Object> subEntry : subAggResults.entrySet()) {
-							result.put(subEntry.getKey(), (T) subEntry.getValue());
-						}
-					}
-					
-					aggResults.add(result);
-				}
-			}
-		}
-		// 处理 LongTerms 聚合
-		else if (aggregate.isLterms()) {
-			LongTermsAggregate longTerms = aggregate.lterms();
-			Buckets buckets = longTerms.buckets();
-						
-			if (buckets.isArray()) {
-				List<?> bucketList = longTerms.buckets().array();
-				for (Object obj : bucketList) {
-					var bucket = (co.elastic.clients.elasticsearch._types.aggregations.LongTermsBucket) obj;
-					Map<String, T> result = new HashMap<>();
-					// LongTermsBucket.key() 返回 long 类型
-					String key = String.valueOf(bucket.key());
-					long docCount = bucket.docCount();
-					
-					log.debug("Terms Bucket: Key={}, DocCount={}", key, docCount);
-					// 使用与 DSL 对齐的格式: key 和 doc_count 作为独立字段
-					result.put("key", (T) key);
-					result.put("doc_count", (T) Long.valueOf(docCount));
-					
-					// 处理子聚合，直接平铺到顶层（与 DSL 输出格式对齐）
-					if (bucket.aggregations() != null && !bucket.aggregations().isEmpty()) {
-						Map<String, Object> subAggResults = parseSubAggregations(bucket.aggregations());
-						for (Map.Entry<String, Object> subEntry : subAggResults.entrySet()) {
-							result.put(subEntry.getKey(), (T) subEntry.getValue());
-						}
-					}
-					
-					aggResults.add(result);
-				}
-			}
-		}
-
 		return aggResults;
 	}
 
@@ -249,12 +131,7 @@ public final class AggResultSupport {
 		
 		// 处理 Range 聚合
 		if (aggregate.isRange()) {
-			RangeAggregate rangeAggregate = aggregate.range();
-			List<?> buckets = rangeAggregate.buckets().array();
-			
-			for (Object obj : buckets) {
-				var bucket = (co.elastic.clients.elasticsearch._types.aggregations.RangeBucket) obj;
-				
+			for (co.elastic.clients.elasticsearch._types.aggregations.RangeBucket bucket : bucketsOf(aggregate.range().buckets())) {
 				// 获取范围的 key（如果有）
 				String key = bucket.key();
 				if (key == null || key.isEmpty()) {
@@ -273,12 +150,13 @@ public final class AggResultSupport {
 				}
 				
 				long docCount = bucket.docCount();
-				log.debug("Range Bucket [{}]: Key={}, From={}, To={}, DocCount={}", 
+				log.debug("Range Bucket [{}]: Key={}, From={}, To={}, DocCount={}",
 						aggName, key, bucket.from(), bucket.to(), docCount);
 				result.put(key, (T) Long.valueOf(docCount));
 			}
 		} else {
-			log.warn("Aggregation [{}] is not a Range aggregation, type: {}", aggName, aggregate._kind());
+			throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
+					+ "] 不是 range, 无法按 range 解析");
 		}
 		
 		return result;
@@ -307,12 +185,7 @@ public final class AggResultSupport {
 		
 		// 处理 Histogram 聚合
 		if (aggregate.isHistogram()) {
-			HistogramAggregate histogramAggregate = aggregate.histogram();
-			List<?> buckets = histogramAggregate.buckets().array();
-			
-			for (Object obj : buckets) {
-				var bucket = (co.elastic.clients.elasticsearch._types.aggregations.HistogramBucket) obj;
-				
+			for (co.elastic.clients.elasticsearch._types.aggregations.HistogramBucket bucket : bucketsOf(aggregate.histogram().buckets())) {
 				// Histogram bucket 的 key 是 double 类型
 				Double key = bucket.key();
 				long docCount = bucket.docCount();
@@ -322,7 +195,8 @@ public final class AggResultSupport {
 				result.put(String.valueOf(key), (T) Long.valueOf(docCount));
 			}
 		} else {
-			log.warn("Aggregation [{}] is not a Histogram aggregation, type: {}", aggName, aggregate._kind());
+			throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
+					+ "] 不是 histogram, 无法按 histogram 解析");
 		}
 		
 		return result;
@@ -351,13 +225,8 @@ public final class AggResultSupport {
 		
 		// 处理 Date Histogram 聚合
 		if (aggregate.isDateHistogram()) {
-			DateHistogramAggregate dateHistogramAggregate = aggregate.dateHistogram();
-			List<?> buckets = dateHistogramAggregate.buckets().array();
-			
-			for (Object obj : buckets) {
-				var bucket = (co.elastic.clients.elasticsearch._types.aggregations.DateHistogramBucket) obj;
-				
-				// Date Histogram bucket 的 key 是 long 类型的时间戳（毫秒）
+			for (co.elastic.clients.elasticsearch._types.aggregations.DateHistogramBucket bucket : bucketsOf(aggregate.dateHistogram().buckets())) {
+				// 这里按 epoch 毫秒给 key; 请求里的 format 结果只在 key_as_string 里, 当前没有透出
 				Long timestamp = bucket.key();
 				long docCount = bucket.docCount();
 				
@@ -366,7 +235,8 @@ public final class AggResultSupport {
 				result.put(String.valueOf(timestamp), (T) Long.valueOf(docCount));
 			}
 		} else {
-			log.warn("Aggregation [{}] is not a Date Histogram aggregation, type: {}", aggName, aggregate._kind());
+			throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
+					+ "] 不是 date_histogram, 无法按 dateHistogram 解析");
 		}
 		
 		return result;
@@ -726,10 +596,11 @@ public final class AggResultSupport {
 				result.put(aggName, (T) minResult(aggregations, aggName));
 			} else if (aggregate.isMax()) {
 				result.put(aggName, (T) maxResult(aggregations, aggName));
-			} else if (aggregate.isSterms() || aggregate.isLterms()) {
+			} else if (isBucketKind(aggregate)) {
 				result.put(aggName, (T) termsResult(aggregate));
 			} else {
-				log.warn("Unsupported aggregation type [{}] in composite result", aggregate._kind());
+				throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
+						+ "] 解析层还没有分支, 已支持的桶类型: " + SUPPORTED_BUCKET_KINDS);
 			}
 		}
 		
@@ -776,8 +647,8 @@ public final class AggResultSupport {
 				result.put(aggName, minResult(subAggregations, aggName));
 			} else if (aggregate.isMax()) {
 				result.put(aggName, maxResult(subAggregations, aggName));
-			} else if (aggregate.isSterms() || aggregate.isLterms()) {
-				result.put(aggName, termsResult(aggregate));
+			} else if (isBucketKind(aggregate)) {
+				result.put(aggName, rowsFor(aggName, aggregate));
 			} else if (aggregate.isRange()) {
 				result.put(aggName, rangeResult(subAggregations, aggName));
 			} else if (aggregate.isHistogram()) {
@@ -785,11 +656,10 @@ public final class AggResultSupport {
 			} else if (aggregate.isDateHistogram()) {
 				result.put(aggName, dateHistogramResult(subAggregations, aggName));
 			} else if (aggregate.isTopHits()) {
-				// TopHits 需要特殊处理，返回原始文档
-				log.debug("TopHits aggregation [{}] found, needs special handling", aggName);
-				result.put(aggName, "TopHits aggregation (not yet fully parsed)");
+				result.put(aggName, topHitsRows(aggregate.topHits()));
 			} else {
-				log.warn("Unsupported sub-aggregation type [{}] in composite result", aggregate._kind());
+				throw new UnsupportedOperationException("子聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
+						+ "] 解析层还没有分支, 已支持的桶类型: " + SUPPORTED_BUCKET_KINDS);
 			}
 		}
 		
@@ -853,23 +723,8 @@ public final class AggResultSupport {
 				continue;
 			}
 			
-			// 处理 StringTerms 聚合
-			if (aggregate.isSterms()) {
-				StringTermsAggregate stringTerms = aggregate.sterms();
-				Buckets buckets = stringTerms.buckets();
-				
-				if (buckets.isArray()) {
-					return buckets.array().size();
-				}
-			}
-			// 处理 LongTerms 聚合
-			else if (aggregate.isLterms()) {
-				LongTermsAggregate longTerms = aggregate.lterms();
-				Buckets buckets = longTerms.buckets();
-				
-				if (buckets.isArray()) {
-					return buckets.array().size();
-				}
+			if (isBucketKind(aggregate)) {
+				return rowsFor(entry.getKey(), aggregate).size();
 			}
 		}
 		
@@ -907,4 +762,155 @@ public final class AggResultSupport {
 		}
 		return rows;
 	}
+	/**
+	 * 解析层已支持的桶类结果类型。名单之外的 kind 一律抛异常点名,
+	 * 不再像之前那样返回空集合让调用方以为"没有数据"
+	 */
+	private static final java.util.EnumSet<Aggregate.Kind> SUPPORTED_BUCKET_KINDS = java.util.EnumSet.of(
+			Aggregate.Kind.Sterms, Aggregate.Kind.Lterms, Aggregate.Kind.Dterms, Aggregate.Kind.MultiTerms,
+			Aggregate.Kind.Composite, Aggregate.Kind.Sigsterms, Aggregate.Kind.Siglterms,
+			Aggregate.Kind.Srareterms, Aggregate.Kind.Lrareterms);
+
+	private static boolean isBucketKind(Aggregate aggregate) {
+		return aggregate != null && SUPPORTED_BUCKET_KINDS.contains(aggregate._kind());
+	}
+
+	/**
+	 * 按结果类型把桶解析成行: key、doc_count, 子聚合平铺到同一行
+	 */
+	private static List<Map<String, Object>> rowsFor(String aggName, Aggregate aggregate) {
+		List<Map<String, Object>> rows = new ArrayList<>();
+		if (aggregate == null) {
+			return rows;
+		}
+		switch (aggregate._kind()) {
+			case Sterms:
+				for (StringTermsBucket bucket : bucketsOf(aggregate.sterms().buckets())) {
+					rows.add(bucketRow(bucket.key().stringValue(), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			case Lterms:
+				for (LongTermsBucket bucket : bucketsOf(aggregate.lterms().buckets())) {
+					rows.add(bucketRow(String.valueOf(bucket.key()), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			case Dterms:
+				for (DoubleTermsBucket bucket : bucketsOf(aggregate.dterms().buckets())) {
+					rows.add(bucketRow(String.valueOf(bucket.key()), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			case Sigsterms:
+				for (SignificantStringTermsBucket bucket : bucketsOf(aggregate.sigsterms().buckets())) {
+					rows.add(bucketRow(bucket.key(), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			case Siglterms:
+				for (SignificantLongTermsBucket bucket : bucketsOf(aggregate.siglterms().buckets())) {
+					rows.add(bucketRow(String.valueOf(bucket.key()), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			case Srareterms:
+				for (StringRareTermsBucket bucket : bucketsOf(aggregate.srareterms().buckets())) {
+					rows.add(bucketRow(bucket.key(), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			case Lrareterms:
+				for (LongRareTermsBucket bucket : bucketsOf(aggregate.lrareterms().buckets())) {
+					rows.add(bucketRow(String.valueOf(bucket.key()), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			case MultiTerms:
+				return multiTermsRows(aggregate.multiTerms());
+			case Composite:
+				for (CompositeBucket bucket : bucketsOf(aggregate.composite().buckets())) {
+					rows.add(bucketRow(compositeKey(bucket.key()), bucket.docCount(), bucket.aggregations()));
+				}
+				return rows;
+			default:
+				throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
+						+ "] 解析层还没有分支, 已支持的桶类型: " + SUPPORTED_BUCKET_KINDS);
+		}
+	}
+
+	/**
+	 * 桶有两种形态(array 与 keyed), 只认 array 会让 keyed 结果解析成空列表
+	 */
+	private static <B> List<B> bucketsOf(Buckets<B> buckets) {
+		if (buckets == null) {
+			return new ArrayList<>();
+		}
+		if (buckets.isArray()) {
+			return buckets.array();
+		}
+		return new ArrayList<>(buckets.keyed().values());
+	}
+
+	private static Map<String, Object> bucketRow(Object key, long docCount, Map<String, Aggregate> subAggregations) {
+		Map<String, Object> row = new LinkedHashMap<>();
+		row.put("key", key);
+		row.put("doc_count", docCount);
+		if (subAggregations != null && !subAggregations.isEmpty()) {
+			row.putAll(parseSubAggregations(subAggregations));
+		}
+		return row;
+	}
+
+	/**
+	 * composite 的 key 是「源字段名 -> 值」: 单源字段直接给值, 多源字段给一个 Map
+	 */
+	private static Object compositeKey(Map<String, FieldValue> key) {
+		if (key == null || key.isEmpty()) {
+			return null;
+		}
+		if (key.size() == 1) {
+			return fieldToString(key.values().iterator().next());
+		}
+		Map<String, Object> parts = new LinkedHashMap<>();
+		for (Map.Entry<String, FieldValue> entry : key.entrySet()) {
+			parts.put(entry.getKey(), fieldToString(entry.getValue()));
+		}
+		return parts;
+	}
+
+	private static String fieldToString(FieldValue value) {
+		if (value == null) {
+			return null;
+		}
+		return value.isString() ? value.stringValue() : String.valueOf(value._get());
+	}
+
+	/**
+	 * top_hits 还原成真实命中文档: _index/_id 必有, _score/_source/sort 有则写
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> topHitsRows(TopHitsAggregate topHits) {
+		List<Map<String, Object>> rows = new ArrayList<>();
+		HitsMetadata<JsonData> hits = topHits == null ? null : topHits.hits();
+		if (hits == null || hits.hits() == null) {
+			return rows;
+		}
+		for (Hit<JsonData> hit : hits.hits()) {
+			Map<String, Object> row = new LinkedHashMap<>();
+			row.put("_index", hit.index());
+			row.put("_id", hit.id());
+			if (hit.score() != null) {
+				row.put("_score", hit.score());
+			}
+			JsonData source = hit.source();
+			if (source != null) {
+				Map<String, Object> asMap = (Map<String, Object>) source.to(Map.class);
+				row.put("_source", asMap);
+			}
+			if (hit.sort() != null && !hit.sort().isEmpty()) {
+				List<Object> sortValues = new ArrayList<>();
+				for (FieldValue value : hit.sort()) {
+					sortValues.add(value == null ? null : value._get());
+				}
+				row.put("sort", sortValues);
+			}
+			rows.add(row);
+		}
+		return rows;
+	}
+
 }
