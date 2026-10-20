@@ -59,6 +59,20 @@ public abstract class AbstractAggregationBuilder {
 	protected ElasticCompositeAggregationBuilder compositeAggregationBuilder;
 	
 	protected BaseQueryBuilder baseQueryBuilder;
+
+	/**
+	 * P1-1 修复：控制 track_total_hits 行为。
+	 * <p>
+	 * ES 8.x 默认 track_total_hits=10000（不是 true！），超出部分返回 relation="gte"。
+	 * 聚合请求通常不需要精确总数，默认为 null（不下发，跟 ES 默认走）。
+	 * 调用方可通过 {@link #trackTotalHits(boolean)} 或 {@link #trackTotalHits(long)} 显式设置。
+	 */
+	protected Boolean trackTotalHits;
+
+	/**
+	 * track_total_hits 的 long 形式（计数上限阈值）。与 trackTotalHits(Boolean) 互斥。
+	 */
+	protected Long trackTotalHitsThreshold;
 	
 	/**
 	 * 添加的子聚合
@@ -137,8 +151,42 @@ public abstract class AbstractAggregationBuilder {
 				requestBuilder.query((co.elastic.clients.elasticsearch._types.query_dsl.Query) query);
 			}
 		}
-		//ES 8.x 默认track_total_hits为true, 不再需要手动设置
+		// P1-1 修复：下发 track_total_hits（聚合路径默认不下发，跟 ES 默认走；调用方可显式设置）
+		if (trackTotalHitsThreshold != null) {
+			final long threshold = trackTotalHitsThreshold;
+			requestBuilder.trackTotalHits(t -> t.count((int) Math.min(threshold, Integer.MAX_VALUE)));
+		} else if (trackTotalHits != null) {
+			final boolean enabled = trackTotalHits;
+			requestBuilder.trackTotalHits(t -> t.enabled(enabled));
+		}
 		return requestBuilder;
+	}
+
+	/**
+	 * P1-1 修复：设置聚合请求的 track_total_hits。
+	 * <p>
+	 * ES 8.x 默认 track_total_hits=10000，超出部分返回 relation="gte"（总数只是下限）。
+	 * 聚合路径默认不下发该参数（跟 ES 默认走），调用方显式传 {@code true} 可拿到精确总数。
+	 *
+	 * @param trackTotalHits true=精确计数，false=使用 ES 默认（10000 上限）
+	 * @return this
+	 */
+	public AbstractAggregationBuilder trackTotalHits(boolean trackTotalHits) {
+		this.trackTotalHits = trackTotalHits;
+		this.trackTotalHitsThreshold = null;
+		return this;
+	}
+
+	/**
+	 * P1-1 修复：设置聚合请求的 track_total_hits 数值阈值。
+	 *
+	 * @param threshold 计数上限，超过后 ES 返回“≥ threshold”
+	 * @return this
+	 */
+	public AbstractAggregationBuilder trackTotalHits(long threshold) {
+		this.trackTotalHitsThreshold = threshold;
+		this.trackTotalHits = null;
+		return this;
 	}
 	
 	protected void addTotalHitsToThreadLocal(SearchResponse<Map> searchResponse) {

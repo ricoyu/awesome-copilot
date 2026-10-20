@@ -37,6 +37,46 @@ cluster.name=es8-application
 
 注意：8.x 只走 REST（9200），不再需要 9300 transport 地址；静态工厂不在 Spring 容器内，想用 Nacos 配置必须显式 `registerContext`，否则读不到。
 
+## 超时与连接池配置
+
+以下配置项均可选，未设置时使用与 ES `RestClientBuilder` 8.19.14 原生一致的硬默认值。非法值（非数字、零、负数）会打 WARN 并回落默认值。
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `elastic.rest.connect-timeout` | 1000 (ms) | TCP 连接建立超时。集群跨机房或网络不稳定时可适当放大 |
+| `elastic.rest.socket-timeout` | 30000 (ms) | 数据读取超时。大聚合、深遍历、大 bulk、reindex 等慢请求需要调大 |
+| `elastic.rest.connection-request-timeout` | 500 (ms) | 从连接池获取连接的超时。并发高且连接池不够时，排队超过此值会抛异常 |
+| `elastic.rest.max-conn-total` | 30 | 连接池总连接数上限。并发请求多于此值时会排队等待 |
+| `elastic.rest.max-conn-per-route` | 10 | 单个 ES 节点（路由）的最大连接数。单节点高并发场景需要调大 |
+
+配置示例：
+
+```properties
+elastic.rest.hosts=http://127.0.0.1:9200
+elastic.username=elastic
+elastic.password=xxx
+
+# 超时与连接池（按需调整）
+elastic.rest.connect-timeout=2000
+elastic.rest.socket-timeout=60000
+elastic.rest.connection-request-timeout=1000
+elastic.rest.max-conn-total=100
+elastic.rest.max-conn-per-route=50
+```
+
+> 生产环境建议：`socket-timeout` 至少设为最大预期请求耗时的 1.5 倍；`max-conn-per-route` 应大于等于单机并发线程数，否则排队时间会计入 `connection-request-timeout` 引发连锁超时。
+
+## 客户端生命周期
+
+`ElasticsearchClientFactory` 在首次调用 `createQueryClient()` 时初始化底层 `RestClient`，并注册 JVM 关闭钩子自动释放连接池与 IO 线程。正常情况下无需手动管理。
+
+在测试、热重载或需要切换集群的场景下，可以显式调用 `close()` 释放资源：
+
+```java
+ElasticsearchClientFactory.close();  // 幂等，重复调用无害
+// 下次调用 createQueryClient() 时会重新初始化
+```
+
 # 三 用法
 
 入口与 `copilot-search` 完全同名（改 import 到 `com.awesomecopilot.search8x.ElasticUtils` 即可），示例风格：

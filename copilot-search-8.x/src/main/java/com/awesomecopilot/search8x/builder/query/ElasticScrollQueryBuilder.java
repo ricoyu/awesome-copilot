@@ -148,27 +148,14 @@ public class ElasticScrollQueryBuilder extends BaseQueryBuilder implements AutoC
     }
 
     private <T> List<T> doInitialSearch() throws IOException {
-        // 基类约定: 外部传入的 Query 优先(与其他 builder 一致, 修前漏了这层导致
-        // queryBuilder(Query) 设的条件不参与初始查询)
-        Query query = this.externalQuery != null ? this.externalQuery : buildQuery();
+        // P1-4 修复：初始查询复用基类装配（resolveQuery + applyCommonOptions），
+        // 不再自建 SearchRequest.Builder 只放 index/query/size/source 而丢掉
+        // sort、highlight、fetchSource(false)、trackTotalHits、search_after 等能力。
+        // scroll 只在基类公共选项之上额外加 scroll(time)。
+        Query query = resolveQuery();
 
         SearchRequest.Builder requestBuilder = new SearchRequest.Builder();
-        if (indices != null && indices.length > 0) {
-            requestBuilder.index(java.util.Arrays.asList(indices));
-        }
-        if (query != null) {
-            requestBuilder.query(query);
-        }
-        if (size != null) {
-            requestBuilder.size(size);
-        }
-
-        // source filtering
-        if (includeSource != null && includeSource.length > 0) {
-            requestBuilder.source(src -> src.filter(f -> f.includes(java.util.Arrays.asList(includeSource))));
-        } else if (excludeSource != null && excludeSource.length > 0) {
-            requestBuilder.source(src -> src.filter(f -> f.excludes(java.util.Arrays.asList(excludeSource))));
-        }
+        applyCommonOptions(requestBuilder, query);
 
         final String st = this.scrollTime;
         SearchRequest request = requestBuilder.scroll(s -> s.time(st)).build();
