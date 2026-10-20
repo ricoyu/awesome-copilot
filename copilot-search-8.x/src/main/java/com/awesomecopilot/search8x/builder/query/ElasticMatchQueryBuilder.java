@@ -94,24 +94,27 @@ public class ElasticMatchQueryBuilder extends BaseQueryBuilder implements BoolMa
 
     @Override
     protected Query buildQuery() {
-        Query query;
-        if (isNotBlank(field)) {
-            query = Query.of(q -> q.match(m -> {
-                m.field(field).query(value.toString());
-                if (operator != null) {
-                    m.operator(operator);
-                }
-                if (minimumShouldMatch != null) {
-                    m.minimumShouldMatch(minimumShouldMatch.toString());
-                }
-                if (boost != 1f) {
-                    m.boost(boost);
-                }
-                return m;
-            }));
-        } else {
-            query = Query.of(q -> q.matchAll(ma -> ma));
+        // P1-6 修复：field 为空时不再退化成 match_all 全索引查询（数据面越权风险 + 慢查询），
+        // 而是直接抛异常，让调用方在栈顶就能看到参数缺失的原因。
+        if (!isNotBlank(field)) {
+            throw new IllegalStateException(
+                    "match query requires a non-blank field name. " +
+                    "Use .query(\"field\", value) before executing. " +
+                    "If you intended to match all documents, use ElasticUtils.Query.matchAllQuery() explicitly.");
         }
+        Query query = Query.of(q -> q.match(m -> {
+            m.field(field).query(value.toString());
+            if (operator != null) {
+                m.operator(operator);
+            }
+            if (minimumShouldMatch != null) {
+                m.minimumShouldMatch(minimumShouldMatch.toString());
+            }
+            if (boost != 1f) {
+                m.boost(boost);
+            }
+            return m;
+        }));
 
         if (isNotBlank(nestedPath)) {
             final Query innerQuery = query;

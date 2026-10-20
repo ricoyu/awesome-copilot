@@ -1,8 +1,13 @@
 package com.awesomecopilot.search8x.builder.agg;
 
+import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
+import co.elastic.clients.elasticsearch._types.aggregations.TermsAggregationCollectMode;
+import co.elastic.clients.elasticsearch._types.aggregations.TermsAggregationExecutionHint;
+import co.elastic.clients.elasticsearch._types.aggregations.TermsInclude;
+import co.elastic.clients.elasticsearch._types.aggregations.TermsExclude;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.util.NamedValue;
@@ -72,6 +77,38 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 	 * 要对聚合的KEY或者COUNT排序
 	 */
 	protected List<SortOrderEnum> sortOrderEnums = new ArrayList<>();
+
+	// ─────────── P1-11 修复：补齐 terms 聚合常用参数面 ───────────
+
+	/**
+	 * min_doc_count: 过滤掉文档数少于该值的桶。默认不过滤（ES 默认 1）。
+	 */
+	private Integer minDocCount;
+
+	/**
+	 * missing: 字段缺失值填充。默认不填充（缺失字段的文档不进任何桶）。
+	 */
+	private FieldValue missing;
+
+	/**
+	 * include 正则：只保留匹配的桶。
+	 */
+	private String includePattern;
+
+	/**
+	 * exclude 正则：排除匹配的桶。
+	 */
+	private String excludePattern;
+
+	/**
+	 * execution_hint: 执行策略。
+	 */
+	private TermsAggregationExecutionHint executionHint;
+
+	/**
+	 * collect_mode: 收集模式。
+	 */
+	private TermsAggregationCollectMode collectMode;
 	
 	private ElasticTermsAggregationBuilder(String[] indices) {
 		this.indices = indices;
@@ -154,6 +191,98 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 		this.fetchTotalHits = fetchTotalHits;
 		return this;
 	}
+
+	// ─────────── P1-11 修复：补齐 terms 聚合常用参数入口 ───────────
+
+	/**
+	 * min_doc_count: 过滤掉文档数少于该值的桶。
+	 * <p>
+	 * 设 0 可返回空桶（与 date_histogram 的 minDocCount 语义一致）。
+	 *
+	 * @param minDocCount 最小文档数
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder minDocCount(int minDocCount) {
+		this.minDocCount = minDocCount;
+		return this;
+	}
+
+	/**
+	 * missing: 字段缺失时用什么值填充。默认不填充（缺失字段的文档不进任何桶）。
+	 *
+	 * @param missing 缺失值（用 FieldValue.of(...) 构造）
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder missing(FieldValue missing) {
+		this.missing = missing;
+		return this;
+	}
+
+	/**
+	 * missing: 字符串缺失值快捷入口。
+	 *
+	 * @param missing 缺失字符串
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder missing(String missing) {
+		this.missing = FieldValue.of(missing);
+		return this;
+	}
+
+	/**
+	 * missing: 数值缺失值快捷入口。
+	 *
+	 * @param missing 缺失数值
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder missing(long missing) {
+		this.missing = FieldValue.of(missing);
+		return this;
+	}
+
+	/**
+	 * include 正则：只保留匹配的桶。
+	 *
+	 * @param pattern 正则表达式
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder include(String pattern) {
+		this.includePattern = pattern;
+		return this;
+	}
+
+	/**
+	 * exclude 正则：排除匹配的桶。
+	 *
+	 * @param pattern 正则表达式
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder exclude(String pattern) {
+		this.excludePattern = pattern;
+		return this;
+	}
+
+	/**
+	 * execution_hint: 执行策略。
+	 *
+	 * @param hint 执行策略枚举
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder executionHint(TermsAggregationExecutionHint hint) {
+		this.executionHint = hint;
+		return this;
+	}
+
+	/**
+	 * collect_mode: 收集模式。
+	 *
+	 * @param mode 收集模式枚举
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder collectMode(TermsAggregationCollectMode mode) {
+		this.collectMode = mode;
+		return this;
+	}
 	
 	@Override
 	public Aggregation build() {
@@ -171,6 +300,27 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 					List<NamedValue<SortOrder>> order =
 							sortOrderEnums.stream().map(SortOrderEnum::toBucketOrder).collect(Collectors.toList());
 					t.order(order);
+				}
+				// P1-11 修复：下发新增的 terms 参数
+				if (minDocCount != null) {
+					t.minDocCount(minDocCount);
+				}
+				if (missing != null) {
+					t.missing(missing);
+				}
+				if (includePattern != null) {
+					final String pattern = includePattern;
+					t.include(TermsInclude.of(i -> i.regexp(pattern)));
+				}
+				if (excludePattern != null) {
+					final String pattern = excludePattern;
+					t.exclude(TermsExclude.of(e -> e.regexp(pattern)));
+				}
+				if (executionHint != null) {
+					t.executionHint(executionHint);
+				}
+				if (collectMode != null) {
+					t.collectMode(collectMode);
 				}
 				return t;
 			});

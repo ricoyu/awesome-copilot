@@ -60,13 +60,24 @@ public class SortOrderEnum {
 	
 	/**
 	 * Terms 聚合排序用, 返回 NamedValue<SortOrder>
+	 * <p>
+	 * P1-10 修复：三分支处理，不再把除 key 之外的名字全部改写成 _count：
+	 * <ul>
+	 *   <li>key / _key → _key（按桶键值排序）</li>
+	 *   <li>count / _count → _count（按文档数排序）</li>
+	 *   <li>其他名字 → 原样透传（通常是子聚合名，ES 会校验该聚合是否存在）</li>
+	 * </ul>
 	 * @return NamedValue<SortOrder>
 	 */
 	public NamedValue<SortOrder> toBucketOrder() {
-		if ("key".equalsIgnoreCase(field)) {
+		if ("key".equalsIgnoreCase(field) || "_key".equalsIgnoreCase(field)) {
 			return NamedValue.of("_key", direction.toSortOrder());
 		}
-		return NamedValue.of("_count", direction.toSortOrder());
+		if ("count".equalsIgnoreCase(field) || "_count".equalsIgnoreCase(field)) {
+			return NamedValue.of("_count", direction.toSortOrder());
+		}
+		// 其他名字原样透传，由 ES 校验该聚合名是否存在
+		return NamedValue.of(field, direction.toSortOrder());
 	}
 	
 	/**

@@ -238,9 +238,8 @@ public abstract class SubDateHistogramAgg {
 			}
 			if (timezone != null) {
 				dh.timeZone(timezone.getId());
-			} else {
-				dh.timeZone(DateConstants.CHINA.toZoneId().getId());
 			}
+			// P1-8 修复：不再默认注入 Asia/Shanghai，未设时区时不下发 timeZone。
 			return dh;
 		}));
 	}

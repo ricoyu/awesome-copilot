@@ -22,6 +22,7 @@ import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -202,15 +203,23 @@ public abstract class AbstractAggregationBuilder {
 	
 	/**
 	 * 递归构建子聚合Map
+	 * <p>
+	 * P1-9 修复：改用 LinkedHashMap 保证 DSL 输出顺序确定（与添加顺序一致）；
+	 * 重名子聚合时抛 IllegalArgumentException，不再静默覆盖。
 	 */
 	protected Map<String, Aggregation> buildSubAggregationsMap(List<SubAggregation> subs) {
 		if (subs == null || subs.isEmpty()) {
 			return null;
 		}
-		Map<String, Aggregation> subAggsMap = new HashMap<>();
+		Map<String, Aggregation> subAggsMap = new LinkedHashMap<>();
 		for (SubAggregation sub : subs) {
 			Aggregation subAgg = sub.build();
 			if (subAgg != null) {
+				if (subAggsMap.containsKey(sub.getName())) {
+					throw new IllegalArgumentException(
+							"duplicate sub-aggregation name: '" + sub.getName() + "'. " +
+							"Each sub-aggregation under the same parent must have a unique name.");
+				}
 				subAggsMap.put(sub.getName(), subAgg);
 			}
 		}

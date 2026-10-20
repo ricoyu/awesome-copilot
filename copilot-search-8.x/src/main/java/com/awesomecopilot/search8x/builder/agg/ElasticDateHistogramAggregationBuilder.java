@@ -316,9 +316,9 @@ public class ElasticDateHistogramAggregationBuilder extends AbstractAggregationB
 				}
 				if (timezone != null) {
 					dh.timeZone(timezone.getId());
-				} else {
-					dh.timeZone(DateConstants.CHINA.toZoneId().getId());
 				}
+				// P1-8 修复：不再默认注入 Asia/Shanghai，未设时区时不下发 timeZone，
+				// 让 ES 用数据本身的时区或集群默认值。调用方显式调 .timezone(...) 才下发。
 				return dh;
 			});
 			if (subAggsMap != null) {

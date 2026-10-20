@@ -101,8 +101,37 @@ public class ElasticRangeQueryBuilder extends BaseQueryBuilder implements BoolRa
 
     @Override
     protected Query buildQuery() {
+        // P1-7 修复：分支条件改为“所有非空边界都是 Number”才走数值分支，
+        // “所有非空边界都不是 Number”走 untyped，混合入参抛带字段名的 IAE。
+        boolean allNull = (gte == null && lte == null && gt == null && lt == null);
+        boolean allNumber = !allNull
+                && (gte == null || gte instanceof Number)
+                && (lte == null || lte instanceof Number)
+                && (gt == null || gt instanceof Number)
+                && (lt == null || lt instanceof Number);
+        boolean allNonNumber = !allNull
+                && (gte == null || !(gte instanceof Number))
+                && (lte == null || !(lte instanceof Number))
+                && (gt == null || !(gt instanceof Number))
+                && (lt == null || !(lt instanceof Number));
+
+        // 既不是全 Number 也不是全非 Number（且不全为 null）→ 混合类型
+        if (!allNull && !allNumber && !allNonNumber) {
+            // 找出第一个非 Number 的边界用于报错
+            Object offender = null;
+            String offenderName = null;
+            if (gte != null && !(gte instanceof Number)) { offender = gte; offenderName = "gte"; }
+            else if (gt != null && !(gt instanceof Number)) { offender = gt; offenderName = "gt"; }
+            else if (lte != null && !(lte instanceof Number)) { offender = lte; offenderName = "lte"; }
+            else if (lt != null && !(lt instanceof Number)) { offender = lt; offenderName = "lt"; }
+            throw new IllegalArgumentException(
+                    "range query on field '" + field + "' has mixed boundary types: " +
+                    offenderName + "=" + (offender == null ? "null" : offender.getClass().getSimpleName()) +
+                    ". All non-null boundaries must be the same type (all Number or all non-Number).");
+        }
+
         Query query = Query.of(q -> q.range(r -> {
-            if (gte instanceof Number || lte instanceof Number || gt instanceof Number || lt instanceof Number) {
+            if (allNumber) {
                 r.number(n -> {
                     n.field(field);
                     if (gte != null) n.gte(((Number) gte).doubleValue());

@@ -408,6 +408,36 @@ public abstract class BaseQueryBuilder {
     }
 
     /**
+     * P1-12 修复：统一三个出口的 source 增强逻辑（注入 _id + 合并高亮）。
+     * <p>
+     * 修复前：只有 queryForList 做了 source.put("_id", hit.id()) 和 mergeHighlight，
+     * queryForOne 和 queryForPage 都没做，导致同一 builder 三个出口行为不一致：
+     * highlightFields 参数在分页/单条查询里白花算分但结果不回填；
+     * 依赖 _id 的 POJO 在分页/单条查询里拿不到 id。
+     * 修复后：三个出口统一调本方法，保证 _id 和高亮在所有路径都生效。
+     */
+    private Map<String, Object> enrichSource(Hit<Map> hit) {
+        Map<String, Object> source = hit.source();
+        if (source == null) {
+            return null;
+        }
+        source.put("_id", hit.id());
+        mergeHighlight(source, hit);
+        return source;
+    }
+
+    /**
+     * P1-12 修复：统一三个出口的类型转换逻辑。
+     */
+    @SuppressWarnings("unchecked")
+    private <T> T convertSource(Map<String, Object> source) {
+        if (resultType == null || resultType == Object.class || resultType == String.class) {
+            return (T) JacksonUtils.toJson(source);
+        }
+        return (T) JacksonUtils.mapToPojo(source, resultType);
+    }
+
+    /**
      * 执行查询, 返回结果列表, 如果设置了高亮字段则将高亮片段合并进 source
      */
     public <T> List<T> queryForList() {
@@ -420,19 +450,11 @@ public abstract class BaseQueryBuilder {
 
         List<T> results = new ArrayList<>();
         for (Hit<Map> hit : hits) {
-            Map<String, Object> source = hit.source();
+            Map<String, Object> source = enrichSource(hit);
             if (source == null) {
                 continue;
-            } else {
-                source.put("_id", hit.id());
             }
-            // 将高亮片段合并到 source 中
-            mergeHighlight(source, hit);
-            if (resultType == null || resultType == Object.class || resultType == String.class) {
-                results.add((T) JacksonUtils.toJson(source));
-            } else {
-                results.add((T) JacksonUtils.mapToPojo(source, resultType));
-            }
+            results.add(convertSource(source));
         }
         return results;
     }
@@ -449,7 +471,7 @@ public abstract class BaseQueryBuilder {
         }
 
         Hit<Map> hit = hits.get(0);
-        Map<String, Object> source = hit.source();
+        Map<String, Object> source = enrichSource(hit);
         if (source == null) {
             return null;
         }
@@ -458,11 +480,7 @@ public abstract class BaseQueryBuilder {
             return (T) source;
         }
 
-        if (resultType == null || resultType == Object.class || resultType == String.class) {
-            return (T) JacksonUtils.toJson(source);
-        }
-
-        return (T) JacksonUtils.toObject(JacksonUtils.toJson(source), resultType);
+        return convertSource(source);
     }
 
     /**
@@ -527,15 +545,11 @@ public abstract class BaseQueryBuilder {
 
         List<T> results = new ArrayList<>();
         for (Hit<Map> hit : hits) {
-            Map<String, Object> source = hit.source();
+            Map<String, Object> source = enrichSource(hit);
             if (source == null) {
                 continue;
             }
-            if (resultType == null || resultType == Object.class || resultType == String.class) {
-                results.add((T) JacksonUtils.toJson(source));
-            } else {
-                results.add((T) JacksonUtils.toObject(JacksonUtils.toJson(source), resultType));
-            }
+            results.add(convertSource(source));
         }
 
         // 取最后一个hit的sort值, 提取FieldValue内部的原始值

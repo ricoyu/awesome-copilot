@@ -4,6 +4,7 @@ import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -75,6 +76,9 @@ public abstract class SubAggregation {
 	
 	/**
 	 * 递归构建子聚合Map, 用于挂载到Aggregation.Builder.aggregations()
+	 * <p>
+	 * P1-9 修复：改用 LinkedHashMap 保证 DSL 输出顺序确定；
+	 * 重名子聚合时抛 IllegalArgumentException，不再静默覆盖。
 	 *
 	 * @param subs 子聚合列表
 	 * @return 子聚合Map (name -> Aggregation), 如果没有子聚合返回null
@@ -83,10 +87,15 @@ public abstract class SubAggregation {
 		if (subs == null || subs.isEmpty()) {
 			return null;
 		}
-		Map<String, Aggregation> subAggsMap = new HashMap<>();
+		Map<String, Aggregation> subAggsMap = new LinkedHashMap<>();
 		for (SubAggregation sub : subs) {
 			Aggregation subAgg = sub.build();
 			if (subAgg != null) {
+				if (subAggsMap.containsKey(sub.name)) {
+					throw new IllegalArgumentException(
+							"duplicate sub-aggregation name: '" + sub.name + "'. " +
+							"Each sub-aggregation under the same parent must have a unique name.");
+				}
 				subAggsMap.put(sub.name, subAgg);
 			}
 		}
