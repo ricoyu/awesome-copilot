@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -138,14 +139,9 @@ public final class FieldDefBuilder {
 	private List<FieldDef> fields = new ArrayList<>();
 	
 	/**
-	 * 实现 Context Suggester 时需要加入上下文信息<br/>
-	 * 可以定义两种类型的 Context
-	 * <ul>
-	 * <li/>Category 任意的字符串
-	 * <li/>Geo      地理位置信息
-	 * <ul/>
+	 * 实现 Context Suggester 时需要设置上下文信息, key 是上下文名称, value 是 FieldContext 对象
 	 */
-	private List<Map<String, String>> contexts;
+	private Map<String, Object> contexts;
 	
 	public FieldDefBuilder(String fieldName, FieldType fieldType) {
 		this.fieldName = fieldName;
@@ -349,10 +345,28 @@ public final class FieldDefBuilder {
 	 */
 	public FieldDefBuilder addContext(ContextType type, String name) {
 		if (contexts == null) {
-			contexts = new ArrayList<>();
+			contexts = new LinkedHashMap<>();
 		}
 		
-		contexts.add(new FieldContext(type, name).toMap());
+		contexts.put(name, new FieldContext(type, name).toContextDef());
+		return this;
+	}
+	
+	/**
+	 * 实现 Context Suggester时, 添加带路径的 geo 类型上下文
+	 *
+	 * @param type      上下文类型(category 或 geo)
+	 * @param name      上下文名称
+	 * @param path      geo 类型专用: 坐标字段路径
+	 * @param precision geo 类型专用: 精度
+	 * @return FieldDefBuilder
+	 */
+	public FieldDefBuilder addContext(ContextType type, String name, String path, String precision) {
+		if (contexts == null) {
+			contexts = new LinkedHashMap<>();
+		}
+		
+		contexts.put(name, new FieldContext(type, name, path, precision).toContextDef());
 		return this;
 	}
 	

@@ -21,11 +21,23 @@ public class StatsAggResult {
 	
 	private long count;
 	
-	private double min;
+	/**
+	 * 字段中的最小值；当 count == 0（无匹配文档）时为 null
+	 */
+	private Double min;
 	
-	private double max;
+	/**
+	 * 字段中的最大值；当 count == 0（无匹配文档）时为 null
+	 */
+	private Double max;
 	
-	private double avg;
+	/**
+	 * 字段的算术平均值；当 count == 0（无匹配文档）时为 null
+	 */
+	private Double avg;
 	
-	private double sum;
+	/**
+	 * 字段中所有值的总和；当 count == 0（无匹配文档）时为 null
+	 */
+	private Double sum;
 }

@@ -169,13 +169,15 @@ public class FieldDef {
 	
 	/**
 	 * 实现 Context Suggester 时需要加入上下文信息<br/>
-	 * 可以定义两种类型的 Context
-	 * <ul>
-	 * <li/>Category 任意的字符串
-	 * <li/>Geo      地理位置信息
-	 * <ul/>
+	 * ES mapping 中 contexts 是一个对象, key 是上下文名称, value 包含 type 等信息
+	 * <pre>{@code
+	 * "contexts": {
+	 *   "comment_category": { "type": "category" },
+	 *   "location": { "type": "geo", "path": "location.pin", "precision": "1km" }
+	 * }
+	 * }</pre>
 	 */
-	private List<Map<String, String>> contexts;
+	private Map<String, Object> contexts;
 	
 	/**
 	 * TODO
@@ -259,7 +261,7 @@ public class FieldDef {
 		}
 		
 		if (fieldData) {
-			defMap.put("fieldData", fieldData);
+			defMap.put("fielddata", fieldData);
 		}
 		
 		if (fields != null && !fields.isEmpty()) {
@@ -270,7 +272,7 @@ public class FieldDef {
 			defMap.put("fields", fieldsMap);
 		}
 		
-		if (contexts != null) {
+		if (contexts != null && !contexts.isEmpty()) {
 			defMap.put("contexts", contexts);
 		}
 		
@@ -285,5 +287,10 @@ public class FieldDef {
 		
 		FieldDef fieldDef = (FieldDef) obj;
 		return this.fieldName.equals(fieldDef.getFieldName());
+	}
+	
+	@Override
+	public int hashCode() {
+		return fieldName.hashCode();
 	}
 }

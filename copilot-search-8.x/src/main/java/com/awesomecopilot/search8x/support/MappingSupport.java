@@ -144,6 +144,10 @@ public final class MappingSupport {
 			String format = annotation.format();
 			if (isNotBlank(format)) {
 				fieldMapping.put("format", format);
+			} else if (fieldType == FieldType.DATE && fieldType.getProperty() != null) {
+				// P1-22: DATE 类型未指定 format 时使用 FieldType.DATE 携带的默认格式串,
+				// 避免 ES 默认 strict_date_optional_time 与 Jackson 侧输出格式不匹配导致写入被拒
+				fieldMapping.put("format", fieldType.getProperty().toString());
 			}
 			
 			// object/nested 还要把子字段一起写进 mapping, 否则建出来的索引只有外层字段名,

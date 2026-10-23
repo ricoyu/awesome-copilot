@@ -198,6 +198,7 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 		return compositeAggregationBuilder;
 	}
 	
+	@SuppressWarnings("unchecked")
 	public <T> List<Map<String, T>> get() {
 		Aggregation aggregation = build();
 		
@@ -217,7 +218,7 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();
 		
-		return AggResultSupport.termsResult(aggregations);
+		return (List<Map<String, T>>) (List<?>) AggResultSupport.termsResult(aggregations);
 	}
 	
 	public ElasticPage getPage() {

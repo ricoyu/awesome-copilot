@@ -353,6 +353,7 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 	 * @param <T> 结果值的类型
 	 * @return 聚合结果列表，每个元素是一个桶的统计信息
 	 */
+	@SuppressWarnings("unchecked")
 	public <T> List<Map<String, T>> get() {
 		Aggregation aggregation = build();
 		
@@ -372,7 +373,7 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, Aggregate> aggregations = searchResponse.aggregations();
 		
-		return AggResultSupport.termsResult(aggregations);
+		return (List<Map<String, T>>) (List<?>) AggResultSupport.termsResult(aggregations);
 	}
 	
 

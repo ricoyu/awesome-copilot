@@ -29,34 +29,34 @@ public class ExtendedStatsAggResult {
 	private long count;
 
 	/**
-	 * 字段中的最小值
+	 * 字段中的最小值；当 count == 0（无匹配文档）时为 null
 	 */
-	private double min;
+	private Double min;
 
 	/**
-	 * 字段中的最大值
+	 * 字段中的最大值；当 count == 0（无匹配文档）时为 null
 	 */
-	private double max;
+	private Double max;
 
 	/**
-	 * 字段的算术平均值
+	 * 字段的算术平均值；当 count == 0（无匹配文档）时为 null
 	 */
-	private double avg;
+	private Double avg;
 
 	/**
-	 * 字段中所有值的总和
+	 * 字段中所有值的总和；当 count == 0（无匹配文档）时为 null
 	 */
-	private double sum;
+	private Double sum;
 
 	/**
-	 * 平方和, 即所有值的平方累加 (Σx²), 用于计算方差和标准差
+	 * 平方和, 即所有值的平方累加 (Σx²), 用于计算方差和标准差；当 count == 0 时为 null
 	 */
-	private double sumOfSquares;
+	private Double sumOfSquares;
 
 	/**
-	 * 方差(总体方差), 衡量数据离散程度, 计算公式: Σ(x - avg)² / N
+	 * 方差(总体方差), 衡量数据离散程度, 计算公式: Σ(x - avg)² / N；当 count == 0 时为 null
 	 */
-	private double variance;
+	private Double variance;
 
 	/**
 	 * 总体方差, 与 variance 相同, 假设数据为完整总体, 计算公式: Σ(x - avg)² / N
@@ -69,9 +69,9 @@ public class ExtendedStatsAggResult {
 	private Double varianceSampling;
 
 	/**
-	 * 标准差(总体标准差), 方差的平方根, 衡量数据偏离均值的程度, 计算公式: √variance
+	 * 标准差(总体标准差), 方差的平方根, 衡量数据偏离均值的程度, 计算公式: √variance；当 count == 0 时为 null
 	 */
-	private double stdDeviation;
+	private Double stdDeviation;
 
 	/**
 	 * 总体标准差, 与 stdDeviation 相同, 基于总体方差计算
