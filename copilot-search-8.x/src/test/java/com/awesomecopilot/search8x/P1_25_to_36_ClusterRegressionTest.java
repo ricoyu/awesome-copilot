@@ -246,6 +246,52 @@ public class P1_25_to_36_ClusterRegressionTest {
 
     // ─────────── P1-32: getMapping 返回真实字段定义 ───────────
 
+    // ─────────── P1-36: date_histogram format 生效, key 是格式化日期而非 epoch 毫秒 ───────────
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void p136_dateHistogramFormatProducesFormattedKeys() {
+        // P1-36: format("yyyy-MM") 下发后, dateHistogramResult 应使用 key_as_string 作为 Map key,
+        // 而不是 bucket.key() 的 epoch 毫秒数字.
+        Map<String, Object> buckets = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
+                .of("pay_month_fmt", "pay_time")
+                .calendarInterval(CalendarInterval.MONTH)
+                .format("yyyy-MM")
+                .get();
+
+        assertThat(buckets).as("date_histogram 应返回桶").isNotEmpty();
+        log.info("P1-36 date_histogram keys: {}", buckets.keySet());
+
+        // 核心断言: 每个 key 都匹配 yyyy-MM 格式, 不是 13 位 epoch 毫秒
+        for (String key : buckets.keySet()) {
+            assertThat(key)
+                    .as("key 应是 yyyy-MM 格式日期串, 不是 epoch 毫秒: [%s]", key)
+                    .matches("\\d{4}-\\d{2}");
+            // 额外守卫: 不能是纯数字串(epoch 毫秒会是 13 位数字)
+            assertThat(key).as("key 不能是纯数字(epoch 毫秒)").doesNotMatch("\\d+");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void p136_dateHistogramWithoutFormatFallsBackToEpochOrIso() {
+        // 不设 format 时, ES 默认返回 ISO 8601 时间串或 epoch 毫秒.
+        // keyAsString() 始终有值(ES 总返回 key_as_string), 所以 key 不会是 null.
+        Map<String, Object> buckets = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
+                .of("pay_month_raw", "pay_time")
+                .calendarInterval(CalendarInterval.MONTH)
+                .get();
+
+        assertThat(buckets).as("不设 format 也应返回桶").isNotEmpty();
+        for (String key : buckets.keySet()) {
+            assertThat(key).as("key 不能是 null").isNotNull();
+            assertThat(key).as("key 不能是空串").isNotEmpty();
+        }
+        log.info("P1-36 no-format date_histogram keys: {}", buckets.keySet());
+    }
+
+    // ─────────── P1-32: getMapping 返回真实字段定义 ───────────
+
     @SuppressWarnings("unchecked")
     @Test
     void p132_getMappingReturnsActualFieldDefinitions() {

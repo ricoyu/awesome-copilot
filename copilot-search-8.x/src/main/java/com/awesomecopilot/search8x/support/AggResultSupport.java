@@ -243,18 +243,19 @@ public final class AggResultSupport {
 				result.put(key, (T) Long.valueOf(docCount));
 			}
 		} else if (aggregate.isAutoDateHistogram()) {
-			// auto_date_histogram 的桶结构与 date_histogram 类似, 但客户端类型可能不同
-			// 这里提取桶的 key 和 doc_count
+			// P1-36: auto_date_histogram 与 date_histogram 同用 DateHistogramBucket, 同样优先 keyAsString
 			var adhb = aggregate.autoDateHistogram().buckets();
 			if (adhb.isArray()) {
 				for (var bucket : adhb.array()) {
-					String key = String.valueOf(bucket.key());
+					String key = (bucket.keyAsString() != null && !bucket.keyAsString().isEmpty())
+							? bucket.keyAsString() : String.valueOf(bucket.key());
 					long docCount = bucket.docCount();
 					result.put(key, (T) Long.valueOf(docCount));
 				}
 			} else {
 				for (var bucket : adhb.keyed().values()) {
-					String key = String.valueOf(bucket.key());
+					String key = (bucket.keyAsString() != null && !bucket.keyAsString().isEmpty())
+							? bucket.keyAsString() : String.valueOf(bucket.key());
 					long docCount = bucket.docCount();
 					result.put(key, (T) Long.valueOf(docCount));
 				}
