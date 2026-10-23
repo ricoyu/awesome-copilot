@@ -125,6 +125,8 @@ import jakarta.json.stream.JsonParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -251,8 +253,8 @@ public final class ElasticUtils {
             
             IndexResponse response = INDEX_CLIENT.index(request);
             return response.id();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to index document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to index document", e);
         }
     }
     
@@ -294,8 +296,8 @@ public final class ElasticUtils {
             long count = response.count();
             log.info("索引 {} 中的文档总数: {}", index, count);
             return count;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to count documents", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to count documents", e);
         }
     }
     
@@ -335,8 +337,8 @@ public final class ElasticUtils {
             
             IndexResponse response = INDEX_CLIENT.index(request);
             return response.id();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to create document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to create document", e);
         }
     }
     
@@ -390,8 +392,8 @@ public final class ElasticUtils {
             }
 
             return bulkResult;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to execute bulk index", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to execute bulk index", e);
         }
     }
 
@@ -439,8 +441,8 @@ public final class ElasticUtils {
             }
 
             return bulkResult;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to execute bulk index", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to execute bulk index", e);
         }
     }
 
@@ -502,8 +504,8 @@ public final class ElasticUtils {
                     bulkResult.addId(item.id());
                 }
             }
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to execute bulk index", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to execute bulk index", e);
         } finally {
             batch.clear();
         }
@@ -552,8 +554,8 @@ public final class ElasticUtils {
                 return toJson(response.source());
             }
             return null;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to get document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to get document", e);
         }
     }
 
@@ -582,8 +584,8 @@ public final class ElasticUtils {
                 return toObject(toJson(response.source()), clazz);
             }
             return null;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to get document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to get document", e);
         }
     }
     
@@ -628,8 +630,8 @@ public final class ElasticUtils {
                         .build();
             }
             return null;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to get document with version", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to get document with version", e);
         }
     }
 
@@ -665,8 +667,8 @@ public final class ElasticUtils {
                         .build();
             }
             return null;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to get document with version", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to get document with version", e);
         }
     }
 
@@ -710,8 +712,8 @@ public final class ElasticUtils {
             
             DeleteResponse response = INDEX_CLIENT.delete(request);
             return response.result() == co.elastic.clients.elasticsearch._types.Result.Deleted;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to delete document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to delete document", e);
         }
     }
 
@@ -733,8 +735,8 @@ public final class ElasticUtils {
             
             DeleteByQueryResponse response = INDEX_CLIENT.deleteByQuery(request);
             return response.deleted() != null ? response.deleted() : 0L;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to delete by query", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to delete by query", e);
         }
     }
 
@@ -753,8 +755,8 @@ public final class ElasticUtils {
             );
             
             return INDEX_CLIENT.exists(request).value();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to check document existence", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to check document existence", e);
         }
     }
 
@@ -799,13 +801,13 @@ public final class ElasticUtils {
             UpdateRequest<Map<String, Object>, Map<String, Object>> request = UpdateRequest.of(builder -> builder
                     .index(index)
                     .id(id)
-                    .doc(toMap(doc))
+                    .doc(toMapNonNull(doc))
             );
             
             var response = INDEX_CLIENT.update(request, Map.class);
             return UpdateResult.from(response);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to update document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to update document", e);
         }
     }
 
@@ -836,13 +838,12 @@ public final class ElasticUtils {
                     .index(index)
                     .id(id)
                     .doc(doc)
-                    .refresh(Refresh.True)
             );
 
             var response = INDEX_CLIENT.update(request, Map.class);
             return UpdateResult.from(response);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to update document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to update document", e);
         }
     }
 
@@ -899,8 +900,8 @@ public final class ElasticUtils {
             
             var response = INDEX_CLIENT.update(request, Map.class);
             return UpdateResult.from(response);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to upsert document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to upsert document", e);
         }
     }
     
@@ -1008,8 +1009,8 @@ public final class ElasticUtils {
                     .map(AnalyzeToken::token)
                     .distinct()
                     .collect(Collectors.toList());
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to analyze text with analyzer: " + analyzer, e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to analyze text with analyzer: " + analyzer, e);
         }
     }
     
@@ -1030,8 +1031,8 @@ public final class ElasticUtils {
             log.info("UpdateByQuery took: {}ms, total: {}, updated: {}, versionConflicts: {}",
                     response.took(), response.total(), response.updated(), response.versionConflicts());
             return response;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to execute updateByQuery", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to execute updateByQuery", e);
         }
     }
     
@@ -1044,6 +1045,26 @@ public final class ElasticUtils {
         }
         String json = toJson(obj);
         return JacksonUtils.toMap(json);
+    }
+
+    /**
+     * P1-30 修复: POJO 转 Map 时排除 null 值字段, 防止部分更新时把原有值清掉
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> toMapNonNull(Object obj) {
+        if (obj instanceof Map) {
+            Map<String, Object> map = (Map<String, Object>) obj;
+            map.values().removeIf(java.util.Objects::isNull);
+            return map;
+        }
+        try {
+            com.fasterxml.jackson.databind.ObjectMapper nonNullMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            nonNullMapper.setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL);
+            String json = nonNullMapper.writeValueAsString(obj);
+            return JacksonUtils.toMap(json);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new ElasticsearchOperationException("Failed to serialize object to JSON", e);
+        }
     }
 
     /**
@@ -1084,8 +1105,8 @@ public final class ElasticUtils {
                         .index(asList(indices))
                 );
                 return QUERY_CLIENT.indices().exists(request).value();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to check index existence", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to check index existence", e);
             }
         }
 
@@ -1096,6 +1117,14 @@ public final class ElasticUtils {
          * @return boolean 删除成功与否
          */
         public static boolean deleteIndex(String... indices) {
+            for (String idx : indices) {
+                if (idx == null || idx.isEmpty() || "*".equals(idx) || "_all".equals(idx)) {
+                    throw new IllegalArgumentException("deleteIndex 拒绝危险参数: " + idx + ", 不允许 */_all/空串");
+                }
+                if (idx.startsWith("-")) {
+                    throw new IllegalArgumentException("deleteIndex 拒绝以 - 开头的索引名: " + idx);
+                }
+            }
             if (!existsIndex(indices)) {
                 log.info("索引{}不存在", Arrays.toString(indices));
                 return false;
@@ -1105,8 +1134,8 @@ public final class ElasticUtils {
                         .index(asList(indices))
                 );
                 return QUERY_CLIENT.indices().delete(request).acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to delete index", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to delete index", e);
             }
         }
 
@@ -1121,8 +1150,8 @@ public final class ElasticUtils {
                 return response.valueBody().stream()
                         .map(record -> record.index())
                         .collect(Collectors.toList());
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to list indices", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to list indices", e);
             }
         }
 
@@ -1162,8 +1191,8 @@ public final class ElasticUtils {
                     indexList.add(index);
                 });
                 return indexList;
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to list indices", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to list indices", e);
             }
         }
 
@@ -1209,8 +1238,8 @@ public final class ElasticUtils {
                 boolean created = response.acknowledged();
                 log.info("Index {} {}", indexName, (created ? "created" : "not created"));
                 return created;
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to create index: " + indexName, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to create index: " + indexName, e);
             }
         }
 
@@ -1242,8 +1271,8 @@ public final class ElasticUtils {
                         )
                 );
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to create index alias", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to create index alias", e);
             }
         }
 
@@ -1270,8 +1299,8 @@ public final class ElasticUtils {
                     return b;
                 });
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to create index alias with filter", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to create index alias with filter", e);
             }
         }
 
@@ -1293,8 +1322,8 @@ public final class ElasticUtils {
                         )
                 );
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to delete index alias", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to delete index alias", e);
             }
         }
 
@@ -1426,8 +1455,8 @@ public final class ElasticUtils {
                 GetIndexTemplateResponse response = QUERY_CLIENT.indices().getIndexTemplate(request);
                 return response.indexTemplates().stream()
                         .collect(Collectors.toMap(IndexTemplateItem::name, IndexTemplateItem::indexTemplate));
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to get index template: " + templateName, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to get index template: " + templateName, e);
             }
         }
 
@@ -1463,8 +1492,8 @@ public final class ElasticUtils {
                 );
                 PutScriptResponse response = QUERY_CLIENT.putScript(request);
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to create search template: " + templateName, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to create search template: " + templateName, e);
             }
         }
 
@@ -1479,8 +1508,8 @@ public final class ElasticUtils {
                 DeleteScriptRequest request = DeleteScriptRequest.of(b -> b.id(templateName));
                 DeleteScriptResponse response = QUERY_CLIENT.deleteScript(request);
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to delete search template: " + templateName, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to delete search template: " + templateName, e);
             }
         }
 
@@ -1498,8 +1527,8 @@ public final class ElasticUtils {
                 );
                 PutIndicesSettingsResponse response = QUERY_CLIENT.indices().putSettings(request);
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to set read only on indices: " + Arrays.toString(indices), e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to set read only on indices: " + Arrays.toString(indices), e);
             }
         }
 
@@ -1516,8 +1545,8 @@ public final class ElasticUtils {
                         .maxNumSegments(1L)
                 );
                 return QUERY_CLIENT.indices().forcemerge(request);
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to force merge index: " + indices, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to force merge index: " + indices, e);
             }
         }
 
@@ -1615,10 +1644,12 @@ public final class ElasticUtils {
                 );
                 
                 var response = QUERY_CLIENT.indices().getMapping(request);
-                // TypeMapping 没有 toMap() 方法,需要通过 Jackson 转换
-                return JacksonUtils.toMap(JacksonUtils.toJson(response.result().get(index).mappings()));
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to get mapping", e);
+                // P1-32 修复: TypeMapping 不是 JavaBean, Jackson 序列化取不到属性, 改用 ES 客户端自己的 JsonpMapper
+                String mappingJson = co.elastic.clients.json.JsonpUtils.toJsonString(
+                        response.result().get(index).mappings(), QUERY_CLIENT._jsonpMapper());
+                return JacksonUtils.toMap(mappingJson);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to get mapping", e);
             }
         }
 
@@ -1659,13 +1690,16 @@ public final class ElasticUtils {
                     for (var entry : typeFieldMappings.mappings().entrySet()) {
                         String fieldName = entry.getKey();
                         var fieldMapping = entry.getValue();
-                        Map<String, Object> mappingMap = JacksonUtils.toMap(JacksonUtils.toJson(fieldMapping.mapping()));
+                        // P1-33 修复: 用 JsonpMapper 序列化原生 mapping 结构, 保留 type/format/analyzer 等信息
+                        String mappingJson = co.elastic.clients.json.JsonpUtils.toJsonString(
+                                fieldMapping.mapping(), QUERY_CLIENT._jsonpMapper());
+                        Map<String, Object> mappingMap = JacksonUtils.toMap(mappingJson);
                         result.put(fieldName, mappingMap);
                     }
                 }
                 return result;
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to get field mapping for index: " + index, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to get field mapping for index: " + index, e);
             }
         }
 
@@ -1714,8 +1748,8 @@ public final class ElasticUtils {
                 reqBuilder.index(index);
                 
                 return QUERY_CLIENT.indices().putMapping(reqBuilder.build()).acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to put mapping for index: " + index, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to put mapping for index: " + index, e);
             }
         }
     }
@@ -1763,8 +1797,8 @@ public final class ElasticUtils {
                 
                 PutIndicesSettingsResponse response = QUERY_CLIENT.indices().putSettings(reqBuilder.build());
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to put settings for index: " + index, e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to put settings for index: " + index, e);
             }
         }
     }
@@ -1785,8 +1819,8 @@ public final class ElasticUtils {
             try {
                 var response = QUERY_CLIENT.cluster().health(builder -> builder);
                 return response.status().name().toLowerCase();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to get cluster health", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to get cluster health", e);
             }
         }
 
@@ -1829,8 +1863,8 @@ public final class ElasticUtils {
                 result.put("defaults", defaults);
                 
                 return result;
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to get cluster settings", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to get cluster settings", e);
             }
         }
 
@@ -1884,8 +1918,8 @@ public final class ElasticUtils {
                 );
                 PutScriptResponse response = QUERY_CLIENT.putScript(request);
                 return response.acknowledged();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to create multi field agg script", e);
+            } catch (IOException | ElasticsearchException e) {
+                throw new ElasticsearchOperationException("Failed to create multi field agg script", e);
             }
         }
     }

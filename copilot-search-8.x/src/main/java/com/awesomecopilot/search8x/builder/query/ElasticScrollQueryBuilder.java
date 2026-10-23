@@ -11,6 +11,8 @@ import com.awesomecopilot.search8x.ElasticUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -136,14 +138,10 @@ public class ElasticScrollQueryBuilder extends BaseQueryBuilder implements AutoC
                 return doScroll();
             }
             return doInitialSearch();
-        } catch (IOException e) {
-            // 通信层失败: 服务端上下文不能再续用, 就地释放
+        } catch (IOException | ElasticsearchException e) {
+            // 通信层失败或 ES 报错: 服务端上下文不能再续用, 就地释放
             close();
-            throw new RuntimeException("Scroll query failed", e);
-        } catch (co.elastic.clients.elasticsearch._types.ElasticsearchException e) {
-            // ES 明确报错(如失效 scrollId、too many scroll contexts): 同样释放不遗留
-            close();
-            throw e;
+            throw new ElasticsearchOperationException("Scroll query failed", e);
         }
     }
 

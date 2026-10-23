@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * Filter聚合, Bucket聚合的一种
@@ -177,7 +178,7 @@ public class ElasticFilterAggregationBuilder extends AbstractAggregationBuilder 
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Filter aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, Aggregate> aggregations = searchResponse.aggregations();

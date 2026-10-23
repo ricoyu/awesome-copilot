@@ -14,6 +14,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
@@ -91,7 +93,7 @@ public class ElasticPipelineBuilder {
 			}
 		} catch (CreatePipelineException e) {
 			throw e;
-		} catch (IOException e) {
+		} catch (IOException | ElasticsearchException e) {
 			throw new CreatePipelineException("Failed to create pipeline: " + pipelineName, e);
 		}
 	}
@@ -106,7 +108,7 @@ public class ElasticPipelineBuilder {
 			GetPipelineRequest request = GetPipelineRequest.of(b -> b.id(pipelineName));
 			GetPipelineResponse response = ElasticUtils.QUERY_CLIENT.ingest().getPipeline(request);
 			return response.toString();
-		} catch (IOException e) {
+		} catch (IOException | ElasticsearchException e) {
 			throw new CreatePipelineException("Failed to get pipeline: " + pipelineName, e);
 		}
 	}
@@ -120,7 +122,7 @@ public class ElasticPipelineBuilder {
 		try {
 			DeletePipelineRequest request = DeletePipelineRequest.of(b -> b.id(pipelineName));
 			ElasticUtils.QUERY_CLIENT.ingest().deletePipeline(request);
-		} catch (IOException e) {
+		} catch (IOException | ElasticsearchException e) {
 			throw new CreatePipelineException("Failed to delete pipeline: " + pipelineName, e);
 		}
 	}

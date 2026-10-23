@@ -20,6 +20,8 @@ import com.awesomecopilot.search8x.exception.SuggestException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
@@ -397,8 +399,8 @@ public final class ElasticSuggestBuilder {
 			}
 
 			return suggesters;
-		} catch (IOException e) {
-			throw new RuntimeException("Failed to execute suggest query", e);
+		} catch (IOException | ElasticsearchException e) {
+			throw new ElasticsearchOperationException("Failed to execute suggest query", e);
 		}
 	}
 

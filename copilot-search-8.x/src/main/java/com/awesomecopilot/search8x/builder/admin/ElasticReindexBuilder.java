@@ -9,6 +9,8 @@ import com.awesomecopilot.search8x.ElasticUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 
 import static com.awesomecopilot.common.lang.utils.Assert.notNull;
@@ -122,8 +124,8 @@ public final class ElasticReindexBuilder {
 			log.info("Reindex response: total={}, created={}, updated={}, deleted={}",
 					response.total(), response.created(), response.updated(), response.deleted());
 			return response;
-		} catch (IOException e) {
-			throw new RuntimeException("Failed to reindex from " + srcIndex + " to " + destIndex, e);
+		} catch (IOException | ElasticsearchException e) {
+			throw new ElasticsearchOperationException("Failed to reindex from " + srcIndex + " to " + destIndex, e);
 		}
 	}
 }

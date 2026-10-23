@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * Terms 聚合, 这是 Bucket Aggregation
@@ -368,7 +369,7 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Terms aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, Aggregate> aggregations = searchResponse.aggregations();
@@ -407,7 +408,7 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Terms aggregation getPage failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, Aggregate> aggregations = searchResponse.aggregations();

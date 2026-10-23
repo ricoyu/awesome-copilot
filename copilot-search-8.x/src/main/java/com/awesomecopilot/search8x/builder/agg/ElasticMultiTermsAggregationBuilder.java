@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * Multi Terms 聚合, 这是 Bucket Aggregation <br/>
@@ -213,7 +214,7 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("MultiTerms aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();
@@ -235,7 +236,7 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("MultiTerms aggregation getPage failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();

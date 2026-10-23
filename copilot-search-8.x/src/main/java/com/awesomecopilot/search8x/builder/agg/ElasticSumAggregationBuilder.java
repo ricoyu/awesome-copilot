@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  *  
@@ -86,7 +87,7 @@ public class ElasticSumAggregationBuilder extends AbstractAggregationBuilder imp
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Sum aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();

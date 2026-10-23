@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * stats聚合
@@ -87,7 +88,7 @@ public class ElasticStatsAggregationBuilder extends AbstractAggregationBuilder i
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Stats aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();

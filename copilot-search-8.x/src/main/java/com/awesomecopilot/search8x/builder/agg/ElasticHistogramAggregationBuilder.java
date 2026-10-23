@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.Objects;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * <p>
@@ -219,7 +220,7 @@ public class ElasticHistogramAggregationBuilder extends AbstractAggregationBuild
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Histogram aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();

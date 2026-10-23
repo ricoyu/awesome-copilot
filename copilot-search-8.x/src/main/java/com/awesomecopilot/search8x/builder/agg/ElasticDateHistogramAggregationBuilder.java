@@ -23,6 +23,7 @@ import java.util.TimeZone;
 
 import static com.awesomecopilot.common.lang.utils.Assert.notNull;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * https://www.elastic.co/guide/en/elasticsearch/reference/7.6/search-aggregations-bucket-datehistogram-aggregation.html
@@ -350,7 +351,7 @@ public class ElasticDateHistogramAggregationBuilder extends AbstractAggregationB
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("DateHistogram aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();

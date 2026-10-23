@@ -10,6 +10,8 @@ import com.awesomecopilot.search8x.ElasticUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -182,8 +184,8 @@ public class ElasticTemplateQueryBuilder {
             }
 
             return ElasticUtils.QUERY_CLIENT.searchTemplate(request, Map.class);
-        } catch (IOException e) {
-            throw new RuntimeException("Search template query failed", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Search template query failed", e);
         }
     }
 }

@@ -71,11 +71,11 @@ public class ElasticTopHitsSubAggregation extends SubAggregation {
 	
 	/**
 	 * 从第几条开始返回
-	 * @param size
+	 * @param from
 	 * @return
 	 */
-	public ElasticTopHitsSubAggregation from(int size) {
-		this.size = size;
+	public ElasticTopHitsSubAggregation from(int from) {
+		this.from = from;
 		return this;
 	}
 	

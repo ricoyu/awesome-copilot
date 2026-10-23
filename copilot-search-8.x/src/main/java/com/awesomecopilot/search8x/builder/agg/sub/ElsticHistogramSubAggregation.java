@@ -123,7 +123,9 @@ public class ElsticHistogramSubAggregation extends SubAggregation implements Avg
 	
 	@Override
 	public SubAggregation topHitsSubAggregation(String name) {
-		return new ElasticTopHitsSubAggregation(this, name);
+		ElasticTopHitsSubAggregation topHits = new ElasticTopHitsSubAggregation(this, name);
+		subAggregations.add(topHits);
+		return topHits;
 	}
 	
 	public Aggregation build() {
@@ -134,7 +136,7 @@ public class ElsticHistogramSubAggregation extends SubAggregation implements Avg
 				if (minDocCount != null) {
 					h.minDocCount(minDocCount);
 				}
-				if (minDocCount != null && maxBound != null) {
+				if (minBound != null && maxBound != null) {
 					h.extendedBounds(co.elastic.clients.elasticsearch._types.aggregations.ExtendedBounds.of(eb -> eb
 							.min(minBound.doubleValue())
 							.max(maxBound.doubleValue())));

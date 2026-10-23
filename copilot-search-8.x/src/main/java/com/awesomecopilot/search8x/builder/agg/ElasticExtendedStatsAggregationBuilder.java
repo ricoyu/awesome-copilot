@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * extended_stats聚合, 比stats聚合多了平方和、方差、标准差、标准差界限
@@ -88,7 +89,7 @@ public class ElasticExtendedStatsAggregationBuilder extends AbstractAggregationB
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Extended stats aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, Aggregate> aggregations = searchResponse.aggregations();

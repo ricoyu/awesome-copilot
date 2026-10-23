@@ -122,7 +122,7 @@ public abstract class SubHistogramAgg {
 			if (minDocCount != null) {
 				h.minDocCount(minDocCount);
 			}
-			if (minDocCount != null && maxBound != null) {
+			if (minBound != null && maxBound != null) {
 				h.extendedBounds(ExtendedBounds.of(eb -> eb
 						.min(minBound.doubleValue())
 						.max(maxBound.doubleValue())));

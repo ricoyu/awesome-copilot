@@ -6,6 +6,7 @@ import com.awesomecopilot.search8x.builder.query.ElasticRangeQueryBuilder;
 import com.awesomecopilot.search8x.enums.CalendarInterval;
 import com.awesomecopilot.search8x.enums.FixedInterval;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.Date;
@@ -33,6 +34,7 @@ public class ElasticAggsTest {
 	/**
 	 * 统计每种颜色的汽车数量
 	 */
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testAgg() {
 		List<Map<String, Object>> aggResults1 = Aggs.terms("kibana_sample_data_flights")
@@ -42,6 +44,7 @@ public class ElasticAggsTest {
 		System.out.println(toPrettyJson(aggResults1));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testHistogramAgg() {
 		Map<String, Object> resultMap = Aggs.histogram("employees")
@@ -53,6 +56,7 @@ public class ElasticAggsTest {
 		System.out.println(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_2021-07-07]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testHistogramAggWithMinDocCountAndExtendedBounds() {
 		//long min = 1625642342501L - 5 * 60 * 60 * 1000L;
@@ -78,6 +82,7 @@ public class ElasticAggsTest {
 		log.info(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_2021-07-07]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testDateHistogramAggWithMinDocCountAndExtendedBounds() {
 		//long min = 1625642342501L - 5 * 60 * 60 * 1000L;
@@ -103,6 +108,7 @@ public class ElasticAggsTest {
 		log.info(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_2021-08-02]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testSubAgg() {
 		List<Map<String, Object>> resultMap = Aggs.terms("event_2021-08-02")
@@ -116,6 +122,7 @@ public class ElasticAggsTest {
 		log.info(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_2021-08-02]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testSubDateAgg() {
 		List<Map<String, Object>> resultMap = Aggs.terms("event_2021-08-02")
@@ -129,6 +136,7 @@ public class ElasticAggsTest {
 		log.info(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_2021-08-02]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testDateHistogramSubAvgAgg() {
 		Map<String, Object> resultMap = Aggs.dateHistogram("event_2021-08-02")
@@ -140,6 +148,7 @@ public class ElasticAggsTest {
 		System.out.println(toJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [flow_2021-08-18]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testTermsThenDateHistogramThenAvg() {
 		List<Map<String, Object>> results = Aggs.terms("flow_2021-08-18")
@@ -152,6 +161,7 @@ public class ElasticAggsTest {
 		System.out.println(toPrettyJson(results));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [flow_*]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testElasticTopHitsSubAggregation() {
 		List<Map<String, Object>> resultMap = Aggs.terms("flow_*")
@@ -191,6 +201,7 @@ public class ElasticAggsTest {
 	 *   }
 	 * }
 	 */
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testDestCountrythenAvgThenWeather() {
 		List<Map<String, Object>> resultMap = Aggs.terms("kibana_sample_data_flights")
@@ -201,6 +212,7 @@ public class ElasticAggsTest {
 		System.out.println(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testDestCountrythenStatsThenWeather() {
 		List<Map<String, Object>> resultMap = Aggs.terms("kibana_sample_data_flights")
@@ -211,6 +223,7 @@ public class ElasticAggsTest {
 		System.out.println(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testSubAgg2() {
 		List<Map<String, Object>> aggResult = Aggs.terms("kibana_sample_data_flights")
@@ -254,6 +267,7 @@ public class ElasticAggsTest {
 	 *   }
 	 * }
 	 */
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testSubAgg3() {
 		List<Map<String, Object>> results = Aggs.terms("kibana_sample_data_flights").of("flight_dest", "DestCountry").size(3)
@@ -292,6 +306,7 @@ public class ElasticAggsTest {
 	 *   }
 	 * }
 	 */
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testBucketMixMetric() {
 		List<Map<String, Object>> results = Aggs.terms("kibana_sample_data_flights")
@@ -302,6 +317,7 @@ public class ElasticAggsTest {
 		System.out.println(toPrettyJson(results));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [products]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testRangeAgg() {
 		Map<String, Object> resultMap = Aggs.range("products")

@@ -258,7 +258,9 @@ public class ElasticDateHistogramSubAggregation extends SubAggregation implement
 	
 	@Override
 	public SubAggregation topHitsSubAggregation(String name) {
-		return new ElasticTopHitsSubAggregation(this, name);
+		ElasticTopHitsSubAggregation topHits = new ElasticTopHitsSubAggregation(this, name);
+		subAggregations.add(topHits);
+		return topHits;
 	}
 	
 	public Aggregation build() {
@@ -275,7 +277,7 @@ public class ElasticDateHistogramSubAggregation extends SubAggregation implement
 				if (minDocCount != null) {
 					dh.minDocCount(minDocCount);
 				}
-				if (minDocCount != null && maxBound != null) {
+				if (minBound != null && maxBound != null) {
 					dh.extendedBounds(ExtendedBounds.of(eb -> eb
 							.min(FieldDateMath.of(f -> f.value(minBound.doubleValue())))
 							.max(FieldDateMath.of(f -> f.value(maxBound.doubleValue())))));

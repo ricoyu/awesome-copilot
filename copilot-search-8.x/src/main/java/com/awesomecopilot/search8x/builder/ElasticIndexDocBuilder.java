@@ -6,6 +6,8 @@ import com.awesomecopilot.search8x.ElasticUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Objects;
@@ -117,8 +119,8 @@ public class ElasticIndexDocBuilder {
 
             IndexResponse response = ElasticUtils.INDEX_CLIENT.index(request);
             return response.id();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to index document", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to index document", e);
         }
     }
 

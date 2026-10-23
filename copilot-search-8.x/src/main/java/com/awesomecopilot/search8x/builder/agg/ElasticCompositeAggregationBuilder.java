@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * 组合多个聚合
@@ -154,7 +155,7 @@ public class ElasticCompositeAggregationBuilder extends AbstractAggregationBuild
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Composite aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		

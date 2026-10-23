@@ -7,6 +7,8 @@ import com.awesomecopilot.search8x.ElasticUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.Map;
 
@@ -94,8 +96,8 @@ public class ElasticUpdateSettingBuilder extends ElasticSettingsBuilder {
 			
 			PutIndicesSettingsResponse response = ElasticUtils.QUERY_CLIENT.indices().putSettings(request);
 			return response.acknowledged();
-		} catch (IOException e) {
-			throw new RuntimeException("Failed to update settings for indices: " + java.util.Arrays.toString(indices), e);
+		} catch (IOException | ElasticsearchException e) {
+			throw new ElasticsearchOperationException("Failed to update settings for indices: " + java.util.Arrays.toString(indices), e);
 		}
 	}
 }

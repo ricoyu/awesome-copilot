@@ -9,6 +9,8 @@ import com.awesomecopilot.search8x.ElasticUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -111,8 +113,8 @@ public final class ElasticMultiGetBuilder<T> {
             }
 
             return (List<T>) resultJsons;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to execute multi-get request", e);
+        } catch (IOException | ElasticsearchException e) {
+            throw new ElasticsearchOperationException("Failed to execute multi-get request", e);
         }
     }
 }

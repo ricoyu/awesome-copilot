@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 
 /**
  * Value Count 聚合, 统计某个字段的非空值数量(不做去重)
@@ -90,7 +91,7 @@ public class ElasticValueCountAggregationBuilder extends AbstractAggregationBuil
 		} catch (Exception e) {
 			String errorDetail = extractEsErrorDetails(e);
 			log.error("Value count aggregation failed: {}", errorDetail, e);
-			throw new RuntimeException(errorDetail, e);
+			throw new ElasticsearchOperationException(errorDetail, e);
 		}
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, Aggregate> aggregations = searchResponse.aggregations();

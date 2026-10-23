@@ -10,11 +10,13 @@ import com.awesomecopilot.search8x.support.StatsAggResult;
 import com.awesomecopilot.search8x.support.ValueCountAggResult;
 import com.awesomecopilot.search8x.vo.ElasticPage;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static com.awesomecopilot.json.jackson.JacksonUtils.toJson;
 import static com.awesomecopilot.json.jackson.JacksonUtils.toPrettyJson;
 
@@ -38,6 +40,7 @@ public class AggTest {
 				.cardinality("distinct_brand", "brand")
 				.cardinality("distinct_category", "category")
 				.get();
+		assertThat(aggResult).isNotNull();
 		System.out.println(JacksonUtils.toPrettyJson(aggResult));
 	}
 	
@@ -49,9 +52,12 @@ public class AggTest {
 		ValueCountAggResult result = ElasticUtils.Aggs.valueCount("ecommerce_order_v2")
 				.of("total_order_count", "order_no")
 				.get();
+		assertThat(result).isNotNull();
+		assertThat(result.getValue()).isGreaterThan(0);
 		System.out.println(toPrettyJson(result));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [bank]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testBankAgeTerms() {
 		List<Map<String, Object>> result = Aggs.terms("bank")
@@ -64,6 +70,7 @@ public class AggTest {
 	}
 
 
+	@Disabled("P1-34: 依赖不存在的索引 [bank]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testTermsAvgAgg() {
 		ElasticMatchQueryBuilder queryBuilder = ElasticUtils.Query.matchQuery("bank")
@@ -114,6 +121,7 @@ public class AggTest {
 	 * }
 	 * </pre>
 	 */
+	@Disabled("P1-34: 依赖不存在的索引 [bank]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testAgeGenderSubAgg() {
 		List<Map<String, Object>> result = ElasticUtils.Aggs.terms("bank")
@@ -125,6 +133,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(result));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [bank]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testAgeTermsSalarySubAgg() {
 		//按照年龄段聚合, 并请求这些年龄段的人的平均工资
@@ -136,6 +145,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(aggResult));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [bank]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testAgeGenderStatsNestedSubAgg() {
 		// 查出所有年龄分布，并且这些年龄段中各性别的薪资统计情况
@@ -152,6 +162,7 @@ public class AggTest {
 	}
 
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testStatAgg() {
 		StatsAggResult statsAggResult = ElasticUtils.Aggs.stats("employees")
@@ -161,6 +172,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(statsAggResult));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testTermsAgg() {
 		List<Map<String, Object>> results = ElasticUtils.Aggs.terms("employees")
@@ -172,6 +184,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(results));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testAggOnDestContry() {
 		List<Map<String, Object>> aggResults = ElasticUtils.Aggs.terms("kibana_sample_data_flights")
@@ -182,6 +195,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(aggResults));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [kibana_sample_data_flights]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testFlightDest() {
 		List<Map<String, Object>> resultMap = ElasticUtils.Aggs.terms("kibana_sample_data_flights")
@@ -194,6 +208,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(resultMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testCardinalityAgg() {
 		Long count = ElasticUtils.Aggs.cardinality("employees")
@@ -203,6 +218,7 @@ public class AggTest {
 		System.out.println(count);
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testMin() {
 		Double minSalary = ElasticUtils.Aggs.min("employees")
@@ -211,6 +227,7 @@ public class AggTest {
 		log.info("Min Salary: {}", minSalary);
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testMax() {
 		Double maxSalary = ElasticUtils.Aggs.max("employees")
@@ -219,6 +236,7 @@ public class AggTest {
 		log.info("Max Salary: {}", maxSalary);
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testAvg() {
 		Double avgSalary = ElasticUtils.Aggs.avg("employees")
@@ -227,6 +245,7 @@ public class AggTest {
 		log.info("Avg Salary: {}", avgSalary);
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [ratings]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testAvgNotAccurate() {
 		Double avgRating = ElasticUtils.Aggs.avg("ratings")
@@ -235,6 +254,7 @@ public class AggTest {
 		System.out.println(avgRating);
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testSum() {
 		Double sum = ElasticUtils.Aggs.sum("employees")
@@ -243,6 +263,7 @@ public class AggTest {
 		System.out.println(sum);
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testComposite() {
 		Map<String, Object> result = ElasticUtils.Aggs.composite("employees")
@@ -255,6 +276,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(result));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testTopHitsAgg() {
 		List<Map<String, Object>> result = ElasticUtils.Aggs.terms("employees")
@@ -267,6 +289,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(result));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testRangeAgg() {
 		Map<String, List<RangeAggResult>> map = ElasticUtils.Aggs.range("employees")
@@ -279,6 +302,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(map));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testNestAgg() {
 		List<Map<String, Object>> result = ElasticUtils.Aggs.terms("employees")
@@ -289,6 +313,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(result));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [employees]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testQueryThenAgg() {
 		var rangeQueryBuilder = ElasticUtils.Query.range("employees").field("age").gt(20);
@@ -300,6 +325,7 @@ public class AggTest {
 		System.out.println(toPrettyJson(aggResults));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_2021-07-05]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testQueryThenComposite() {
 		var rangeQueryBuilder = ElasticUtils.Query.range("event_2021-07-05")
@@ -319,6 +345,7 @@ public class AggTest {
 		System.out.println(toJson(stringObjectMap));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_*]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testMultiTerms() {
 		List<Map<String, Object>> results = ElasticUtils.Aggs.multiTerms("event_*")
@@ -328,6 +355,7 @@ public class AggTest {
 		results.forEach(result -> System.out.println(toPrettyJson(result)));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_*]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testMultiTermsBucketSort() {
 		List<Map<String, Object>> results = ElasticUtils.Aggs.multiTerms("event_*")
@@ -356,6 +384,7 @@ public class AggTest {
 		page.getResults().forEach((result) -> System.out.println(toPrettyJson(result)));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [event_*]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testTerms() {
 		List<Map<String, Object>> maps = ElasticUtils.Aggs.terms("event_*")
@@ -366,6 +395,7 @@ public class AggTest {
 		System.out.println(toJson(maps));
 	}
 
+	@Disabled("P1-34: 依赖不存在的索引 [netlog_2021-07-16]，通配索引无匹配时 ES 返回空不报错，测试无断言等于没验")
 	@Test
 	public void testTermsPage() {
 		ElasticPage page = ElasticUtils.Aggs.terms("event_*")
@@ -420,7 +450,7 @@ public class AggTest {
 				.max("max_price", "price")
 				.min("min_price", "price")
 				.get();
-
+		assertThat(result).isNotNull();
 		System.out.println(toPrettyJson(result));
 	}
 	
@@ -451,6 +481,7 @@ public class AggTest {
 				.cardinality("distinct_brand", "brand")
 				.cardinality("distinct_category", "category")
 				.get();
+		assertThat(aggResult).isNotNull();
 		System.out.println(toPrettyJson(aggResult));
 	}
 	
@@ -474,6 +505,7 @@ public class AggTest {
 		ExtendedStatsAggResult result = ElasticUtils.Aggs.extendedStats("ecommerce_order_v2")
 				.of("price_full_stats", "price")
 				.get();
+		assertThat(result).isNotNull();
 		System.out.println(toPrettyJson(result));
 	}
 	
@@ -513,6 +545,7 @@ public class AggTest {
 				.subAggregation(SubAggregations.sum("brand_sales", "price"))
 				.subAggregation(SubAggregations.avg("brand_avg_price", "price"))
 				.get();
+		assertThat(resultMap).isNotNull().isNotEmpty();
 		
 		System.out.println(toPrettyJson(resultMap));
 	}
@@ -551,6 +584,7 @@ public class AggTest {
 								.subAggregation(SubAggregations.sum("total_num", "num"))
 				)
 				.get();
+		assertThat(result).isNotNull().isNotEmpty();
 		
 		System.out.println(toPrettyJson(result));
 	}
@@ -589,6 +623,7 @@ public class AggTest {
 								.subAggregation(SubAggregations.sum("sales", "price"))
 				)
 				.get();
+		assertThat(result).isNotNull();
 		
 		System.out.println(toPrettyJson(result));
 	}
@@ -636,6 +671,7 @@ public class AggTest {
 								.subAggregation(SubAggregations.sum("sales", "price"))
 				)
 				.get();
+		assertThat(result).isNotNull();
 		
 		System.out.println(toPrettyJson(result));
 	}

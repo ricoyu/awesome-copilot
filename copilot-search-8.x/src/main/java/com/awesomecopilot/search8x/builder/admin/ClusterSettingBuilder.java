@@ -5,6 +5,8 @@ import co.elastic.clients.elasticsearch.cluster.PutClusterSettingsResponse;
 import co.elastic.clients.json.JsonData;
 import com.awesomecopilot.search8x.ElasticUtils;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.Map;
 
@@ -40,8 +42,8 @@ public class ClusterSettingBuilder {
 			
 			PutClusterSettingsResponse response = ElasticUtils.QUERY_CLIENT.cluster().putSettings(reqBuilder.build());
 			return response.acknowledged();
-		} catch (IOException e) {
-			throw new RuntimeException("Failed to update cluster settings", e);
+		} catch (IOException | ElasticsearchException e) {
+			throw new ElasticsearchOperationException("Failed to update cluster settings", e);
 		}
 	}
 }

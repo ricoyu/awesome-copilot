@@ -11,6 +11,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -67,8 +69,8 @@ public class ElasticPutMappingBuilder extends AbstractMappingBuilder {
 			reqBuilder.index(index);
 			
 			return ElasticUtils.QUERY_CLIENT.indices().putMapping(reqBuilder.build()).acknowledged();
-		} catch (IOException e) {
-			throw new RuntimeException("Failed to put mapping for index: " + index, e);
+		} catch (IOException | ElasticsearchException e) {
+			throw new ElasticsearchOperationException("Failed to put mapping for index: " + index, e);
 		}
 	}
 }

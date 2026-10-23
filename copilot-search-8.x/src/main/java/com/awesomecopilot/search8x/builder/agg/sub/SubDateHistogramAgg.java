@@ -228,7 +228,7 @@ public abstract class SubDateHistogramAgg {
 			if (minDocCount != null) {
 				dh.minDocCount(minDocCount);
 			}
-			if (minDocCount != null && maxBound != null) {
+			if (minBound != null && maxBound != null) {
 				dh.extendedBounds(ExtendedBounds.of(eb -> eb
 						.min(FieldDateMath.of(f -> f.value(minBound.doubleValue())))
 						.max(FieldDateMath.of(f -> f.value(maxBound.doubleValue())))));

@@ -15,6 +15,8 @@ import com.awesomecopilot.search8x.enums.Dynamic;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import co.elastic.clients.elasticsearch._types.ElasticsearchException;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
@@ -125,8 +127,8 @@ public final class ElasticIndexBuilder {
 			CreateIndexRequest request = reqBuilder.build();
 			CreateIndexResponse response = ElasticUtils.QUERY_CLIENT.indices().create(request);
 			return response.acknowledged();
-		} catch (IOException e) {
-			throw new RuntimeException("Failed to create index: " + index, e);
+		} catch (IOException | ElasticsearchException e) {
+			throw new ElasticsearchOperationException("Failed to create index: " + index, e);
 		}
 	}
 	

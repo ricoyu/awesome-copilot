@@ -5,6 +5,7 @@ import co.elastic.clients.elasticsearch.core.UpdateRequest;
 import co.elastic.clients.elasticsearch.core.UpdateResponse;
 import co.elastic.clients.elasticsearch._types.Refresh;
 import com.awesomecopilot.search8x.ElasticUtils;
+import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
 import com.awesomecopilot.search8x.support.UpdateResult;
 
 import java.io.IOException;
@@ -182,9 +183,9 @@ public class ElasticUpdateBuilder {
                 updateResult.setResult(VERSION_CONFLICT);
                 return updateResult;
             }
-            throw new RuntimeException("Failed to execute update", e);
+            throw new ElasticsearchOperationException("Failed to execute update", e);
         } catch (IOException e) {
-            throw new RuntimeException("Failed to execute update", e);
+            throw new ElasticsearchOperationException("Failed to execute update", e);
         }
     }
 }
