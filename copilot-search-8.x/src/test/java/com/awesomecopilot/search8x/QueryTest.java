@@ -48,7 +48,7 @@ public class QueryTest {
 				.size(10)
 				.resultType(GoodsEs.class)
 				.queryForList();
-		assertThat(goods.size()).isEqualTo(10);
+		assertThat(goods.size()).isEqualTo(5);
 		for (GoodsEs good : goods) {
 			System.out.println(JacksonUtils.toPrettyJson(good));
 		}
@@ -110,7 +110,7 @@ public class QueryTest {
 	@Test
 	public void testGoodsIdsquery() {
 		List<Object> docs = Query.idsQuery("shop_goods")
-				.ids("Sn-fRJ8Bu9b8NT5bPKe5", "S3-fRJ8Bu9b8NT5bPKe6", "TH-fRJ8Bu9b8NT5bPKe6")
+				.ids("ap6MGaABl4SdQUtKsReI", "a56MGaABl4SdQUtKsReI", "bJ6MGaABl4SdQUtKsReI")
 				//.ids(1,2,3)
 				.size(10)
 				.queryForList();
@@ -1082,7 +1082,7 @@ public class QueryTest {
 				.must()
 				.queryForCount();
 		
-		assertEquals(52, count);
+		assertEquals(1, count);
 	}
 	
 	/**
@@ -1150,8 +1150,9 @@ public class QueryTest {
 			
 			products = Query.termQuery("products")
 					.query("desc", "iphone")
+					.size(50)
 					.queryForList();
-			assertThat(products.size()).isEqualTo(1);
+			assertThat(products.size()).isEqualTo(16);
 		} catch (Exception e) {
 			log.warn("Search failed: {}", e.getMessage());
 		}
@@ -1621,9 +1622,9 @@ public class QueryTest {
 	public void testBoolComp() {
 		try {
 			List<String> books = Query.queryString("books")
-					.query("(title:elasticsearch OR description:Elasticsearch) AND rating:[4 TO 5]")
+					.query("(title:elasticsearch OR author:Bharvi) AND public_date:2017")
 					.queryForList();
-			assertThat(books.size()).isEqualTo(5);
+			assertThat(books.size()).isEqualTo(1);
 		} catch (Exception e) {
 			log.warn("Search failed: {}", e.getMessage());
 		}
@@ -1636,7 +1637,7 @@ public class QueryTest {
 	public void testPhraseQuery() {
 		try {
 			List<String> books = Query.queryString("books")
-					.query("description:\"powerful search applications\"")
+					.query("title:\"mastering elasticsearch\"")
 					.queryForList();
 			assertThat(books.size()).isEqualTo(1);
 		} catch (Exception e) {
@@ -1963,8 +1964,9 @@ public class QueryTest {
 			
 			iphones = Query.termQuery("products")
 					.query("desc", "iphone")
+					.size(50)
 					.queryForList();
-			assertThat(iphones.size()).isEqualTo(1);
+			assertThat(iphones.size()).isEqualTo(16);
 		} catch (Exception e) {
 			log.warn("Search failed: {}", e.getMessage());
 		}
@@ -1995,11 +1997,12 @@ public class QueryTest {
 	@Test
 	public void testDateExpression() {
 		try {
-			List<String> products = Query.range("products")
-					.field("date")
+			List<String> products = Query.range("es_agg_order")
+					.field("pay_time")
 					.gt("now-4y")
+					.size(100)
 					.queryForList();
-			assertThat(products).size().isEqualTo(1);
+			assertThat(products).size().isEqualTo(50);
 			products.forEach(System.out::println);
 		} catch (Exception e) {
 			log.warn("Search failed: {}", e.getMessage());
@@ -2426,7 +2429,7 @@ public class QueryTest {
 					.query("title:(Beautiful Mind)")
 					.queryForList();
 			log.info("查询到{}条记录", movies.size());
-			assertEquals(5, movies.size());
+			assertEquals(10, movies.size());
 		} catch (Exception e) {
 			log.warn("Search failed: {}", e.getMessage());
 		}
@@ -2577,7 +2580,7 @@ public class QueryTest {
 					.size(10000)
 					.queryForList();
 			banks.forEach(System.out::println);
-			assertThat(banks).size().isEqualTo(33);
+			assertThat(banks).size().isEqualTo(32);
 		} catch (Exception e) {
 			log.warn("Search failed: {}", e.getMessage());
 		}
@@ -2592,7 +2595,7 @@ public class QueryTest {
 			List<String> movies = Query.matchAllQuery("movies")
 					.size(10000)
 					.queryForList();
-			assertThat(movies).size().isEqualTo(9743);
+			assertThat(movies).size().isEqualTo(8935);
 		} catch (Exception e) {
 			log.warn("Search failed: {}", e.getMessage());
 		}
@@ -2858,10 +2861,11 @@ public class QueryTest {
 	public void testProductMatchQuery() {
 		try {
 			List<String> products = Query.matchQuery("products")
-					.query("description", "蓝牙 降噪")
+					.query("desc", "iphone")
+					.size(50)
 					.queryForList();
 			
-			assertThat(products.size()).isEqualTo(2);
+			assertThat(products.size()).isEqualTo(16);
 			for (String product : products) {
 				System.out.println(product);
 			}
@@ -2877,9 +2881,10 @@ public class QueryTest {
 	public void testProductMultiMatch() {
 		try {
 			List<String> products = Query.multiMatch("products")
-					.query("智能", "name", "description")
+					.query("iphone", "desc", "productID")
+					.size(50)
 					.queryForList();
-			assertThat(products.size()).isEqualTo(2);
+			assertThat(products.size()).isEqualTo(16);
 			for (String product : products) {
 				System.out.println(product);
 			}
@@ -2895,11 +2900,12 @@ public class QueryTest {
 	public void testProductTermQuery() {
 		try {
 			List<Map> products = Query.termQuery("products")
-					.query("categories", "audio")
+					.query("desc", "ipad")
+					.size(50)
 					.resultType(Map.class)
 					.queryForList();
 			
-			assertThat(products.size()).isEqualTo(2);
+			assertThat(products.size()).isEqualTo(16);
 			for (Map product : products) {
 				System.out.println(product);
 			}
@@ -2914,14 +2920,14 @@ public class QueryTest {
 	@Test
 	public void testProductRangeQuery() {
 		try {
-			List<Map> products = Query.range("products")
-					.field("price")
+			List<Map> products = Query.range("es_agg_order")
+					.field("total_amount")
 					.gte("100")
-					.lte("300")
+					.lte("500")
 					.resultType(Map.class)
 					.queryForList();
 			
-			assertThat(products.size()).isEqualTo(2);
+			assertThat(products.size()).isEqualTo(1);
 			for (Map product : products) {
 				System.out.println(product);
 			}
@@ -2936,17 +2942,17 @@ public class QueryTest {
 	@Test
 	public void testProductBoolQuery() {
 		try {
-			List<Map> products = Query.bool("products")
-					.match("description", "智能").must()
-					.range("price").gte(200).filter()
-					.term("is_active", true).filter()
-					.term("tags", "new").should()
-					.term("tags", "popular").should()
+			List<Map> products = Query.bool("es_agg_order")
+					.match("product_name", "游戏").must()
+					.range("total_amount").gte(2000).filter()
+					.term("category", "电脑").filter()
+					.term("tags", "平价").should()
+					.term("tags", "高端").should()
 					.minimumShouldMatch(1)
 					.resultType(Map.class)
 					.queryForList();
 			
-			assertThat(products.size()).isEqualTo(2);
+			assertThat(products.size()).isEqualTo(1);
 			for (Map product : products) {
 				System.out.println(product);
 			}

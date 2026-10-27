@@ -11,6 +11,9 @@ public interface BoolRangeQuery extends BoolQuery {
     BoolRangeQuery lte(Object lte);
     BoolRangeQuery gt(Object gt);
     BoolRangeQuery lt(Object lt);
+    BoolRangeQuery format(String format);
+    BoolRangeQuery timeZone(String timeZone);
+    BoolRangeQuery boost(float boost);
     
     // 执行方法
     <T> List<T> queryForList();

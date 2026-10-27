@@ -120,46 +120,58 @@ public final class AggResultSupport {
 	 * @return Map<String, Object> 聚合结果，key 为范围标识，value 为文档数量
 	 */
 	@SuppressWarnings("unchecked")
-	public static <T> Map<String, T> rangeResult(Map<String, Aggregate> aggregations, String aggName) {
-		Map<String, T> result = new HashMap<>();
-		
+	public static List<Map<String, Object>> rangeResult(Map<String, Aggregate> aggregations, String aggName) {
+		List<Map<String, Object>> rows = new ArrayList<>();
 		if (aggregations == null || aggregations.isEmpty()) {
-			return result;
+			return rows;
 		}
-		
 		Aggregate aggregate = aggregations.get(aggName);
 		if (aggregate == null) {
 			log.warn("Aggregation [{}] not found in response", aggName);
-			return result;
+			return rows;
 		}
-		
-		// P1-16: 支持 range 家族: range / date_range / ip_range / geo_distance
+		// range 家族: range / date_range / ip_range / geo_distance, 桶行统一带 key/from/to/doc_count 与平铺的子聚合
 		if (aggregate.isRange()) {
 			for (var bucket : bucketsOf(aggregate.range().buckets())) {
-				String key = (bucket.key() != null && !bucket.key().isEmpty()) ? bucket.key() : rangeBoundaryKey(bucket.from(), bucket.to());
-				result.put(key, (T) Long.valueOf(bucket.docCount()));
+				rows.add(rangeRow(bucket.key(), bucket.from(), bucket.to(), bucket.docCount(), bucket.aggregations()));
 			}
 		} else if (aggregate.isDateRange()) {
 			for (var bucket : bucketsOf(aggregate.dateRange().buckets())) {
-				String key = (bucket.key() != null && !bucket.key().isEmpty()) ? bucket.key() : rangeBoundaryKey(bucket.from(), bucket.to());
-				result.put(key, (T) Long.valueOf(bucket.docCount()));
+				rows.add(rangeRow(bucket.key(), bucket.from(), bucket.to(), bucket.docCount(), bucket.aggregations()));
 			}
 		} else if (aggregate.isIpRange()) {
 			for (var bucket : bucketsOf(aggregate.ipRange().buckets())) {
-				String key = (bucket.key() != null && !bucket.key().isEmpty()) ? bucket.key() : rangeBoundaryKey(bucket.from(), bucket.to());
-				result.put(key, (T) Long.valueOf(bucket.docCount()));
+				rows.add(rangeRow(bucket.key(), bucket.from(), bucket.to(), bucket.docCount(), bucket.aggregations()));
 			}
 		} else if (aggregate.isGeoDistance()) {
 			for (var bucket : bucketsOf(aggregate.geoDistance().buckets())) {
-				String key = (bucket.key() != null && !bucket.key().isEmpty()) ? bucket.key() : rangeBoundaryKey(bucket.from(), bucket.to());
-				result.put(key, (T) Long.valueOf(bucket.docCount()));
+				rows.add(rangeRow(bucket.key(), bucket.from(), bucket.to(), bucket.docCount(), bucket.aggregations()));
 			}
 		} else {
 			throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
 					+ "] 不是 range 家族, 无法按 range 解析");
 		}
-		
-		return result;
+		return rows;
+	}
+	
+	
+	/**
+	 * range 家族桶行: 没设显式 key 时用 from-to 边界拼, 子聚合平铺进同一行
+	 */
+	private static Map<String, Object> rangeRow(String key, Object from, Object to, long docCount, Map<String, Aggregate> subAggregations) {
+		Map<String, Object> row = new LinkedHashMap<>();
+		row.put("key", (key != null && !key.isEmpty()) ? key : rangeBoundaryKey(from, to));
+		if (from != null) {
+			row.put("from", from);
+		}
+		if (to != null) {
+			row.put("to", to);
+		}
+		row.put("doc_count", docCount);
+		if (subAggregations != null && !subAggregations.isEmpty()) {
+			row.putAll(parseSubAggregations(subAggregations));
+		}
+		return row;
 	}
 	
 	/**
@@ -179,36 +191,25 @@ public final class AggResultSupport {
 	 * @return Map<String, Object> 聚合结果，key 为桶的 key（数值），value 为文档数量
 	 */
 	@SuppressWarnings("unchecked")
-	public static <T> Map<String, T> histogramResult(Map<String, Aggregate> aggregations, String aggName) {
-		Map<String, T> result = new HashMap<>();
-		
+	public static List<Map<String, Object>> histogramResult(Map<String, Aggregate> aggregations, String aggName) {
+		List<Map<String, Object>> rows = new ArrayList<>();
 		if (aggregations == null || aggregations.isEmpty()) {
-			return result;
+			return rows;
 		}
-		
 		Aggregate aggregate = aggregations.get(aggName);
 		if (aggregate == null) {
 			log.warn("Aggregation [{}] not found in response", aggName);
-			return result;
+			return rows;
 		}
-		
-		// 处理 Histogram 聚合
 		if (aggregate.isHistogram()) {
 			for (co.elastic.clients.elasticsearch._types.aggregations.HistogramBucket bucket : bucketsOf(aggregate.histogram().buckets())) {
-				// Histogram bucket 的 key 是 double 类型
-				Double key = bucket.key();
-				long docCount = bucket.docCount();
-				
-				log.debug("Histogram Bucket [{}]: Key={}, DocCount={}",
-						aggName, key, docCount);
-				result.put(String.valueOf(key), (T) Long.valueOf(docCount));
+				rows.add(bucketRow(keyOrRaw(bucket.keyAsString(), bucket.key()), bucket.docCount(), bucket.aggregations()));
 			}
 		} else {
 			throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
-					+ "] 不是 histogram, 无法按 histogram 解析");
+					+ "] 不是 histogram");
 		}
-		
-		return result;
+		return rows;
 	}
 	
 	/**
@@ -219,53 +220,29 @@ public final class AggResultSupport {
 	 * @return Map<String, Object> 聚合结果，key 为桶的 key（日期字符串或时间戳），value 为文档数量
 	 */
 	@SuppressWarnings("unchecked")
-	public static <T> Map<String, T> dateHistogramResult(Map<String, Aggregate> aggregations, String aggName) {
-		Map<String, T> result = new HashMap<>();
-		
+	public static List<Map<String, Object>> dateHistogramResult(Map<String, Aggregate> aggregations, String aggName) {
+		List<Map<String, Object>> rows = new ArrayList<>();
 		if (aggregations == null || aggregations.isEmpty()) {
-			return result;
+			return rows;
 		}
-		
 		Aggregate aggregate = aggregations.get(aggName);
 		if (aggregate == null) {
 			log.warn("Aggregation [{}] not found in response", aggName);
-			return result;
+			return rows;
 		}
-		
-		// 处理 Date Histogram 聚合
 		if (aggregate.isDateHistogram()) {
 			for (co.elastic.clients.elasticsearch._types.aggregations.DateHistogramBucket bucket : bucketsOf(aggregate.dateHistogram().buckets())) {
-				// P1-18: 优先使用 key_as_string(请求里的 format 生效), 没有则用 epoch 毫秒
-				String key = (bucket.keyAsString() != null && !bucket.keyAsString().isEmpty())
-						? bucket.keyAsString() : String.valueOf(bucket.key());
-				long docCount = bucket.docCount();
-				log.debug("Date Histogram Bucket [{}]: Key={}, DocCount={}", aggName, key, docCount);
-				result.put(key, (T) Long.valueOf(docCount));
+				rows.add(bucketRow(keyOrRaw(bucket.keyAsString(), bucket.key()), bucket.docCount(), bucket.aggregations()));
 			}
 		} else if (aggregate.isAutoDateHistogram()) {
-			// P1-36: auto_date_histogram 与 date_histogram 同用 DateHistogramBucket, 同样优先 keyAsString
-			var adhb = aggregate.autoDateHistogram().buckets();
-			if (adhb.isArray()) {
-				for (var bucket : adhb.array()) {
-					String key = (bucket.keyAsString() != null && !bucket.keyAsString().isEmpty())
-							? bucket.keyAsString() : String.valueOf(bucket.key());
-					long docCount = bucket.docCount();
-					result.put(key, (T) Long.valueOf(docCount));
-				}
-			} else {
-				for (var bucket : adhb.keyed().values()) {
-					String key = (bucket.keyAsString() != null && !bucket.keyAsString().isEmpty())
-							? bucket.keyAsString() : String.valueOf(bucket.key());
-					long docCount = bucket.docCount();
-					result.put(key, (T) Long.valueOf(docCount));
-				}
+			for (var bucket : bucketsOf(aggregate.autoDateHistogram().buckets())) {
+				rows.add(bucketRow(keyOrRaw(bucket.keyAsString(), bucket.key()), bucket.docCount(), bucket.aggregations()));
 			}
 		} else {
 			throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
-					+ "] 不是 date_histogram, 无法按 dateHistogram 解析");
+					+ "] 不是 date_histogram");
 		}
-		
-		return result;
+		return rows;
 	}
 	
 	/**
@@ -616,48 +593,9 @@ public final class AggResultSupport {
 	 */
 	@SuppressWarnings("unchecked")
 	public static <T> Map<String, T> compositeResult(Map<String, Aggregate> aggregations) {
-		Map<String, Object> result = new HashMap<>();
-		
-		if (aggregations == null || aggregations.isEmpty()) {
-			return (Map<String, T>) (Map<?, ?>) result;
-		}
-		
-		// 遍历所有聚合，根据类型分别解析
-		for (Map.Entry<String, Aggregate> entry : aggregations.entrySet()) {
-			String aggName = entry.getKey();
-			Aggregate aggregate = entry.getValue();
-			
-			if (aggregate == null) {
-				continue;
-			}
-			
-			// 根据聚合类型调用相应的解析方法
-			if (aggregate.isStats()) {
-				result.put(aggName, statsResult(aggregations, aggName));
-			} else if (aggregate.isExtendedStats()) {
-				result.put(aggName, extendedStatsResult(aggregations, aggName));
-			} else if (aggregate.isCardinality()) {
-				result.put(aggName, cardinalityResult(aggregations, aggName));
-			} else if (aggregate.isValueCount()) {
-				ValueCountAggResult valueCountAggResult = valueCountResult(aggregations, aggName);
-				result.put(aggName, Long.valueOf(valueCountAggResult.getValue()));
-			} else if (aggregate.isSum()) {
-				result.put(aggName, sumResult(aggregations, aggName));
-			} else if (aggregate.isAvg()) {
-				result.put(aggName, avgResult(aggregations, aggName));
-			} else if (aggregate.isMin()) {
-				result.put(aggName, minResult(aggregations, aggName));
-			} else if (aggregate.isMax()) {
-				result.put(aggName, maxResult(aggregations, aggName));
-			} else if (isBucketKind(aggregate)) {
-				result.put(aggName, termsResult(aggregate));
-			} else {
-				throw new UnsupportedOperationException("聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
-						+ "] 解析层还没有分支, 已支持的桶类型: " + SUPPORTED_BUCKET_KINDS);
-			}
-		}
-		
-		return (Map<String, T>) (Map<?, ?>) result;
+		// 与桶内子聚合走同一份类型分派, 避免同一结果换个入口就抛异常;
+		// valueCount 统一为 ValueCountAggResult 形状
+		return (Map<String, T>) (Map<?, ?>) parseSubAggregations(aggregations);
 	}
 	
 	/**
@@ -737,14 +675,6 @@ public final class AggResultSupport {
 			// P1-17: string_stats
 			else if (aggregate.isStringStats()) {
 				result.put(aggName, stringStatsMap(aggregate.stringStats()));
-			}
-			// P1-17: filters 多过滤条件聚合
-			else if (aggregate.isFilters()) {
-				result.put(aggName, rowsFor(aggName, aggregate));
-			}
-			// P1-17: geotile_grid
-			else if (aggregate.isGeotileGrid()) {
-				result.put(aggName, rowsFor(aggName, aggregate));
 			} else {
 				throw new UnsupportedOperationException("子聚合 [" + aggName + "] 的结果类型 [" + aggregate._kind()
 						+ "] 解析层还没有分支, 已支持的桶类型: " + SUPPORTED_BUCKET_KINDS);
@@ -794,32 +724,6 @@ public final class AggResultSupport {
 	}
 	
 	/**
-	 * 获取 Terms 聚合的总桶数
-	 *
-	 * @param aggregations ES 8.x 聚合 Map (name -> Aggregate)
-	 * @return 总桶数
-	 */
-	public static Integer termsTotalBuckets(Map<String, Aggregate> aggregations) {
-		if (aggregations == null || aggregations.isEmpty()) {
-			return 0;
-		}
-		
-		for (Map.Entry<String, Aggregate> entry : aggregations.entrySet()) {
-			Aggregate aggregate = entry.getValue();
-			
-			if (aggregate == null) {
-				continue;
-			}
-			
-			if (isBucketKind(aggregate)) {
-				return rowsFor(entry.getKey(), aggregate).size();
-			}
-		}
-		
-		return 0;
-	}
-	
-	/**
 	 * multi_terms 桶解析: key 保持成 List<String>(每个分组字段一项), 另附 key_as_string,
 	 * 子聚合按已有约定平铺进同一行
 	 */
@@ -849,6 +753,20 @@ public final class AggResultSupport {
 			rows.add(result);
 		}
 		return rows;
+	}
+	
+	/**
+	 * composite 聚合的一页结果: 桶行 + after_key(续页凭据)。
+	 * after_key 为空表示 ES 判定已经没有后续桶。
+	 */
+	public static com.awesomecopilot.search8x.vo.CompositeResult compositePageResult(String aggName, Aggregate aggregate) {
+		co.elastic.clients.elasticsearch._types.aggregations.CompositeAggregate composite = aggregate.composite();
+		List<Map<String, Object>> rows = rowsFor(aggName, aggregate);
+		Map<String, Object> afterKey = new LinkedHashMap<>();
+		if (composite.afterKey() != null) {
+			composite.afterKey().forEach((k, fv) -> afterKey.put(k, fv == null ? null : fv._get()));
+		}
+		return new com.awesomecopilot.search8x.vo.CompositeResult(rows, afterKey.isEmpty() ? null : afterKey);
 	}
 	
 	/**
@@ -889,12 +807,12 @@ public final class AggResultSupport {
 				return rows;
 			case Lterms:
 				for (LongTermsBucket bucket : bucketsOf(aggregate.lterms().buckets())) {
-					rows.add(bucketRow(bucket.keyAsString(), bucket.docCount(), bucket.aggregations()));
+					rows.add(bucketRow(keyOrRaw(bucket.keyAsString(), bucket.key()), bucket.docCount(), bucket.aggregations()));
 				}
 				return rows;
 			case Dterms:
 				for (DoubleTermsBucket bucket : bucketsOf(aggregate.dterms().buckets())) {
-					rows.add(bucketRow(bucket.keyAsString(), bucket.docCount(), bucket.aggregations()));
+					rows.add(bucketRow(keyOrRaw(bucket.keyAsString(), bucket.key()), bucket.docCount(), bucket.aggregations()));
 				}
 				return rows;
 			case Sigsterms:
@@ -904,7 +822,7 @@ public final class AggResultSupport {
 				return rows;
 			case Siglterms:
 				for (SignificantLongTermsBucket bucket : bucketsOf(aggregate.siglterms().buckets())) {
-					rows.add(bucketRow(bucket.keyAsString(), bucket.docCount(), bucket.aggregations()));
+					rows.add(bucketRow(keyOrRaw(bucket.keyAsString(), bucket.key()), bucket.docCount(), bucket.aggregations()));
 				}
 				return rows;
 			case Srareterms:
@@ -914,7 +832,7 @@ public final class AggResultSupport {
 				return rows;
 			case Lrareterms:
 				for (LongRareTermsBucket bucket : bucketsOf(aggregate.lrareterms().buckets())) {
-					rows.add(bucketRow(bucket.keyAsString(), bucket.docCount(), bucket.aggregations()));
+					rows.add(bucketRow(keyOrRaw(bucket.keyAsString(), bucket.key()), bucket.docCount(), bucket.aggregations()));
 				}
 				return rows;
 			case MultiTerms:
@@ -942,6 +860,15 @@ public final class AggResultSupport {
 		}
 		return new ArrayList<>(buckets.keyed().values());
 	}
+	
+	/**
+	 * 桶 key 的展示值: ES 带出了 key_as_string(长整型桶或设了 format)就用它, 否则退回原始值转串,
+	 * 不直接取可空字段, 避免数值字段的桶 key 整体丢失
+	 */
+	private static String keyOrRaw(String keyAsString, Object rawKey) {
+		return (keyAsString != null && !keyAsString.isEmpty()) ? keyAsString : String.valueOf(rawKey);
+	}
+	
 	
 	private static Map<String, Object> bucketRow(Object key, long docCount, Map<String, Aggregate> subAggregations) {
 		Map<String, Object> row = new LinkedHashMap<>();

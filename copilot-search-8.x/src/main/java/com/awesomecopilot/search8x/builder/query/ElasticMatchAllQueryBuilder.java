@@ -36,26 +36,22 @@ public class ElasticMatchAllQueryBuilder extends BaseQueryBuilder implements Boo
 
     @Override
     public ElasticBoolQueryBuilder must() {
-        boolQueryBuilder.must(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::must, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder mustNot() {
-        boolQueryBuilder.mustNot(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::mustNot, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder should() {
-        boolQueryBuilder.should(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::should, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder filter() {
-        boolQueryBuilder.filter(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::filter, boolQueryBuilder);
     }
 
     void setBoolQueryBuilder(ElasticBoolQueryBuilder boolQueryBuilder) {

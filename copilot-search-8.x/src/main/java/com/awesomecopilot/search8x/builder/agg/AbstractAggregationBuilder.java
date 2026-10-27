@@ -90,8 +90,16 @@ public abstract class AbstractAggregationBuilder {
 	 * @return 详细错误描述, 如果不是 ElasticsearchException 则返回普通异常消息
 	 */
 	protected static String extractEsErrorDetails(Exception e) {
-		if (e instanceof ElasticsearchException) {
-			ElasticsearchException esException = (ElasticsearchException) e;
+		// 各调用点现已把 ElasticsearchException 包装进 ElasticsearchOperationException,
+		// 要沿 cause 链找到底层的客户端异常再取 error 详情
+		ElasticsearchException esException = null;
+		for (Throwable cursor = e; cursor != null; cursor = cursor.getCause()) {
+			if (cursor instanceof ElasticsearchException) {
+				esException = (ElasticsearchException) cursor;
+				break;
+			}
+		}
+		if (esException != null) {
 			ErrorCause errorCause = esException.error();
 			if (errorCause != null) {
 				List<ErrorCause> rootCauses = errorCause.rootCause();
@@ -169,7 +177,7 @@ public abstract class AbstractAggregationBuilder {
 	 * ES 8.x 默认 track_total_hits=10000，超出部分返回 relation="gte"（总数只是下限）。
 	 * 聚合路径默认不下发该参数（跟 ES 默认走），调用方显式传 {@code true} 可拿到精确总数。
 	 *
-	 * @param trackTotalHits true=精确计数，false=使用 ES 默认（10000 上限）
+	 * @param trackTotalHits true=精确计数; false=ES 完全不统计总数(响应无 hits.total)。想要"不下发参数、按 ES 默认 10000 阈值"请改用 {@link #trackTotalHits(long)} 或不设置
 	 * @return this
 	 */
 	public AbstractAggregationBuilder trackTotalHits(boolean trackTotalHits) {
@@ -185,6 +193,9 @@ public abstract class AbstractAggregationBuilder {
 	 * @return this
 	 */
 	public AbstractAggregationBuilder trackTotalHits(long threshold) {
+		if (threshold < 0) {
+			throw new IllegalArgumentException("track_total_hits threshold must be >= 0, got: " + threshold);
+		}
 		this.trackTotalHitsThreshold = threshold;
 		this.trackTotalHits = null;
 		return this;

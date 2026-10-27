@@ -78,6 +78,9 @@ public class ElasticMatchPhrasePrefixQueryBuilder extends BaseQueryBuilder {
             if (maxExpansions != null) {
                 mpp.maxExpansions(maxExpansions);
             }
+            if (boost != 1f) {
+                mpp.boost(boost);
+            }
             return mpp;
         }));
     }

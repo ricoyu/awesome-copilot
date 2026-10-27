@@ -55,6 +55,9 @@ public class ElasticMatchPhraseQueryBuilder extends BaseQueryBuilder {
             if (slop != null) {
                 mp.slop(slop);
             }
+            if (boost != 1f) {
+                mp.boost(boost);
+            }
             return mp;
         }));
     }

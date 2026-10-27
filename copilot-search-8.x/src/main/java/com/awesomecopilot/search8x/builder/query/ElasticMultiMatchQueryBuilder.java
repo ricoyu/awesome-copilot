@@ -24,6 +24,8 @@ public class ElasticMultiMatchQueryBuilder extends BaseQueryBuilder implements B
     private Double tieBreaker;
     private Operator operator;
     private Object minimumShouldMatch;
+    private String analyzer;
+    private Boolean lenient;
     private ElasticBoolQueryBuilder boolQueryBuilder;
 
     public ElasticMultiMatchQueryBuilder(String... indices) {
@@ -56,6 +58,22 @@ public class ElasticMultiMatchQueryBuilder extends BaseQueryBuilder implements B
         return this;
     }
 
+    /**
+     * 指定分词器, 对应原生 multi_match.analyzer。
+     */
+    public ElasticMultiMatchQueryBuilder analyzer(String analyzer) {
+        this.analyzer = analyzer;
+        return this;
+    }
+
+    /**
+     * 类型不宽容错, 对应原生 multi_match.lenient。
+     */
+    public ElasticMultiMatchQueryBuilder lenient(boolean lenient) {
+        this.lenient = lenient;
+        return this;
+    }
+
     public ElasticMultiMatchQueryBuilder minimumShouldMatch(String minimumShouldMatch) {
         this.minimumShouldMatch = minimumShouldMatch;
         return this;
@@ -79,26 +97,22 @@ public class ElasticMultiMatchQueryBuilder extends BaseQueryBuilder implements B
 
     @Override
     public ElasticBoolQueryBuilder must() {
-        boolQueryBuilder.must(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::must, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder mustNot() {
-        boolQueryBuilder.mustNot(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::mustNot, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder should() {
-        boolQueryBuilder.should(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::should, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder filter() {
-        boolQueryBuilder.filter(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::filter, boolQueryBuilder);
     }
 
     void setBoolQueryBuilder(ElasticBoolQueryBuilder boolQueryBuilder) {
@@ -117,6 +131,12 @@ public class ElasticMultiMatchQueryBuilder extends BaseQueryBuilder implements B
             }
             if (tieBreaker != null) {
                 mm.tieBreaker(tieBreaker);
+            }
+            if (analyzer != null) {
+                mm.analyzer(analyzer);
+            }
+            if (lenient != null) {
+                mm.lenient(lenient);
             }
             if (operator != null) {
                 mm.operator(operator);

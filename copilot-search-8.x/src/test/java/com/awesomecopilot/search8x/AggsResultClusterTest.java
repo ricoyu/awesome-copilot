@@ -75,51 +75,58 @@ public class AggsResultClusterTest {
 
 	@Test
 	public void testRangeReturnsDocCountPerBucket() {
-		Map<String, Object> buckets = ElasticUtils.Aggs.range(IDX)
+		List<Map<String, Object>> rows = ElasticUtils.Aggs.range(IDX)
 				.of("amount_range", "total_amount")
 				.addRange("low", 0, 2000)
 				.addRange("mid", 2000, 6000)
 				.addUnboundedFrom("high", 6000)
 				.get();
-		log.info("range: {}", buckets);
+		log.info("range: {}", rows);
 
-		assertThat(buckets).isNotEmpty();
-		assertThat(buckets).containsKeys("low", "mid", "high");
-		assertThat(((Number) buckets.get("low")).longValue()).isPositive();
+		assertThat(rows).isNotEmpty();
+		assertThat(rows).extracting("key").contains("low", "mid", "high");
+		Map<String, Object> low = rows.stream().filter(r -> "low".equals(r.get("key"))).findFirst().orElseThrow();
+		assertThat(((Number) low.get("doc_count")).longValue()).isPositive();
 	}
 
 	@Test
 	public void testHistogramReturnsBuckets() {
-		Map<String, Object> buckets = ElasticUtils.Aggs.histogram(IDX)
+		List<Map<String, Object>> rows = ElasticUtils.Aggs.histogram(IDX)
 				.of("price_hist", "price")
 				.interval(2000)
 				.get();
-		log.info("histogram: {}", buckets);
+		log.info("histogram: {}", rows);
 
-		assertThat(buckets).as("histogram 要解析出桶").isNotEmpty();
+		assertThat(rows).as("histogram 要解析出行结构(含 key 与 doc_count)").isNotEmpty();
 		// min_doc_count 默认 0 时 ES 会返回空桶, 这里按总量守恒断言, 不要求每个桶都有文档
 		long total = 0;
-		for (Object v : buckets.values()) {
-			total += ((Number) v).longValue();
+		for (Map<String, Object> row : rows) {
+			assertThat(row.get("key")).isNotNull();
+			total += ((Number) row.get("doc_count")).longValue();
 		}
 		assertThat(total).as("各桶文档数之和应等于索引文档总数").isEqualTo(50L);
 	}
 
 	@Test
 	public void testDateHistogramReturnsBuckets() {
-		Map<String, Object> buckets = ElasticUtils.Aggs.dateHistogram(IDX)
+		List<Map<String, Object>> rows = ElasticUtils.Aggs.dateHistogram(IDX)
 				.of("pay_month", "pay_time")
 				.calendarInterval(CalendarInterval.MONTH)
 				.format("yyyy-MM")
 				.timezone("Asia/Shanghai")
+				.subAggregation(SubAggregations.avg("avg_amount", "total_amount"))
 				.get();
-		log.info("dateHistogram: {}", buckets);
+		log.info("dateHistogram: {}", rows);
 
-		assertThat(buckets).as("dateHistogram 要解析出按月分桶").isNotEmpty();
-		assertThat(buckets).hasSize(3); // 数据覆盖 2026-01 ~ 2026-03
-		// 当前解析层用 epoch 毫秒当 key, 请求里设置的 format("yyyy-MM") 只体现在 ES 返回的 key_as_string 上,
-		// 没有透出到结果里 —— 要不要改成可读 key 属于行为变更, 等拍板（见评审 P1-36）
-		assertThat(buckets.keySet()).allMatch(k -> k.matches("\\d{13}"));
+		assertThat(rows).as("dateHistogram 要解析出按月分桶").isNotEmpty();
+		assertThat(rows).hasSize(3); // 数据覆盖 2026-01 ~ 2026-03
+		assertThat(rows).allSatisfy(row -> {
+			// 请求设置了 format("yyyy-MM") 时, 解析层优先取 ES 返回的 key_as_string, key 是格式化后的年月串
+			assertThat(String.valueOf(row.get("key"))).matches("\\d{4}-\\d{2}");
+			assertThat(((Number) row.get("doc_count")).longValue()).isPositive();
+			// 桶内挂的 avg 子聚合要平铺进同一行, 不能再丢
+			assertThat(row.get("avg_amount")).isInstanceOf(Number.class);
+		});
 	}
 
 	@Test

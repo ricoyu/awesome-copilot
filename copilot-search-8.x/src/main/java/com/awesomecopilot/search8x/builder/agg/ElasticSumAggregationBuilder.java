@@ -77,7 +77,13 @@ public class ElasticSumAggregationBuilder extends AbstractAggregationBuilder imp
 		Aggregation aggregation = build();
 		
 		SearchRequest.Builder builder = searchRequestBuilder();
-		builder.aggregations(name, aggregation).size(0);
+		// 捎带同字段的 value_count: 客户端 metric 的 value 是原始 double, 没数据时是 0.0 与真实值 0 无法区分,
+		// 用命中数判定, count=0 返回 null
+		final String countAggName = name + "__vc";
+		final String countField = field;
+		builder.aggregations(name, aggregation)
+				.aggregations(countAggName, a -> a.valueCount(v -> v.field(countField)))
+				.size(0);
 		SearchRequest request = builder.build();
 		logDsl(request);
 		
@@ -92,6 +98,10 @@ public class ElasticSumAggregationBuilder extends AbstractAggregationBuilder imp
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();
 		
+		co.elastic.clients.elasticsearch._types.aggregations.Aggregate countAgg = aggregations.get(countAggName);
+		if (countAgg != null && countAgg.isValueCount() && countAgg.valueCount().value() == 0L) {
+			return null;
+		}
 		return AggResultSupport.sumResult(aggregations, name);
 	}
 }

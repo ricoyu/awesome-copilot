@@ -126,6 +126,18 @@ public class DocIdWritePathTest {
 	}
 
 	@Test
+	public void testBulkIndexConcurrentUsesDocIdAsEsId() {
+		String index = tempIndex();
+
+		ElasticUtils.bulkIndexConcurrent(index, Arrays.asList(doc("cid-1", "G350"), doc("cid-2", "G351")));
+
+		// GET 是实时的, 不依赖 refresh; _id 若不是 @DocId 值, 这里取不到文档
+		// 实时 GET 命中即证明 _id 是业务 id; 同 id 重跑会覆盖而非新增
+		assertThat(ElasticUtils.get(index, "cid-1")).as("bulkIndexConcurrent 应以 @DocId 值作 _id").isNotNull();
+		assertThat(ElasticUtils.get(index, "cid-2")).isNotNull();
+	}
+
+	@Test
 	public void testDocumentWithoutDocIdStillGetsAnId() {
 		String index = tempIndex();
 		Map<String, Object> doc = new LinkedHashMap<>();

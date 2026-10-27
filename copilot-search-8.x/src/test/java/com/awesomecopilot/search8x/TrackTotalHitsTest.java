@@ -26,14 +26,14 @@ class TrackTotalHitsTest {
 	// ───────────────────── DSL 下发测试 ─────────────────────
 
 	@Test
-	void testDefaultTrackTotalHitsIsTrueInDsl() throws Exception {
-		// 默认 trackTotalHits=true，DSL 里应出现 "track_total_hits":true
+	void testDefaultDoesNotSendTrackTotalHits() throws Exception {
+		// 默认不下发 track_total_hits, 与 ES 原生默认(数到 10000 停)一致
 		ElasticMatchQueryBuilder builder = (ElasticMatchQueryBuilder) ElasticUtils.Query
 				.matchQuery("test_index")
 				.query("name", "test");
 
 		String dsl = buildSearchRequestDsl(builder);
-		assertThat(dsl).contains("\"track_total_hits\":true");
+		assertThat(dsl).doesNotContain("\"track_total_hits\"");
 	}
 
 	@Test
@@ -61,14 +61,14 @@ class TrackTotalHitsTest {
 	// ───────────────────── 字段默认值测试 ─────────────────────
 
 	@Test
-	void testBaseQueryBuilderDefaultTrackTotalHitsIsTrue() throws Exception {
+	void testBaseQueryBuilderDefaultTrackTotalHitsIsUnset() throws Exception {
 		ElasticMatchQueryBuilder builder = (ElasticMatchQueryBuilder) ElasticUtils.Query
 				.matchQuery("test_index")
 				.query("name", "test");
 
 		Field f = builder.getClass().getSuperclass().getDeclaredField("trackTotalHits");
 		f.setAccessible(true);
-		assertThat(f.get(builder)).isEqualTo(Boolean.TRUE);
+		assertThat(f.get(builder)).isNull();
 	}
 
 	@Test

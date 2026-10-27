@@ -114,16 +114,28 @@ class DeepPagingGuardTest {
 	// ─────────── from + size > 10000 但用了 search_after 放行 ───────────
 
 	@Test
-	void testFromPlusSizeExceeds10000WithSearchAfterPasses() {
-		// from=9990, size=20 → from+size=10010 > 10000，
-		// 但设了 searchAfter，应该放行（search_after 不受 from+size 限制）
+	void testSearchAfterWithNonZeroFromIsRejected() {
+		// ES 硬性规则: search_after 时 from 必须为 0(from=9990+searchAfter 服务端直接 400)。
+		// 旧用例把"本地放行"钉成期望行为是错的, 现按服务端语义本地先拦。
 		TestQueryBuilder builder = new TestQueryBuilder("test_index")
 				.from(9990)
 				.size(20)
 				.sort("id:asc")
 				.searchAfter(new Object[]{"last_id_value"});
 
-		// 不抛异常即通过
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> invokeApplyCommonOptions(builder))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("search_after");
+	}
+
+	@Test
+	void testFromZeroWithSearchAfterSkipsWindowCheck() {
+		// 真正的游标翻页形态: 不设 from, size 超过窗口也不拦(search_after 不受 max_result_window 限制)
+		TestQueryBuilder builder = new TestQueryBuilder("test_index")
+				.size(10010)
+				.sort("id:asc")
+				.searchAfter(new Object[]{"last_id_value"});
+
 		invokeApplyCommonOptions(builder);
 	}
 
@@ -161,12 +173,38 @@ class DeepPagingGuardTest {
 	}
 
 	@Test
-	void testFromWithNullSizeDoesNotThrowSizeCheck() {
-		// from=100, size=null → size 为 null 不触发 size<0 校验，也不触发 from+size 校验
+	void testFromWithNullSizeAndSmallOffsetPasses() {
+		// from=100, size=null → 100+10(ES 默认 size) ≤ 10000，不触发拦截
 		TestQueryBuilder builder = new TestQueryBuilder("test_index")
 				.from(100);
 
 		invokeApplyCommonOptions(builder);
+	}
+
+	@Test
+	void testFromWithNullSizeCheckedAgainstDefaultEsSize10() {
+		// size 不设时 ES 按默认 size=10 计入窗口: from=9995 → 9995+10=10005 > 10000, 本地应拦下
+		TestQueryBuilder builder = new TestQueryBuilder("test_index")
+				.from(9995);
+
+		assertThatThrownBy(() -> invokeApplyCommonOptions(builder))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("exceeds max_result_window");
+	}
+
+	@Test
+	void testMaxResultWindowThresholdIsConfigurable() {
+		// 索引把 max_result_window 调大的场景: 阈值可按系统属性放宽, 2000 以内不拦
+		System.setProperty("elastic.search.max.result.window", "2000");
+		try {
+			TestQueryBuilder builder = new TestQueryBuilder("test_index")
+					.from(1500)
+					.size(300);
+
+			invokeApplyCommonOptions(builder);
+		} finally {
+			System.clearProperty("elastic.search.max.result.window");
+		}
 	}
 
 	// ─────────── from=0, size=0 边界 ───────────

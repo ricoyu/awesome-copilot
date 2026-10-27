@@ -5,3 +5,7 @@ logs
 target/
 *.iml
 config/
+# 调试探针输出产物
+cp.txt
+jar_contents.txt
+compile_output.txt

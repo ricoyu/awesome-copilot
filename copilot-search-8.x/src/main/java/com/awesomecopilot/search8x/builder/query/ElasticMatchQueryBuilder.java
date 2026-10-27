@@ -18,6 +18,10 @@ public class ElasticMatchQueryBuilder extends BaseQueryBuilder implements BoolMa
     private String nestedPath;
     private Operator operator;
     private Object minimumShouldMatch;
+    private String analyzer;
+    private String fuzziness;
+    private Boolean lenient;
+    private String zeroTermsQuery;
     private ElasticBoolQueryBuilder boolQueryBuilder;
 
     public ElasticMatchQueryBuilder(String... indices) {
@@ -59,6 +63,38 @@ public class ElasticMatchQueryBuilder extends BaseQueryBuilder implements BoolMa
         return this;
     }
 
+    /**
+     * 指定分词器(analyzer), 对应原生 match.analyzer。
+     */
+    public ElasticMatchQueryBuilder analyzer(String analyzer) {
+        this.analyzer = analyzer;
+        return this;
+    }
+
+    /**
+     * 模糊容错, 对应原生 match.fuzziness(如 "AUTO"、"1")。
+     */
+    public ElasticMatchQueryBuilder fuzziness(String fuzziness) {
+        this.fuzziness = fuzziness;
+        return this;
+    }
+
+    /**
+     * 类型不宽容错(字段类型与查询值不匹配时忽略该子句而非报错), 对应原生 match.lenient。
+     */
+    public ElasticMatchQueryBuilder lenient(boolean lenient) {
+        this.lenient = lenient;
+        return this;
+    }
+
+    /**
+     * 分词后所有 term 都被停用词表过滤掉时的行为, 对应原生 match.zero_terms_query("none"|"all")。
+     */
+    public ElasticMatchQueryBuilder zeroTermsQuery(String zeroTermsQuery) {
+        this.zeroTermsQuery = zeroTermsQuery;
+        return this;
+    }
+
     public ElasticMatchQueryBuilder constantScore(boolean constantScore) {
         this.constantScore = constantScore;
         return this;
@@ -66,26 +102,22 @@ public class ElasticMatchQueryBuilder extends BaseQueryBuilder implements BoolMa
 
     @Override
     public ElasticBoolQueryBuilder must() {
-        boolQueryBuilder.must(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::must, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder mustNot() {
-        boolQueryBuilder.mustNot(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::mustNot, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder should() {
-        boolQueryBuilder.should(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::should, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder filter() {
-        boolQueryBuilder.filter(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::filter, boolQueryBuilder);
     }
 
     void setBoolQueryBuilder(ElasticBoolQueryBuilder boolQueryBuilder) {
@@ -109,6 +141,25 @@ public class ElasticMatchQueryBuilder extends BaseQueryBuilder implements BoolMa
             }
             if (minimumShouldMatch != null) {
                 m.minimumShouldMatch(minimumShouldMatch.toString());
+            }
+            if (analyzer != null) {
+                m.analyzer(analyzer);
+            }
+            if (fuzziness != null) {
+                m.fuzziness(fuzziness);
+            }
+            if (lenient != null) {
+                m.lenient(lenient);
+            }
+            if (zeroTermsQuery != null) {
+                // 原生取值只有 none/all 两种, 其余字符串是调用方笔误
+                if ("all".equalsIgnoreCase(zeroTermsQuery)) {
+                    m.zeroTermsQuery(co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery.All);
+                } else if ("none".equalsIgnoreCase(zeroTermsQuery)) {
+                    m.zeroTermsQuery(co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery.None);
+                } else {
+                    throw new IllegalArgumentException("zero_terms_query only accepts \"none\" or \"all\", got: " + zeroTermsQuery);
+                }
             }
             if (boost != 1f) {
                 m.boost(boost);

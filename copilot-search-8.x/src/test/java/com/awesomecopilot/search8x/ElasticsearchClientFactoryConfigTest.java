@@ -148,10 +148,56 @@ class ElasticsearchClientFactoryConfigTest {
 	// ───────────────────── close() 生命周期测试 ─────────────────────
 
 	@Test
-	void testCloseIsIdempotentWhenClientNotInitialized() {
-		// close() 在客户端未初始化时调用不应抛异常
-		ElasticsearchClientFactory.close();
-		// 再次调用也不应抛异常
-		ElasticsearchClientFactory.close();
+	void testCloseIsIdempotentWhenClientNotInitialized() throws Exception {
+		// 先把工厂静态字段快照并清空, 构造出"未初始化"状态; 测完原样放回,
+		// 避免在全量套件共享 JVM 里关掉前面测试已经建好的真实客户端
+		java.lang.reflect.Field restField = ElasticsearchClientFactory.class.getDeclaredField("sharedRestClient");
+		java.lang.reflect.Field clientField = ElasticsearchClientFactory.class.getDeclaredField("sharedQueryClient");
+		restField.setAccessible(true);
+		clientField.setAccessible(true);
+		Object savedRest = restField.get(null);
+		Object savedClient = clientField.get(null);
+		try {
+			restField.set(null, null);
+			clientField.set(null, null);
+			ElasticsearchClientFactory.close();
+			ElasticsearchClientFactory.close();
+		} finally {
+			restField.set(null, savedRest);
+			clientField.set(null, savedClient);
+		}
+	}
+
+	@Test
+	void testInitFailureDoesNotLeaveRestClientRegistered() throws Exception {
+		// doCreateQueryClient 里 RestClient 已建好、后续步骤失败时, 已建的连接池必须被关闭并从静态字段清除,
+		// 否则下次重建会覆盖引用、旧连接池与 IO 线程永远释放不掉
+		java.lang.reflect.Field restField = ElasticsearchClientFactory.class.getDeclaredField("sharedRestClient");
+		java.lang.reflect.Field clientField = ElasticsearchClientFactory.class.getDeclaredField("sharedQueryClient");
+		restField.setAccessible(true);
+		clientField.setAccessible(true);
+		Object savedRest = restField.get(null);
+		Object savedClient = clientField.get(null);
+		try {
+			restField.set(null, null);
+			clientField.set(null, null);
+			try (org.mockito.MockedStatic<com.awesomecopilot.json.jackson.ObjectMapperFactory> mocked =
+					org.mockito.Mockito.mockStatic(com.awesomecopilot.json.jackson.ObjectMapperFactory.class)) {
+				mocked.when(com.awesomecopilot.json.jackson.ObjectMapperFactory::createOrFromBeanFactory)
+						.thenThrow(new RuntimeException("模拟 mapper 创建失败"));
+
+				org.assertj.core.api.Assertions.assertThatThrownBy(() -> ElasticsearchClientFactory.createQueryClient())
+						.isInstanceOf(com.awesomecopilot.search8x.exception.TransportClientInitException.class);
+
+				org.assertj.core.api.Assertions.assertThat(restField.get(null))
+						.as("初始化失败后 sharedRestClient 应被关闭并置空")
+						.isNull();
+			}
+		} finally {
+			// 失败路径已把 sharedRestClient 置 null 并关闭了本次新建的 client;
+			// 恢复快照时只放回原引用(原客户端由 ElasticUtils.QUERY_CLIENT 长期持有, 未被关闭)
+			restField.set(null, savedRest);
+			clientField.set(null, savedClient);
+		}
 	}
 }

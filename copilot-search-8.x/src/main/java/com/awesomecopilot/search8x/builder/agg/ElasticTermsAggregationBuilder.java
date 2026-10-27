@@ -95,6 +95,14 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 	 * include 正则：只保留匹配的桶。
 	 */
 	private String includePattern;
+	/**
+	 * include 精确值列表(与 includePattern 互斥, 对应原生 include: ["a","b"] 写法)
+	 */
+	private List<String> includeValues;
+	/**
+	 * exclude 精确值列表(与 excludePattern 互斥)
+	 */
+	private List<String> excludeValues;
 
 	/**
 	 * exclude 正则：排除匹配的桶。
@@ -247,6 +255,22 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 	 * @param pattern 正则表达式
 	 * @return ElasticTermsAggregationBuilder
 	 */
+	public ElasticTermsAggregationBuilder include(List<String> values) {
+		this.includeValues = values;
+		return this;
+	}
+	
+	/**
+	 * exclude 精确值列表：只排除列出的桶值。
+	 *
+	 * @param values 值列表
+	 * @return ElasticTermsAggregationBuilder
+	 */
+	public ElasticTermsAggregationBuilder exclude(List<String> values) {
+		this.excludeValues = values;
+		return this;
+	}
+	
 	public ElasticTermsAggregationBuilder include(String pattern) {
 		this.includePattern = pattern;
 		return this;
@@ -291,9 +315,16 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 		Aggregation termsAgg = Aggregation.of(a -> {
 			var cb = a.terms(t -> {
 				t.field(field);
-				if (size != null) {
-					t.size(size);
+				// bucket_sort 翻页要求父 terms 至少返回 from+size 个桶:
+				// 调用方把 size 设得比翻页窗口小会导致深页永远为空且不报错, 这里自动抬升
+				int effectiveSize = (size != null) ? size : 10;
+				if (page != null && page.getPageSize() > 0 && page.getPageNum() > 0) {
+					int needed = (page.getPageNum() - 1) * page.getPageSize() + page.getPageSize();
+					if (needed > effectiveSize) {
+						effectiveSize = needed;
+					}
 				}
+				t.size(effectiveSize);
 				if (shardSize != null) {
 					t.shardSize(shardSize);
 				}
@@ -309,11 +340,23 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 				if (missing != null) {
 					t.missing(missing);
 				}
-				if (includePattern != null) {
+				if (includeValues != null && includePattern != null) {
+					throw new IllegalArgumentException("terms include 只能设置一种形态(精确值列表或正则), 聚合: " + name);
+				}
+				if (excludeValues != null && excludePattern != null) {
+					throw new IllegalArgumentException("terms exclude 只能设置一种形态(精确值列表或正则), 聚合: " + name);
+				}
+				if (includeValues != null) {
+					final List<String> iv = includeValues;
+					t.include(TermsInclude.of(i -> i.terms(iv)));
+				} else if (includePattern != null) {
 					final String pattern = includePattern;
 					t.include(TermsInclude.of(i -> i.regexp(pattern)));
 				}
-				if (excludePattern != null) {
+				if (excludeValues != null) {
+					final List<String> ev = excludeValues;
+					t.exclude(TermsExclude.of(e -> e.terms(ev)));
+				} else if (excludePattern != null) {
 					final String pattern = excludePattern;
 					t.exclude(TermsExclude.of(e -> e.regexp(pattern)));
 				}
@@ -392,13 +435,27 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 	 *     .getPage();
 	 * </pre>
 	 *
+	 * <p>
+	 * totalCount 的口径(捎带一个同字段 cardinality 聚合回填, 不是精确桶数):
+	 * <ul>
+	 *   <li>cardinality 是 HyperLogLog 近似, 基数小(几千以内)时精确, 大基数有低百分比误差</li>
+	 *   <li>include/exclude 生效时 cardinality 不感知这层过滤, totalCount 会偏大(大于实际可翻桶数)</li>
+	 *   <li>setQuery 的过滤条件 cardinality 同样吃到, 与桶行一致</li>
+	 * </ul>
+	 * 另: 带 bucket_sort 翻页时父聚合 size 会被自动抬升到 pageNum*pageSize, 无需手工设置。
+	 *
 	 * @return ElasticPage 分页结果对象，包含当前页数据和分页信息
 	 */
 	public ElasticPage getPage() {
 		Aggregation aggregation = build();
 		
 		SearchRequest.Builder builder = searchRequestBuilder();
-		builder.aggregations(name, aggregation).size(0);
+		// terms 响应本身没有总桶数字段, 捎带一个 cardinality 子聚合来回填 totalCount(近似值, 小基数精确)
+		final String totalAggName = name + "__bucket_total";
+		final String cardField = field;
+		builder.aggregations(name, aggregation)
+				.aggregations(totalAggName, a -> a.cardinality(c -> c.field(cardField)))
+				.size(0);
 		SearchRequest request = builder.build();
 		logDsl(request);
 		
@@ -413,11 +470,18 @@ public class ElasticTermsAggregationBuilder extends AbstractAggregationBuilder i
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, Aggregate> aggregations = searchResponse.aggregations();
 		
-		List<Map<String, Object>> results = AggResultSupport.termsResult(aggregations);
+		// 捎带的桶总数 cardinality 不是桶聚合, 要在解析桶行之前摘出去(响应返回的 map 不可变, 先复制)
+		Map<String, Aggregate> bucketAggs = new java.util.LinkedHashMap<>(aggregations);
+		co.elastic.clients.elasticsearch._types.aggregations.Aggregate totalAgg = bucketAggs.remove(totalAggName);
+		List<Map<String, Object>> results = AggResultSupport.termsResult(bucketAggs);
 		
 		ElasticPage elasticPage = ElasticPage.<Map<String, Object>>builder()
 				.results(results)
 				.build();
+		if (totalAgg != null && totalAgg.isCardinality()) {
+			long buckets = totalAgg.cardinality().value();
+			elasticPage.setTotalCount(buckets > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) buckets);
+		}
 		elasticPage.setPageSize(page.getPageSize());
 		elasticPage.setPageNum(page.getPageNum());
 		return elasticPage;

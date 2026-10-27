@@ -6,11 +6,9 @@ import com.awesomecopilot.search8x.enums.BoolQueryType;
 import co.elastic.clients.elasticsearch._types.query_dsl.ChildScoreMode;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 import static com.awesomecopilot.search8x.enums.BoolQueryType.*;
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 /**
  * Bool Query Builder for ES 8.x
@@ -23,34 +21,32 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
  *     .range("field3").gte(10).lte(20).filter()
  *     .queryForList();
  * </pre>
+ * <p>
+ * nested 分组规则: nestedPath(path) 给它之后的子句打上该 path 标签;
+ * 连续同 path 的子句合并进一个 nested(path){bool{...}} 包装; 调 nestedPath(null) 回到顶层。
+ * 若全部子句同属一个 path, 则整体就是一个 nested 包装(与单组老用法一致)。
  *
  * @author Rico Yu ricoyu520@gmail.com
  */
 public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
 
-    private String nestedPath;
+    /**
+     * 当前 nested 分组路径: 此后添加的子句都带这个标签; null 表示顶层
+     */
+    private String currentNestedPath;
     private Object minimumShouldMatch;
     private List<Node> queries = new ArrayList<>();
-    
-    /**
-     * 临时的 nestedPath，用于传递给下一个创建的子查询
-     */
-    private String pendingNestedPath;
 
     private static class Node {
         BoolQueryType type;
         Query query;
-        /** 标记此节点是否属于嵌套组（在 pendingNestedPath 设置后添加） */
-        boolean nestedGroup;
+        /** 该子句所属的 nested path; null = 顶层 */
+        String path;
 
-        Node(BoolQueryType type, Query query) {
-            this(type, query, false);
-        }
-
-        Node(BoolQueryType type, Query query, boolean nestedGroup) {
+        Node(BoolQueryType type, Query query, String path) {
             this.type = type;
             this.query = query;
-            this.nestedGroup = nestedGroup;
+            this.path = path;
         }
     }
 
@@ -58,14 +54,12 @@ public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
         super(indices);
     }
 
+    /**
+     * 给后续添加的子句指定 nested 分组路径; 传 null 回到顶层。
+     * 在任何子句之前调用且之后只设置一组 => 整个 bool 包装为该 path 的 nested。
+     */
     public ElasticBoolQueryBuilder nestedPath(String path) {
-        // 如果还没有任何子查询，则设置整体的 nestedPath
-        // 如果已经有子查询，则设置 pendingNestedPath 给下一个子查询
-        if (queries.isEmpty()) {
-            this.nestedPath = path;
-        } else {
-            this.pendingNestedPath = path;
-        }
+        this.currentNestedPath = path;
         return this;
     }
 
@@ -73,7 +67,7 @@ public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
      * 添加 must 条件
      */
     public ElasticBoolQueryBuilder must(Query query) {
-        this.queries.add(new Node(MUST, query, isNotBlank(pendingNestedPath)));
+        this.queries.add(new Node(MUST, query, currentNestedPath));
         return this;
     }
 
@@ -81,7 +75,7 @@ public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
      * 添加 must_not 条件
      */
     public ElasticBoolQueryBuilder mustNot(Query query) {
-        this.queries.add(new Node(MUST_NOT, query, isNotBlank(pendingNestedPath)));
+        this.queries.add(new Node(MUST_NOT, query, currentNestedPath));
         return this;
     }
 
@@ -89,7 +83,7 @@ public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
      * 添加 should 条件
      */
     public ElasticBoolQueryBuilder should(Query query) {
-        this.queries.add(new Node(SHOULD, query, isNotBlank(pendingNestedPath)));
+        this.queries.add(new Node(SHOULD, query, currentNestedPath));
         return this;
     }
 
@@ -97,7 +91,7 @@ public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
      * 添加 filter 条件
      */
     public ElasticBoolQueryBuilder filter(Query query) {
-        this.queries.add(new Node(FILTER, query, isNotBlank(pendingNestedPath)));
+        this.queries.add(new Node(FILTER, query, currentNestedPath));
         return this;
     }
 
@@ -112,12 +106,9 @@ public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
     }
 
     /**
-     * 创建 terms 查询
+     * 创建 terms 查询(集合摊平与值类型分派由 ElasticTermsQueryBuilder 统一处理)
      */
     public com.awesomecopilot.search8x.builder.query.BoolQuery terms(String field, Object... values) {
-        if (values != null && values.length == 1 && values[0] instanceof Collection) {
-            values = ((Collection) values[0]).stream().toArray(Object[]::new);
-        }
         ElasticTermsQueryBuilder termsBuilder = new ElasticTermsQueryBuilder();
         termsBuilder.query(field, values);
         termsBuilder.setBoolQueryBuilder(this);
@@ -206,61 +197,79 @@ public class ElasticBoolQueryBuilder extends BaseQueryBuilder {
 
     @Override
     protected Query buildQuery() {
-        // 如果有 pendingNestedPath，需要将子查询分为两组：
-        // 1. 非嵌套组：pendingNestedPath 设置之前添加的子查询
-        // 2. 嵌套组：pendingNestedPath 设置之后添加的子查询，整体包装在一个 nested bool 查询中
-        if (isNotBlank(pendingNestedPath) && !queries.isEmpty()) {
-            int splitIndex = queries.size();
-            for (int i = 0; i < queries.size(); i++) {
-                if (queries.get(i).nestedGroup) {
-                    splitIndex = i;
-                    break;
-                }
-            }
-            List<Node> nonNestedQueries = queries.subList(0, splitIndex);
-            List<Node> nestedQueries = queries.subList(splitIndex, queries.size());
-
-            return Query.of(q -> q.bool(outerBool -> {
-                // 添加非嵌套条件
-                for (Node node : nonNestedQueries) {
-                    addClause(outerBool, node);
-                }
-                // 将嵌套条件包装在一个 nested bool 查询中
-                if (!nestedQueries.isEmpty()) {
-                    Query nestedBoolQuery = Query.of(q2 -> q2.bool(innerBool -> {
-                        for (Node node : nestedQueries) {
-                            addClause(innerBool, node);
-                        }
-                        if (minimumShouldMatch != null) {
-                            innerBool.minimumShouldMatch(minimumShouldMatch.toString());
-                        }
-                        return innerBool;
-                    }));
-                    Query wrappedNested = Query.of(q2 -> q2.nested(n -> n
-                            .path(pendingNestedPath).query(nestedBoolQuery).scoreMode(ChildScoreMode.Avg)));
-                    outerBool.must(wrappedNested);
-                }
-                return outerBool;
-            }));
+        String solePath = solePathOfAllClauses();
+        if (solePath != null) {
+            // 全部子句同属一个 path: 整体包装为该 path 的 nested{bool}, minimumShouldMatch/boost 落在这个 bool 上
+            final String path = solePath;
+            Query inner = buildBool(queries, true);
+            return Query.of(q -> q.nested(n -> n.path(path).query(inner).scoreMode(ChildScoreMode.Avg)));
         }
 
-        Query query = Query.of(q -> q.bool(b -> {
-            for (Node node : queries) {
+        // 混合分组: 连续同 path 子句合并为一个 nested 组挂进外层 bool; 无 path 子句直接进外层
+        return Query.of(q -> q.bool(outerBool -> {
+            int i = 0;
+            while (i < queries.size()) {
+                Node node = queries.get(i);
+                if (node.path == null) {
+                    addClause(outerBool, node);
+                    i++;
+                    continue;
+                }
+                int j = i;
+                while (j < queries.size() && node.path.equals(queries.get(j).path)) {
+                    j++;
+                }
+                final String groupPath = node.path;
+                Query groupBool = buildBool(queries.subList(i, j), false);
+                outerBool.must(Query.of(q2 -> q2.nested(n -> n
+                        .path(groupPath).query(groupBool).scoreMode(ChildScoreMode.Avg))));
+                i = j;
+            }
+            // 用户设在 bool 上的 minimumShouldMatch/boost 属于外层(顶层 should 的语义), 不再被分组逻辑挪进内层
+            if (minimumShouldMatch != null) {
+                outerBool.minimumShouldMatch(minimumShouldMatch.toString());
+            }
+            if (boost != 1f) {
+                outerBool.boost(boost);
+            }
+            return outerBool;
+        }));
+    }
+
+    /**
+     * 全部子句同属一个非空 path 时返回该 path, 否则返回 null(含空子句列表)
+     */
+    private String solePathOfAllClauses() {
+        if (queries.isEmpty()) {
+            return null;
+        }
+        String path = queries.get(0).path;
+        if (path == null) {
+            return null;
+        }
+        for (Node node : queries) {
+            if (!path.equals(node.path)) {
+                return null;
+            }
+        }
+        return path;
+    }
+
+    private Query buildBool(List<Node> nodes, boolean carryOptions) {
+        return Query.of(q -> q.bool(b -> {
+            for (Node node : nodes) {
                 addClause(b, node);
             }
-            if (minimumShouldMatch != null) {
-                b.minimumShouldMatch(minimumShouldMatch.toString());
+            if (carryOptions) {
+                if (minimumShouldMatch != null) {
+                    b.minimumShouldMatch(minimumShouldMatch.toString());
+                }
+                if (boost != 1f) {
+                    b.boost(boost);
+                }
             }
             return b;
         }));
-
-        // 只有当显式设置了 nestedPath 且没有子查询使用它时，才将整个 bool 查询包裹在 nested 中
-        // 这种情况适用于所有子查询都应该在同一个 nested 上下文中的场景
-        if (isNotBlank(nestedPath)) {
-            final Query innerQuery = query;
-            query = Query.of(q -> q.nested(n -> n.path(nestedPath).query(innerQuery).scoreMode(ChildScoreMode.Avg)));
-        }
-        return query;
     }
 
     /**

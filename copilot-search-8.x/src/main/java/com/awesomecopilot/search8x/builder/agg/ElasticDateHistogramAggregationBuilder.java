@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TimeZone;
@@ -336,8 +337,7 @@ public class ElasticDateHistogramAggregationBuilder extends AbstractAggregationB
 		return compositeAggregationBuilder;
 	}
 	
-	@SuppressWarnings({"unchecked"})
-	public <T> Map<String, T> get() {
+	public List<Map<String, Object>> get() {
 		Aggregation aggregation = build();
 		
 		SearchRequest.Builder builder = searchRequestBuilder();
@@ -356,7 +356,7 @@ public class ElasticDateHistogramAggregationBuilder extends AbstractAggregationB
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();
 		
-		return (Map<String, T>) AggResultSupport.dateHistogramResult(aggregations, name);
+		return AggResultSupport.dateHistogramResult(aggregations, name);
 	}
 	
 }

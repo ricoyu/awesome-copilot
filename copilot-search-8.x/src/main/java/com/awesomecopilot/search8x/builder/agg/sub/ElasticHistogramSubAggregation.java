@@ -15,7 +15,7 @@ import java.util.Objects;
  * @author Rico Yu ricoyu520@gmail.com
  * @version 1.0
  */
-public class ElsticHistogramSubAggregation extends SubAggregation implements AvgSubAggregatable, TopHitsSubAggregatable {
+public class ElasticHistogramSubAggregation extends SubAggregation implements AvgSubAggregatable, TopHitsSubAggregatable {
 	
 	private SubAggregation parentAggregation;
 	
@@ -52,18 +52,18 @@ public class ElsticHistogramSubAggregation extends SubAggregation implements Avg
 	 */
 	protected Long maxBound;
 	
-	public ElsticHistogramSubAggregation(SubAggregation parentAggregation, String name, String field) {
+	public ElasticHistogramSubAggregation(SubAggregation parentAggregation, String name, String field) {
 		this.parentAggregation = parentAggregation;
 		this.name = name;
 		this.field = field;
 	}
 	
-	public ElsticHistogramSubAggregation(String name, String field) {
+	public ElasticHistogramSubAggregation(String name, String field) {
 		this.name = name;
 		this.field = field;
 	}
 	
-	public ElsticHistogramSubAggregation interval(double interval) {
+	public ElasticHistogramSubAggregation interval(double interval) {
 		this.interval = interval;
 		return this;
 	}
@@ -84,7 +84,7 @@ public class ElsticHistogramSubAggregation extends SubAggregation implements Avg
 	 * @param minDocCount
 	 * @return
 	 */
-	public ElsticHistogramSubAggregation minDocCount(Integer minDocCount) {
+	public ElasticHistogramSubAggregation minDocCount(Integer minDocCount) {
 		this.minDocCount = minDocCount;
 		return this;
 	}
@@ -106,7 +106,7 @@ public class ElsticHistogramSubAggregation extends SubAggregation implements Avg
 	 * @param maxBound
 	 * @return SubHistogramAgg
 	 */
-	public ElsticHistogramSubAggregation extendedBounds(Long minBound, Long maxBound) {
+	public ElasticHistogramSubAggregation extendedBounds(Long minBound, Long maxBound) {
 		Objects.requireNonNull(minBound, "minBound cannot be null!");
 		Objects.requireNonNull(maxBound, "maxBound cannot be null!");
 		this.minBound = minBound;
@@ -115,7 +115,7 @@ public class ElsticHistogramSubAggregation extends SubAggregation implements Avg
 	}
 	
 	@Override
-	public ElsticHistogramSubAggregation avgSubAggregation(String name, String field) {
+	public ElasticHistogramSubAggregation avgSubAggregation(String name, String field) {
 		ElasticAvgSubAggregation elasticAvgSubAggregation = new ElasticAvgSubAggregation(this, name, field);
 		subAggregations.add(elasticAvgSubAggregation);
 		return this;

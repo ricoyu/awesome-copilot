@@ -197,7 +197,7 @@ public class EcommerceIntegrationTest {
     @Test
     public void rangeAgg_onPrice() {
         // 价格区间分布
-        Map<String, Object> buckets = ElasticUtils.Aggs.range("ecommerce_order")
+        List<Map<String, Object>> rows = ElasticUtils.Aggs.range("ecommerce_order")
                 .of("price_range", "price")
                 .addRange("low", 0, 1000)
                 .addRange("mid", 1000, 3000)
@@ -205,13 +205,13 @@ public class EcommerceIntegrationTest {
                 .addUnboundedFrom("premium", 5000)
                 .get();
 
-        log.info("range agg price: {}", buckets);
-        assertThat(buckets).isNotEmpty();
-        assertThat(buckets).containsKeys("low", "mid", "high", "premium");
+        log.info("range agg price: {}", rows);
+        assertThat(rows).isNotEmpty();
+        assertThat(rows).extracting("key").contains("low", "mid", "high", "premium");
 
         long total = 0;
-        for (Object v : buckets.values()) {
-            total += ((Number) v).longValue();
+        for (Map<String, Object> row : rows) {
+            total += ((Number) row.get("doc_count")).longValue();
         }
         assertThat(total).isEqualTo(200L);
     }
@@ -219,17 +219,17 @@ public class EcommerceIntegrationTest {
     @Test
     public void dateHistogramAgg_byMonth() {
         // 按月统计订单量
-        Map<String, Object> buckets = ElasticUtils.Aggs.dateHistogram("ecommerce_order")
+        List<Map<String, Object>> rows = ElasticUtils.Aggs.dateHistogram("ecommerce_order")
                 .of("by_month", "create_time")
                 .calendarInterval(CalendarInterval.MONTH)
                 .format("yyyy-MM")
                 .timezone("Asia/Shanghai")
                 .get();
 
-        log.info("dateHistogram by month: {} buckets", buckets.size());
-        assertThat(buckets).isNotEmpty();
+        log.info("dateHistogram by month: {} buckets", rows.size());
+        assertThat(rows).isNotEmpty();
         // 数据覆盖 2026-01 到 2026-01（全在1月）
-        assertThat(buckets.size()).isGreaterThanOrEqualTo(1);
+        assertThat(rows.size()).isGreaterThanOrEqualTo(1);
     }
 
     @Test

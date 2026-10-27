@@ -4,6 +4,7 @@ import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
 import com.awesomecopilot.common.lang.utils.ReflectionUtils;
 import com.awesomecopilot.search8x.builder.agg.ElasticDateHistogramAggregationBuilder;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -45,10 +46,9 @@ public class DateHistogramSubAvgAgg extends SubAvgAgg {
 	/**
 	 * 代理主聚合的GET操作
 	 *
-	 * @param <T>
-	 * @return Map<String, T>
+	 * @return 桶行列表(key/doc_count 与平铺的子聚合)
 	 */
-	public <T> Map<String, T> thenGet() {
+	public List<Map<String, Object>> thenGet() {
 		return and().get();
 	}
 }

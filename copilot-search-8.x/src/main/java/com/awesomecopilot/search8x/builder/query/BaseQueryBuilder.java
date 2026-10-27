@@ -7,6 +7,7 @@ import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.json.JsonData;
 import co.elastic.clients.elasticsearch.core.search.Highlight;
 import co.elastic.clients.elasticsearch.core.search.HighlightField;
 import co.elastic.clients.elasticsearch.core.search.TotalHits;
@@ -34,6 +35,11 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
  * ES 8.x 查询构建器基类
  * <p>
  * 提供公共的查询功能: 分页, 排序, source过滤, 结果转换等
+ *
+ * <p>
+ * 线程安全与累积语义：builder 是可变的链式对象，不是线程安全的，不要跨线程共享同一个实例；
+ * 多次 sort()/highlightFields()/addScoreFunction() 为追加，includeSources()/excludeSources()/
+ * boost()/searchAfter() 等为替换(以最后一次为准)。
  *
  * @author Rico Yu ricoyu520@gmail.com
  * @version 1.0
@@ -134,13 +140,13 @@ public abstract class BaseQueryBuilder {
     protected List<String> highlightFieldNames = new ArrayList<>();
 
     /**
-     * P1-1 修复：控制 track_total_hits 行为。
+     * 控制 track_total_hits 行为。
      * <p>
-     * ES 8.x 默认值为 10000（不是 true！），超出部分返回 relation="gte"，
-     * 即总数只是一个下限。本字段默认为 true（精确计数），避免调用方拿到被截断的数字。
-     * 对大索引性能敏感的场景，可以设为 false 或通过 trackTotalHits(long) 设阈值。
+     * 默认为 null: 不下发该参数, 与 ES 原生默认一致(数到 10000 停, 超出返回 relation="gte")。
+     * 显式 trackTotalHits(true) 拿精确总数(大索引有全量计数成本), trackTotalHits(false) 完全不统计,
+     * trackTotalHits(long) 自定义阈值。
      */
-    protected Boolean trackTotalHits = Boolean.TRUE;
+    protected Boolean trackTotalHits;
 
     /**
      * track_total_hits 的 long 形式（计数上限阈值）。
@@ -322,10 +328,10 @@ public abstract class BaseQueryBuilder {
      * {@code queryForCount()} 与 {@code ElasticPage.totalCount} 会被截断为 10000，
      * 且 {@code totalHits.relation} 变为 "gte"（表示“总数 ≥ 该值”）。
      * <p>
-     * 本封装默认 {@code true}（精确计数），与调用方直觉一致。
-     * 对大索引性能敏感的场景可传 {@code false} 关闭，或改用 {@link #trackTotalHits(long)} 设阈值。
+     * 默认不下发该参数（与 ES 原生一致：数到 10000 停）；传 {@code true} 每次都精确计数，
+     * 传 {@code false} 完全不统计，或改用 {@link #trackTotalHits(long)} 设阈值。
      *
-     * @param trackTotalHits true=精确计数，false=使用 ES 默认（10000 上限）
+     * @param trackTotalHits true=精确计数; false=ES 完全不统计总数(响应无 hits.total, queryForCount 返回 0 并打 WARN, 分页字段不回填)。不调用本方法即为默认形态: 不下发参数, 由 ES 数到 10000 停; 想要自定义阈值请改用 {@link #trackTotalHits(long)}
      * @return T
      */
     public <T extends BaseQueryBuilder> T trackTotalHits(boolean trackTotalHits) {
@@ -344,6 +350,13 @@ public abstract class BaseQueryBuilder {
      * @return T
      */
     public <T extends BaseQueryBuilder> T trackTotalHits(long threshold) {
+        if (threshold < 0) {
+            throw new IllegalArgumentException("track_total_hits threshold must be >= 0, got: " + threshold);
+        }
+        // 客户端参数是 int, 原先 Math.min 会静默把超界值改成 2147483647; 显式报错更诚实
+        if (threshold > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("track_total_hits threshold exceeds int range: " + threshold + "; use scroll/search_after for large result sets");
+        }
         this.trackTotalHitsThreshold = threshold;
         this.trackTotalHits = null; // 互斥，后设覆盖
         return (T) this;
@@ -403,8 +416,13 @@ public abstract class BaseQueryBuilder {
      * @return T
      */
     public <T extends BaseQueryBuilder> T boostMode(String boostMode) {
+        // 非法值下发后要么被 function_score 静默按 Multiply 处理要么服务端拒, 入口直接拦
         if (boostMode != null && !boostMode.isEmpty()) {
-            this.boostMode = boostMode.toLowerCase();
+            String lower = boostMode.toLowerCase();
+            if (!asList("multiply", "sum", "min", "max", "replace").contains(lower)) {
+                throw new IllegalArgumentException("Unknown boostMode: " + boostMode + ", expected one of multiply/sum/min/max/replace");
+            }
+            this.boostMode = lower;
         }
         return (T) this;
     }
@@ -418,10 +436,12 @@ public abstract class BaseQueryBuilder {
      * 依赖 _id 的 POJO 在分页/单条查询里拿不到 id。
      * 修复后：三个出口统一调本方法，保证 _id 和高亮在所有路径都生效。
      */
-    private Map<String, Object> enrichSource(Hit<Map> hit) {
+    protected Map<String, Object> enrichSource(Hit<Map> hit) {
         Map<String, Object> source = hit.source();
         if (source == null) {
-            return null;
+            // fetchSource(false)/_source 关闭时命中仍然有效, 只丢 _source 不能丢整条命中;
+            // 给只带元数据的壳, 调用方至少拿得到 _id
+            source = new LinkedHashMap<>();
         }
         source.put("_id", hit.id());
         mergeHighlight(source, hit);
@@ -432,7 +452,7 @@ public abstract class BaseQueryBuilder {
      * P1-12 修复：统一三个出口的类型转换逻辑。
      */
     @SuppressWarnings("unchecked")
-    private <T> T convertSource(Map<String, Object> source) {
+    protected <T> T convertSource(Map<String, Object> source) {
         if (resultType == null || resultType == Object.class || resultType == String.class) {
             return (T) JacksonUtils.toJson(source);
         }
@@ -452,11 +472,7 @@ public abstract class BaseQueryBuilder {
 
         List<T> results = new ArrayList<>();
         for (Hit<Map> hit : hits) {
-            Map<String, Object> source = enrichSource(hit);
-            if (source == null) {
-                continue;
-            }
-            results.add(convertSource(source));
+            results.add(convertSource(enrichSource(hit)));
         }
         return results;
     }
@@ -473,10 +489,8 @@ public abstract class BaseQueryBuilder {
         }
 
         Hit<Map> hit = hits.get(0);
+        // enrichSource 不再返回 null(有命中就有壳), 旧的判空 return null 分支已删
         Map<String, Object> source = enrichSource(hit);
-        if (source == null) {
-            return null;
-        }
 
         if (resultType != null && resultType == Map.class) {
             return (T) source;
@@ -503,6 +517,7 @@ public abstract class BaseQueryBuilder {
         SearchResponse<Map> response = doSearch();
         TotalHits totalHits = response.hits().total();
         if (totalHits == null) {
+            log.warn("queryForCount: 响应里没有 hits.total(通常是 trackTotalHits(false) 所致), 无法得知总数, 返回 0");
             return 0L;
         }
         if (totalHits.relation() == TotalHitsRelation.Gte) {
@@ -541,17 +556,15 @@ public abstract class BaseQueryBuilder {
                     page.setPageNum(this.from / this.size + 1);
                 }
                 page.setTotalHitsRelation(totalHits.relation() != null ? totalHits.relation().jsonValue() : null);
+            } else {
+                log.warn("queryForPage: 响应里没有 hits.total(通常是 trackTotalHits(false) 所致), totalCount/pageSize/pageNum 不回填");
             }
             return page;
         }
 
         List<T> results = new ArrayList<>();
         for (Hit<Map> hit : hits) {
-            Map<String, Object> source = enrichSource(hit);
-            if (source == null) {
-                continue;
-            }
-            results.add(convertSource(source));
+            results.add(convertSource(enrichSource(hit)));
         }
 
         // 取最后一个hit的sort值, 提取FieldValue内部的原始值
@@ -582,14 +595,68 @@ public abstract class BaseQueryBuilder {
                 log.warn("queryForPage: ES 返回 totalHits.relation=gte，totalCount={} 只是下限。" +
                         "如需精确总数请调用 .trackTotalHits(true)", page.getTotalCount());
             }
+        } else {
+            log.warn("queryForPage: 响应里没有 hits.total(通常是 trackTotalHits(false) 所致), totalCount/pageSize/pageNum 不回填");
         }
         return page;
+    }
+
+    /**
+     * 执行入口守卫: 没有索引时拒绝执行。否则请求会退化成 POST /_search,
+     * 对集群全部索引(含 .kibana/.security 这类系统索引)发起查询。
+     * 跨全部业务索引请显式传 "*"。
+     */
+    protected void checkIndices() {
+        if (indices == null || indices.length == 0) {
+            throw new IllegalStateException("No index specified for this search; this builder was likely created through a bool-less/index-less entry point (e.g. Query.termQuery(field, value)). Pass an index name, or use \"*\" explicitly for a cross-index search.");
+        }
+    }
+
+    /**
+     * bool 子句提交(must/should/mustNot/filter): 独立实例没有父 bool 上下文时给指点, 不打裸 NPE
+     */
+    protected final ElasticBoolQueryBuilder attachClause(
+            java.util.function.BiConsumer<ElasticBoolQueryBuilder, Query> attach,
+            ElasticBoolQueryBuilder holder) {
+        if (holder == null) {
+            throw new IllegalStateException("No parent bool context: this clause builder was created stand-alone (outside of Query.bool(...)). Compose clauses via ElasticUtils.Query.bool(\"index\").term(...).must() so the clause is attached to the bool query.");
+        }
+        attach.accept(holder, buildQuery());
+        return holder;
+    }
+
+    /**
+     * 把查询/翻页游标值转成保留原生 JSON 类型的 FieldValue:
+     * 整数值保持整数形态(不走 double, 避免大数被序列化成科学计数法后服务端拒收/精度截断),
+     * BigDecimal/日期字符串等交给 JsonData 原样透传, 不经过 toString
+     */
+    protected static FieldValue toFieldValue(Object v) {
+        if (v == null) {
+            return FieldValue.NULL;
+        }
+        if (v instanceof FieldValue) {
+            return (FieldValue) v;
+        }
+        if (v instanceof String) {
+            return FieldValue.of((String) v);
+        }
+        if (v instanceof Boolean) {
+            return FieldValue.of((Boolean) v);
+        }
+        if (v instanceof Integer || v instanceof Long || v instanceof Short || v instanceof Byte) {
+            return FieldValue.of(((Number) v).longValue());
+        }
+        if (v instanceof Float || v instanceof Double) {
+            return FieldValue.of(((Number) v).doubleValue());
+        }
+        return FieldValue.of(JsonData.of(v));
     }
 
     /**
      * 执行Search
      */
     protected SearchResponse<Map> doSearch() {
+        checkIndices();
         Query query = resolveQuery();
 
         try {
@@ -670,12 +737,30 @@ public abstract class BaseQueryBuilder {
         if (size != null && size < 0) {
             throw new IllegalArgumentException("size must be >= 0, got: " + size);
         }
-        if (from != null && size != null
-                && (long) from + size > 10000
+        long window = 10000L;
+        String configuredWindow = System.getProperty("elastic.search.max.result.window");
+        if (configuredWindow != null && !configuredWindow.trim().isEmpty()) {
+            try {
+                long parsed = Long.parseLong(configuredWindow.trim());
+                if (parsed > 0) {
+                    window = parsed;
+                }
+            } catch (NumberFormatException ignored) {
+                // 配置值不是正数时按默认 10000 处理
+            }
+        }
+        // size 未设时 ES 按默认 size=10 返回, 窗口校验要把它计入
+        long effectiveSize = (size != null) ? size : 10L;
+        if (from != null
+                && (long) from + effectiveSize > window
                 && (searchAfter == null || searchAfter.length == 0)) {
             throw new IllegalArgumentException(
-                    "from + size = " + ((long) from + size) + " exceeds max_result_window (10000). " +
+                    "from + size = " + ((long) from + effectiveSize) + " exceeds max_result_window (" + window + "). " +
                     "Use search_after for deep pagination: .sort(\"field:order\").searchAfter(values).");
+        }
+        // search_after 与 from 互斥是 ES 服务端硬性要求(from 非 0 直接 400), 本地先拦, 报错比服务端指路
+        if (searchAfter != null && searchAfter.length > 0 && from != null && from > 0) {
+            throw new IllegalArgumentException("ES rejects combining search_after with a non-zero from; drop .paging()/from and page purely by the sort cursor returned in the previous page");
         }
         // 设置索引
         if (indices != null && indices.length > 0) {
@@ -705,8 +790,15 @@ public abstract class BaseQueryBuilder {
                 String[] parts = sortClause.split(":");
                 String fieldName = parts[0].trim();
                 SortOrder order = SortOrder.Asc;
-                if (parts.length > 1 && "desc".equalsIgnoreCase(parts[1].trim())) {
-                    order = SortOrder.Desc;
+                if (parts.length > 1) {
+                    String direction = parts[1].trim();
+                    if ("desc".equalsIgnoreCase(direction)) {
+                        order = SortOrder.Desc;
+                    } else if (!"asc".equalsIgnoreCase(direction)) {
+                        // 不认识的写法静默按升序会让结果排序与调用方预期不符且无从发现, 当场点名报错
+                        throw new IllegalArgumentException("Unrecognized sort direction in clause [" + sortClause
+                                + "]. Only asc/desc are supported, e.g. \"price:asc\", \"qty:desc\".");
+                    }
                 }
                 final SortOrder sortOrder = order;
                 requestBuilder.sort(s -> s.field(f -> f.field(fieldName).order(sortOrder)));
@@ -721,19 +813,7 @@ public abstract class BaseQueryBuilder {
             }
             List<FieldValue> sortValues = new ArrayList<>();
             for (Object sv : searchAfter) {
-                if (sv == null) {
-                    sortValues.add(FieldValue.NULL);
-                } else if (sv instanceof FieldValue) {
-                    sortValues.add((FieldValue) sv);
-                } else if (sv instanceof String) {
-                    sortValues.add(FieldValue.of((String) sv));
-                } else if (sv instanceof Number) {
-                    sortValues.add(FieldValue.of(((Number) sv).doubleValue()));
-                } else if (sv instanceof Boolean) {
-                    sortValues.add(FieldValue.of((Boolean) sv));
-                } else {
-                    sortValues.add(FieldValue.of(sv.toString()));
-                }
+                sortValues.add(toFieldValue(sv));
             }
             requestBuilder.searchAfter(sortValues);
         }
@@ -751,7 +831,8 @@ public abstract class BaseQueryBuilder {
                 return f;
             }));
         } else if (!fetchSource) {
-            requestBuilder.source(src -> src.filter(f -> f.includes(emptyList())));
+            // fetchSource(false) => 原生 {"_source":false}; 原先下发空 includes 数组会让 ES 回每命中一个空 {}
+            requestBuilder.source(src -> src.fetch(false));
         }
 
         // highlight
@@ -762,18 +843,20 @@ public abstract class BaseQueryBuilder {
                 for (String fieldName : highlightFieldNames) {
                     h.fields(fieldName, HighlightField.of(hf -> hf));
                 }
-                if (preTag != null && postTag != null) {
+                if (preTag != null) {
                     h.preTags(preTag);
+                }
+                if (postTag != null) {
                     h.postTags(postTag);
                 }
                 return h;
             }));
         }
 
-        // P1-1 修复：下发 track_total_hits，默认 true（精确计数），避免 ES 默认 10000 上限截断总数
+        // track_total_hits：默认不下发(与 ES 原生一致, 数到 10000 停)；只有显式设置过才发
         if (trackTotalHitsThreshold != null) {
             final long threshold = trackTotalHitsThreshold;
-            requestBuilder.trackTotalHits(t -> t.count((int) Math.min(threshold, Integer.MAX_VALUE)));
+            requestBuilder.trackTotalHits(t -> t.count((int) threshold));
         } else if (trackTotalHits != null) {
             final boolean enabled = trackTotalHits;
             requestBuilder.trackTotalHits(t -> t.enabled(enabled));
@@ -798,9 +881,4 @@ public abstract class BaseQueryBuilder {
         source.put("_highlight", highlightMap);
     }
 
-    protected static void notNull(Object obj, String msg) {
-        if (obj == null) {
-            throw new IllegalArgumentException(msg);
-        }
-    }
 }

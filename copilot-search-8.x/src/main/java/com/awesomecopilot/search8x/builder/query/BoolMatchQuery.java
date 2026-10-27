@@ -12,6 +12,10 @@ public interface BoolMatchQuery extends BoolQuery {
     BoolMatchQuery operator(Operator operator);
     BoolMatchQuery minimumShouldMatch(int minimumShouldMatch);
     BoolMatchQuery minimumShouldMatch(String minimumShouldMatch);
+    BoolMatchQuery analyzer(String analyzer);
+    BoolMatchQuery fuzziness(String fuzziness);
+    BoolMatchQuery lenient(boolean lenient);
+    BoolMatchQuery zeroTermsQuery(String zeroTermsQuery);
     BoolMatchQuery boost(float boost);
     BoolMatchQuery nestedPath(String path);
     

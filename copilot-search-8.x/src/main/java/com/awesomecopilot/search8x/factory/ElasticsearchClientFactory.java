@@ -159,6 +159,16 @@ public final class ElasticsearchClientFactory {
 
 		} catch (Exception e) {
 			log.error("ES 8.x 客户端初始化失败", e);
+			// 失败发生在 RestClient 已 build 之后时, 把它关闭并从静态字段清除,
+			// 否则下次重建会覆盖引用, 旧连接池与 IO 线程永远释放不掉
+			if (sharedRestClient != null) {
+				try {
+					sharedRestClient.close();
+				} catch (Exception closeException) {
+					log.warn("初始化失败后关闭已建 RestClient 时出现异常", closeException);
+				}
+				sharedRestClient = null;
+			}
 			throw new TransportClientInitException("Failed to initialize ES 8.x client", e);
 		}
 	}
@@ -167,8 +177,10 @@ public final class ElasticsearchClientFactory {
 	 * 关闭底层 RestClient，释放连接池与 IO 线程。
 	 * <p>
 	 * 调用后 {@link #createQueryClient()} 会重新初始化客户端（下次调用时）。
-	 * 生产环境通常不需要主动调用——JVM 关闭钩子会自动执行；
-	 * 但在测试、热重载或需要切换集群的场景下可以显式调用。
+	 * 注意: ElasticUtils.QUERY_CLIENT / INDEX_CLIENT 是 static final, 类加载时拿到了旧实例就固定持有;
+	 * 已经用过 ElasticUtils 的进程里调用本方法, 之后 ElasticUtils 的每个请求都会报
+	 * "I/O reactor status: STOPPED", 本 JVM 内无法恢复, 只能重启进程。
+	 * 生产环境通常不需要主动调用——JVM 关闭钩子会自动执行。
 	 */
 	public static synchronized void close() {
 		if (sharedRestClient != null) {

@@ -186,8 +186,7 @@ public class ElasticRangeAggregationBuilder extends AbstractAggregationBuilder i
 		return compositeAggregationBuilder;
 	}
 	
-	@SuppressWarnings({"unchecked"})
-	public <T> Map<String, T> get() {
+	public List<Map<String, Object>> get() {
 		Aggregation aggregation = build();
 		
 		SearchRequest.Builder builder = searchRequestBuilder();
@@ -206,6 +205,6 @@ public class ElasticRangeAggregationBuilder extends AbstractAggregationBuilder i
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();
 		
-		return (Map<String, T>) AggResultSupport.rangeResult(aggregations, name);
+		return AggResultSupport.rangeResult(aggregations, name);
 	}
 }

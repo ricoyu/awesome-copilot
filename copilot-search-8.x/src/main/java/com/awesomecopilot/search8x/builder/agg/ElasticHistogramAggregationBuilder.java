@@ -10,6 +10,7 @@ import com.awesomecopilot.search8x.support.AggResultSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
@@ -206,7 +207,7 @@ public class ElasticHistogramAggregationBuilder extends AbstractAggregationBuild
 		return compositeAggregationBuilder;
 	}
 	
-	public <T> Map<String, T> get() {
+	public List<Map<String, Object>> get() {
 		Aggregation aggregation = build();
 		
 		SearchRequest.Builder builder = searchRequestBuilder();
@@ -225,6 +226,6 @@ public class ElasticHistogramAggregationBuilder extends AbstractAggregationBuild
 		addTotalHitsToThreadLocal(searchResponse);
 		Map<String, co.elastic.clients.elasticsearch._types.aggregations.Aggregate> aggregations = searchResponse.aggregations();
 		
-		return (Map<String, T>) AggResultSupport.histogramResult(aggregations, name);
+		return AggResultSupport.histogramResult(aggregations, name);
 	}
 }

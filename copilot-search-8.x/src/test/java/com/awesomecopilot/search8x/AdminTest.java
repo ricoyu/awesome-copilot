@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>
  * 包含 Admin 内部类下的所有接口测试:
  * - deleteIndex / existsIndex / listIndexNames
- * - createIndex (TODO) / createIndexAlias (TODO) / deleteIndexAlias (TODO)
- * - deleteIndexTemplate (TODO) / putIndexTemplate (TODO) / getIndexTemplate (TODO)
+ * - createIndex / createIndexAlias / deleteIndexAlias
+ * - deleteIndexTemplate / putIndexTemplate / getIndexTemplate
  */
 @Slf4j
 public class AdminTest {
@@ -148,13 +148,15 @@ public class AdminTest {
      */
     @Test
     public void testExistsIndexDynamicMapping() {
-        try {
-            boolean exists = ElasticUtils.Admin.existsIndex("dynamic_mapping_test");
-            log.info("Index 'dynamic_mapping_test' exists: {}", exists);
-            assertTrue(exists);
-        } catch (Exception e) {
-            log.warn("ES not running or index not found: {}", e.getMessage());
-        }
+        // 防御性清理: 上次测试失败可能残留该索引
+        ElasticUtils.Admin.deleteIndex("dynamic_mapping_test");
+
+        ElasticUtils.Admin.createIndex("dynamic_mapping_test").create();
+        boolean exists = ElasticUtils.Admin.existsIndex("dynamic_mapping_test");
+        assertTrue(exists);
+
+        // 清理
+        ElasticUtils.Admin.deleteIndex("dynamic_mapping_test");
     }
     
     // ==================== listIndexNames() / listIndices() 相关测试 ====================
@@ -226,8 +228,10 @@ public class AdminTest {
     @Test
     public void testCreateIndexTemplate() {
         boolean created = ElasticUtils.Admin.putIndexTemplate("template_default")
-                .patterns("*")
-                .order(0)
+                // 模式不能用 "*" + order 0: 集群内置 .monitoring-* 等模板同为 priority 0 且匹配同一批索引,
+                // ES 规定多个模板同时匹配会拒绝注册; 这里用专属前缀与更高 order
+                .patterns("template_default_probe*")
+                .order(30)
                 .version(1)
                 .settings(1)
                 .numberOfReplicas(1)
@@ -282,14 +286,10 @@ public class AdminTest {
      */
     @Test
     public void testDeleteIndexTemplate() {
-        try {
-            // TODO: deleteIndexTemplate 方法还未实现
-             boolean deleted = ElasticUtils.Admin.deleteIndexTemplate("event_template2");
-             assertTrue(deleted);
-            log.info("Delete index template test pending - not yet implemented in 8.x");
-        } catch (Exception e) {
-            log.error("Failed to delete index template", e);
-        }
+        // 自带前置: 先建一个独立 pattern 的模板再删除; 不能复用 index_template.json(其 event_* 模式与集群既有 event_template 优先级冲突)
+        ElasticUtils.Admin.putIndexTemplate("event_template2", "{\"index_patterns\":[\"event_template2_probe*\"],\"priority\":10,\"template\":{\"settings\":{\"number_of_shards\":1,\"number_of_replicas\":1}}}");
+        boolean deleted = ElasticUtils.Admin.deleteIndexTemplate("event_template2");
+        assertTrue(deleted);
     }
     
     
@@ -299,19 +299,15 @@ public class AdminTest {
      */
     @Test
     public void testCreateIndexTemplateByRestAPI() {
-        try {
-            // TODO: putIndexTemplate 方法还未实现
-             boolean created = ElasticUtils.Admin.putIndexTemplate("event_template",
-                     IOUtils.readClassPathFileAsString("index_template.json"));
-             assertTrue(created);
-            log.info("Create index template test pending - not yet implemented in 8.x");
-        } catch (Exception e) {
-            log.error("Failed to create index template", e);
-        }
+        boolean created = ElasticUtils.Admin.putIndexTemplate("event_template",
+                IOUtils.readClassPathFileAsString("index_template.json"));
+        assertTrue(created);
     }
     
     @Test
     public void testDeleteIndexTemplate2() {
+        // 自带前置: 先建一个独立 pattern 的模板再删除; 不能复用 index_template.json(其 event_* 模式与集群既有 event_template 优先级冲突)
+        ElasticUtils.Admin.putIndexTemplate("event_template2", "{\"index_patterns\":[\"event_template2_probe*\"],\"priority\":10,\"template\":{\"settings\":{\"number_of_shards\":1,\"number_of_replicas\":1}}}");
         boolean deleted = ElasticUtils.Admin.deleteIndexTemplate("event_template2");
         assertTrue(deleted);
     }
@@ -334,13 +330,8 @@ public class AdminTest {
      */
     @Test
     public void testGetIndexTemplate() {
-        try {
-             Map<String, ?> eventTemplate = ElasticUtils.Admin.getIndexTemplate("event_template");
-             log.info("Index template: {}", eventTemplate);
-            log.info("Get index template test pending - not yet implemented in 8.x");
-        } catch (Exception e) {
-            log.error("Failed to get index template", e);
-        }
+        Map<String, ?> eventTemplate = ElasticUtils.Admin.getIndexTemplate("event_template");
+        log.info("Index template: {}", eventTemplate);
     }
     
     // ==================== reindex() 相关测试 ====================

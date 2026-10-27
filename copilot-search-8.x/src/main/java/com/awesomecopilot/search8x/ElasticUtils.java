@@ -73,6 +73,7 @@ import com.awesomecopilot.search8x.builder.admin.ElasticUpdateSettingBuilder;
 import com.awesomecopilot.search8x.builder.agg.ElasticAvgAggregationBuilder;
 import com.awesomecopilot.search8x.builder.agg.ElasticCardinalityAggregationBuilder;
 import com.awesomecopilot.search8x.builder.agg.ElasticCompositeAggregationBuilder;
+import com.awesomecopilot.search8x.builder.agg.ElasticNativeCompositeAggregationBuilder;
 import com.awesomecopilot.search8x.builder.agg.ElasticDateHistogramAggregationBuilder;
 import com.awesomecopilot.search8x.builder.agg.ElasticExtendedStatsAggregationBuilder;
 import com.awesomecopilot.search8x.builder.agg.ElasticFilterAggregationBuilder;
@@ -469,11 +470,15 @@ public final class ElasticUtils {
             if (doc == null) {
                 continue;
             }
+            String id = extractIdValue(doc);
             Map<String, Object> document = toMap(doc);
-            batch.add(BulkOperation.of(op -> op.index(idx -> idx
-                    .index(index)
-                    .document(document)
-            )));
+            batch.add(BulkOperation.of(op -> op.index(idx -> {
+                idx.index(index).document(document);
+                if (id != null && !id.isEmpty()) {
+                    idx.id(id);
+                }
+                return idx;
+            })));
 
             if (batch.size() >= batchSize) {
                 flushBulkBatch(batch, bulkResult);
@@ -802,6 +807,7 @@ public final class ElasticUtils {
                     .index(index)
                     .id(id)
                     .doc(toMapNonNull(doc))
+                    .refresh(Refresh.True)
             );
             
             var response = INDEX_CLIENT.update(request, Map.class);
@@ -837,7 +843,9 @@ public final class ElasticUtils {
             UpdateRequest<Map<String, Object>, Map<String, Object>> request = UpdateRequest.of(builder -> builder
                     .index(index)
                     .id(id)
-                    .doc(doc)
+                    // Map 部分更新与 POJO 版统一走 toMapNonNull: 过滤 null 值防止覆盖服务端已有字段
+                    .doc(toMapNonNull(doc))
+                    .refresh(Refresh.True)
             );
 
             var response = INDEX_CLIENT.update(request, Map.class);
@@ -1050,17 +1058,28 @@ public final class ElasticUtils {
     /**
      * P1-30 修复: POJO 转 Map 时排除 null 值字段, 防止部分更新时把原有值清掉
      */
+    /** 项目统一 Jackson 配置的只读副本(NON_NULL), 与 toMapNonNull 共用; ObjectMapper 配置后线程安全 */
+    private static final com.fasterxml.jackson.databind.ObjectMapper NON_NULL_MAPPER =
+            JacksonUtils.objectMapper().copy()
+                    .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL);
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> toMapNonNull(Object obj) {
         if (obj instanceof Map) {
-            Map<String, Object> map = (Map<String, Object>) obj;
-            map.values().removeIf(java.util.Objects::isNull);
-            return map;
+            // 复制一份再过滤, 不允许就地删掉调用方传入 map 的键
+            Map<String, Object> filtered = new java.util.LinkedHashMap<>((Map<String, Object>) obj);
+            filtered.values().removeIf(java.util.Objects::isNull);
+            return filtered;
+        }
+        if (obj instanceof String) {
+            // 入参已是序列化好的 JSON 文本: 直接解析, 不能走下面的对象序列化分支
+            // (字符串再序列化会套一层引号, 解析回 Map 时报 Cannot construct instance of LinkedHashMap)
+            Map<String, Object> parsed = JacksonUtils.toMap((String) obj);
+            parsed.values().removeIf(java.util.Objects::isNull);
+            return parsed;
         }
         try {
-            com.fasterxml.jackson.databind.ObjectMapper nonNullMapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            nonNullMapper.setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL);
-            String json = nonNullMapper.writeValueAsString(obj);
+            String json = NON_NULL_MAPPER.writeValueAsString(obj);
             return JacksonUtils.toMap(json);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new ElasticsearchOperationException("Failed to serialize object to JSON", e);
@@ -2420,6 +2439,14 @@ public final class ElasticUtils {
          */
         public static ElasticValueCountAggregationBuilder valueCount(String... indices) {
             return ElasticValueCountAggregationBuilder.instance(indices);
+        }
+
+        /**
+         * ES 原生 composite 聚合(分组翻页, 响应带 after_key)。
+         * 与 {@link #composite(String...)}(一次请求挂多个聚合的组装器)不是一回事。
+         */
+        public static ElasticNativeCompositeAggregationBuilder compositeAgg(String... indices) {
+            return new ElasticNativeCompositeAggregationBuilder(indices);
         }
 
         /**

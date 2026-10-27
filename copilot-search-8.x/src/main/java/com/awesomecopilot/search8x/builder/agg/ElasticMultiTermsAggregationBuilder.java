@@ -179,9 +179,15 @@ public class ElasticMultiTermsAggregationBuilder extends AbstractAggregationBuil
 			throw new IllegalArgumentException("multi_terms aggregation needs at least one group field, agg [" + name + "]");
 		}
 		t.terms(lookups);
-		if (size != null) {
-			t.size(size);
+		// 与 terms 同理: bucket_sort 深页要求父聚合至少返回 from+size 个桶, 自动抬升
+		int effectiveSize = (size != null) ? size : 10;
+		if (page != null && page.getPageSize() > 0 && page.getPageNum() > 0) {
+			int needed = (page.getPageNum() - 1) * page.getPageSize() + page.getPageSize();
+			if (needed > effectiveSize) {
+				effectiveSize = needed;
+			}
 		}
+		t.size(effectiveSize);
 		if (shardSize != null) {
 			t.shardSize(shardSize);
 		}

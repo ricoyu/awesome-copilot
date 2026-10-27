@@ -59,9 +59,8 @@ class ScrollInitialQueryP14Test {
 				.queryBuilder(ElasticUtils.Query.matchQuery("test_index").query("name", "test"));
 
 		String dsl = buildScrollInitialDsl(scroll);
-		// fetchSource(false) 下发为 "source":{"filter":{"includes":[]}}
-		assertThat(dsl).contains("\"_source\"");
-		assertThat(dsl).contains("\"includes\"");
+		// fetchSource(false) 下发原生形态 {"_source":false}(旧版是空 includes 数组, 会让 ES 回每命中一个空 {})
+		assertThat(dsl).contains("\"_source\":false");
 	}
 
 	// ─────────── includes + excludes 同时设置均下发（修前 excludes 被丢弃） ───────────
@@ -81,15 +80,16 @@ class ScrollInitialQueryP14Test {
 		assertThat(dsl).contains("\"description\"");
 	}
 
-	// ─────────── trackTotalHits 默认下发 ───────────
+	// ─────────── trackTotalHits 默认不下发 ───────────
 
 	@Test
-	void testTrackTotalHitsDefaultsToTrueInScrollInitialDsl() throws Exception {
+	void testTrackTotalHitsNotSentByDefaultInScrollInitialDsl() throws Exception {
 		ElasticScrollQueryBuilder scroll = new TestScrollBuilder("test_index")
 				.queryBuilder(ElasticUtils.Query.matchQuery("test_index").query("name", "test"));
 
 		String dsl = buildScrollInitialDsl(scroll);
-		assertThat(dsl).contains("\"track_total_hits\":true");
+		// 默认与 ES 原生一致: 不下发 track_total_hits(数到 10000 停)
+		assertThat(dsl).doesNotContain("\"track_total_hits\"");
 	}
 
 	// ─────────── constant_score 包装参与初始查询 ───────────

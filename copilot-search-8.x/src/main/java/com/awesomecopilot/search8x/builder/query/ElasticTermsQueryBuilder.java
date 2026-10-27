@@ -47,26 +47,22 @@ public class ElasticTermsQueryBuilder extends BaseQueryBuilder implements BoolQu
 
     @Override
     public ElasticBoolQueryBuilder must() {
-        boolQueryBuilder.must(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::must, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder mustNot() {
-        boolQueryBuilder.mustNot(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::mustNot, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder should() {
-        boolQueryBuilder.should(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::should, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder filter() {
-        boolQueryBuilder.filter(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::filter, boolQueryBuilder);
     }
 
     void setBoolQueryBuilder(ElasticBoolQueryBuilder boolQueryBuilder) {
@@ -75,32 +71,37 @@ public class ElasticTermsQueryBuilder extends BaseQueryBuilder implements BoolQu
 
     @Override
     protected Query buildQuery() {
-        List<FieldValue> fieldValues = new ArrayList<>();
+        // 摊平: vararg 元素本身可能是 List/Set(混合传入), 必须展成逐个值,
+        // 否则整体 toString 成 "[1, 2]" 这样的字符串当 term, 不报错但永远 0 命中
+        List<Object> flat = new ArrayList<>();
         if (values != null) {
             for (Object v : values) {
-                if (v instanceof String) {
-                    fieldValues.add(FieldValue.of((String) v));
-                } else if (v instanceof Integer) {
-                    fieldValues.add(FieldValue.of((Integer) v));
-                } else if (v instanceof Long) {
-                    fieldValues.add(FieldValue.of((Long) v));
-                } else if (v instanceof Double) {
-                    fieldValues.add(FieldValue.of((Double) v));
-                } else if (v instanceof Float) {
-                    fieldValues.add(FieldValue.of((Float) v));
-                } else if (v instanceof Boolean) {
-                    fieldValues.add(FieldValue.of((Boolean) v));
+                if (v instanceof java.util.Collection) {
+                    flat.addAll((java.util.Collection<?>) v);
                 } else {
-                    fieldValues.add(FieldValue.of(v.toString()));
+                    flat.add(v);
                 }
             }
         }
-        Query query = Query.of(q -> q.terms(t -> t.field(field).terms(ts -> ts.value(fieldValues))));
-
-        if (isNotBlank(nestedPath)) {
-            final Query innerQuery = query;
-            query = Query.of(q -> q.nested(n -> n.path(nestedPath).query(innerQuery).scoreMode(ChildScoreMode.Avg)));
+        if (flat.isEmpty()) {
+            throw new IllegalArgumentException("terms query on field [" + field + "] requires at least one value");
         }
-        return query;
+        List<FieldValue> fieldValues = new ArrayList<>();
+        for (Object v : flat) {
+            fieldValues.add(toFieldValue(v));
+        }
+
+        co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery boolQuery =
+                co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.of(b -> b
+                        .should(s -> s.terms(tq -> tq.field(field).terms(tv -> tv.value(fieldValues))))
+                );
+
+        Query bool = Query.of(q -> q.bool(boolQuery));
+        // nestedPath 设置后整个 bool 包进 nested 包装, 否则 nested 子字段直接查是 0 命中
+        final String path = this.nestedPath;
+        if (isNotBlank(path)) {
+            return Query.of(q -> q.nested(n -> n.path(path).query(bool).scoreMode(ChildScoreMode.Avg)));
+        }
+        return bool;
     }
 }

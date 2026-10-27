@@ -17,6 +17,9 @@ public class ElasticRangeQueryBuilder extends BaseQueryBuilder implements BoolRa
     private Object lte;
     private Object gt;
     private Object lt;
+    private String format;
+    private String timeZone;
+    private Float boost;
     private ElasticBoolQueryBuilder boolQueryBuilder;
 
     public ElasticRangeQueryBuilder() {
@@ -61,6 +64,30 @@ public class ElasticRangeQueryBuilder extends BaseQueryBuilder implements BoolRa
         return this;
     }
 
+    /**
+     * 边界值的日期格式, 对应原生 range.format(数值字段无此参数, ES 会忽略)。
+     */
+    public ElasticRangeQueryBuilder format(String format) {
+        this.format = format;
+        return this;
+    }
+
+    /**
+     * 按哪个时区解释字符串边界, 对应原生 range.time_zone。
+     */
+    public ElasticRangeQueryBuilder timeZone(String timeZone) {
+        this.timeZone = timeZone;
+        return this;
+    }
+
+    /**
+     * 该子句的权重, 对应原生 range.boost。
+     */
+    public ElasticRangeQueryBuilder boost(float boost) {
+        this.boost = boost;
+        return this;
+    }
+
     public ElasticRangeQueryBuilder constantScore(boolean constantScore) {
         this.constantScore = constantScore;
         return this;
@@ -73,30 +100,45 @@ public class ElasticRangeQueryBuilder extends BaseQueryBuilder implements BoolRa
 
     @Override
     public ElasticBoolQueryBuilder must() {
-        boolQueryBuilder.must(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::must, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder mustNot() {
-        boolQueryBuilder.mustNot(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::mustNot, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder should() {
-        boolQueryBuilder.should(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::should, boolQueryBuilder);
     }
 
     @Override
     public ElasticBoolQueryBuilder filter() {
-        boolQueryBuilder.filter(buildQuery());
-        return boolQueryBuilder;
+        return attachClause(ElasticBoolQueryBuilder::filter, boolQueryBuilder);
     }
 
     void setBoolQueryBuilder(ElasticBoolQueryBuilder boolQueryBuilder) {
         this.boolQueryBuilder = boolQueryBuilder;
+    }
+
+    /**
+     * 边界是否全是整数型 Number(Long/Integer/Short/Byte/BigInteger)。
+     * 出现 Float/Double 时返回 false, 边界保持浮点语义走 number 分支。
+     */
+    private static boolean isAllIntegral(Object... boundaries) {
+        boolean seen = false;
+        for (Object b : boundaries) {
+            if (b == null) {
+                continue;
+            }
+            if (!(b instanceof Long || b instanceof Integer || b instanceof Short || b instanceof Byte
+                    || b instanceof java.math.BigInteger)) {
+                return false;
+            }
+            seen = true;
+        }
+        return seen;
     }
 
     @Override
@@ -104,6 +146,12 @@ public class ElasticRangeQueryBuilder extends BaseQueryBuilder implements BoolRa
         // P1-7 修复：分支条件改为“所有非空边界都是 Number”才走数值分支，
         // “所有非空边界都不是 Number”走 untyped，混合入参抛带字段名的 IAE。
         boolean allNull = (gte == null && lte == null && gt == null && lt == null);
+        if (allNull) {
+            // 无任何边界的 range 会被 ES 当作无限制条件接受并匹配全部文档, 属调用方漏传参数的笔误, 当场拦下
+            throw new IllegalArgumentException(
+                    "range query on field [" + field + "] requires at least one boundary (gte/gt/lte/lt). " +
+                    "An empty range would match all documents in Elasticsearch.");
+        }
         boolean allNumber = !allNull
                 && (gte == null || gte instanceof Number)
                 && (lte == null || lte instanceof Number)
@@ -131,13 +179,34 @@ public class ElasticRangeQueryBuilder extends BaseQueryBuilder implements BoolRa
         }
 
         Query query = Query.of(q -> q.range(r -> {
-            if (allNumber) {
+            if (allNumber && isAllIntegral(gte, gt, lte, lt)) {
+                // 整数边界走 untyped 并保留原始数值形态: number 分支会把边界转成 double,
+                // 大位 Long(如 epoch 毫秒 1625414400000)序列化出 1.6254144E12 科学计数法,
+                // date 字段按 epoch_millis 解析会直接拒绝。untyped+JsonData 保持整数写法,
+                // 数值字段上 ES 同样正常解释。
+                r.untyped(u -> {
+                    u.field(field);
+                    if (gte != null) u.gte(co.elastic.clients.json.JsonData.of(gte));
+                    if (gt != null) u.gt(co.elastic.clients.json.JsonData.of(gt));
+                    if (lte != null) u.lte(co.elastic.clients.json.JsonData.of(lte));
+                    if (lt != null) u.lt(co.elastic.clients.json.JsonData.of(lt));
+                    if (format != null) u.format(format);
+                    if (timeZone != null) u.timeZone(timeZone);
+                    if (boost != null) {
+                        u.boost(boost);
+                    }
+                    return u;
+                });
+            } else if (allNumber) {
                 r.number(n -> {
                     n.field(field);
                     if (gte != null) n.gte(((Number) gte).doubleValue());
                     if (gt != null) n.gt(((Number) gt).doubleValue());
                     if (lte != null) n.lte(((Number) lte).doubleValue());
                     if (lt != null) n.lt(((Number) lt).doubleValue());
+                    if (boost != null) {
+                        n.boost(boost);
+                    }
                     return n;
                 });
             } else {
@@ -147,6 +216,11 @@ public class ElasticRangeQueryBuilder extends BaseQueryBuilder implements BoolRa
                     if (gt != null) u.gt(co.elastic.clients.json.JsonData.of(gt));
                     if (lte != null) u.lte(co.elastic.clients.json.JsonData.of(lte));
                     if (lt != null) u.lt(co.elastic.clients.json.JsonData.of(lt));
+                    if (format != null) u.format(format);
+                    if (timeZone != null) u.timeZone(timeZone);
+                    if (boost != null) {
+                        u.boost(boost);
+                    }
                     return u;
                 });
             }

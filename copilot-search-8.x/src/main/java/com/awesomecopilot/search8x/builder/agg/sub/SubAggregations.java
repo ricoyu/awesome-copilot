@@ -12,8 +12,8 @@ package com.awesomecopilot.search8x.builder.agg.sub;
  */
 public final class SubAggregations {
 	
-	public static ElsticHistogramSubAggregation histogram(String name, String field) {
-		return new ElsticHistogramSubAggregation(name, field);
+	public static ElasticHistogramSubAggregation histogram(String name, String field) {
+		return new ElasticHistogramSubAggregation(name, field);
 	}
 	
 	public static ElasticDateHistogramSubAggregation dateHistogram(String name, String field) {

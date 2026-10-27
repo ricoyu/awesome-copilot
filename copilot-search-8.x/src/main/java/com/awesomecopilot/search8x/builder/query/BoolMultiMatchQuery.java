@@ -15,6 +15,8 @@ public interface BoolMultiMatchQuery extends BoolQuery {
     BoolMultiMatchQuery operator(Operator operator);
     BoolMultiMatchQuery minimumShouldMatch(int minimumShouldMatch);
     BoolMultiMatchQuery minimumShouldMatch(String minimumShouldMatch);
+    BoolMultiMatchQuery analyzer(String analyzer);
+    BoolMultiMatchQuery lenient(boolean lenient);
     BoolMultiMatchQuery boost(float boost);
     BoolMultiMatchQuery nestedPath(String path);
     

@@ -146,6 +146,11 @@ public class ElasticScrollQueryBuilder extends BaseQueryBuilder implements AutoC
     }
 
     private <T> List<T> doInitialSearch() throws IOException {
+        checkIndices();
+        // 原生语义: scroll 与 search_after 互斥(scroll 本身就是游标翻页), 同时下发会被服务端拒绝, 本地先拦
+        if (searchAfter != null && searchAfter.length > 0) {
+            throw new IllegalArgumentException("scroll does not accept search_after; choose either scroll or search_after pagination");
+        }
         // P1-4 修复：初始查询复用基类装配（resolveQuery + applyCommonOptions），
         // 不再自建 SearchRequest.Builder 只放 index/query/size/source 而丢掉
         // sort、highlight、fetchSource(false)、trackTotalHits、search_after 等能力。
@@ -197,12 +202,10 @@ public class ElasticScrollQueryBuilder extends BaseQueryBuilder implements AutoC
     }
 
     private List<Map<String, Object>> extractSources(List<Hit<Map>> hits) {
+        // 与基类三个出口统一: 注入 _id、合并高亮, 无 _source 的命中不再整条丢弃
         List<Map<String, Object>> sources = new ArrayList<>();
         for (Hit<Map> hit : hits) {
-            Map<String, Object> source = hit.source();
-            if (source != null) {
-                sources.add(source);
-            }
+            sources.add(enrichSource(hit));
         }
         return sources;
     }
@@ -211,11 +214,7 @@ public class ElasticScrollQueryBuilder extends BaseQueryBuilder implements AutoC
     private <T> List<T> convert(List<Map<String, Object>> sources) {
         List<T> results = new ArrayList<>();
         for (Map<String, Object> source : sources) {
-            if (resultType == null || resultType == Object.class || resultType == String.class) {
-                results.add((T) JacksonUtils.toJson(source));
-            } else {
-                results.add((T) JacksonUtils.toObject(JacksonUtils.toJson(source), resultType));
-            }
+            results.add(convertSource(source));
         }
         return results;
     }

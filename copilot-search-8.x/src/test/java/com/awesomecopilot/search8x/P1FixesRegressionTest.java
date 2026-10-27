@@ -83,12 +83,13 @@ class P1FixesRegressionTest {
 	}
 
 	@Test
-	void p17_rangeWithAllNullBoundariesGoesToUntyped() {
+	void p17_rangeWithAllNullBoundariesRejected() {
 		var builder = ElasticUtils.Query.range("test_index");
 		builder.field("price"); // 不设任何边界
-		Query query = invokeBuildQuery(builder);
-		assertThat(query).isNotNull();
-		assertThat(query.isRange()).isTrue();
+		// 空边界 range 会被 ES 当成无限制条件接受并匹配全部文档, 本地必须拦
+		assertThatThrownBy(() -> invokeBuildQuery(builder))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("at least one boundary");
 	}
 
 	// ─────────── P1-8: date_histogram 未设时区写死东八区 → 默认不注入 ───────────

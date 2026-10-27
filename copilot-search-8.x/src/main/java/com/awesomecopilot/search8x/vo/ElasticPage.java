@@ -39,7 +39,7 @@ public class ElasticPage<T> extends Page implements Serializable {
 	 * P1-1 修复：标记 totalCount 是精确值还是下限。
 	 * <p>
 	 * ES 的 track_total_hits 默认 10000，超出部分返回 relation="gte"（即“总数 ≥ totalCount”）。
-	 * 本字段为 null 表示未获取 totalHits（零命中/未设 trackTotalHits）；
+	 * 本字段为 null 表示响应里没有 totalHits（仅 trackTotalHits(false) 会出现；默认不下发参数时 ES 仍返回 total，超 10000 时 relation=gte）；
 	 * 为 "eq" 表示精确值；为 "gte" 表示 totalCount 是下限，真实总数可能更大。
 	 * <p>
 	 * 调用方在 {@code "gte"} 时应提示用户“总数为估计值”，或改用 scroll/search_after 遍历。

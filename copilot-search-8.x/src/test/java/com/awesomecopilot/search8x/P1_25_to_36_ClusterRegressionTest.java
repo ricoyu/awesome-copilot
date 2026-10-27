@@ -5,6 +5,7 @@ import com.awesomecopilot.search8x.builder.agg.sub.ElasticTopHitsSubAggregation;
 import com.awesomecopilot.search8x.builder.agg.sub.SubAggregations;
 import com.awesomecopilot.search8x.enums.CalendarInterval;
 import com.awesomecopilot.search8x.exception.ElasticsearchOperationException;
+import com.awesomecopilot.search8x.pojo.GoodsEs;
 import com.awesomecopilot.search8x.pojo.GoodsNamingFixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -82,20 +83,20 @@ public class P1_25_to_36_ClusterRegressionTest {
     @Test
     void p126_extendedBoundsProduceEmptyBuckets() {
         // 数据覆盖 2026-01 ~ 2026-03，extended_bounds 扩展到 2025-10 ~ 2026-06
-        Map<String, Object> buckets = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
+        List<Map<String, Object>> rows = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
                 .of("pay_month", "pay_time")
                 .calendarInterval(CalendarInterval.MONTH)
                 .format("yyyy-MM")
                 .extendedBounds(1727712000000L, 1751212800000L) // 2024-10 ~ 2025-07 左右
                 .get();
-        log.info("P1-26 extended_bounds buckets: {}", buckets);
+        log.info("P1-26 extended_bounds rows: {}", rows);
 
         // 有数据桶 + 空桶，总数应 > 3（数据只有 3 个月）
-        assertThat(buckets.size()).as("extended_bounds 应产生超出数据范围的桶").isGreaterThan(3);
+        assertThat(rows.size()).as("extended_bounds 应产生超出数据范围的桶").isGreaterThan(3);
 
         // 至少有一个桶 doc_count = 0（空桶）
-        long emptyBucketCount = buckets.values().stream()
-                .filter(v -> ((Number) v).longValue() == 0)
+        long emptyBucketCount = rows.stream()
+                .filter(r -> ((Number) r.get("doc_count")).longValue() == 0)
                 .count();
         assertThat(emptyBucketCount).as("应存在空桶").isGreaterThan(0);
     }
@@ -108,8 +109,7 @@ public class P1_25_to_36_ClusterRegressionTest {
         // date_histogram 子聚合 + top_hits 子子聚合
         // 修复前 topHitsSubAggregation 没有把 top_hits 加入父聚合的 subAggregations 列表,
         // DSL 里不会出现 top_hits, ES 不会报错但结果里没有 top_hits 数据.
-        // 修复后 DSL 正确包含 top_hits, ES 能正常处理.
-        // 注意: dateHistogramResult 解析层不解析子聚合, 所以这里只验证查询能正确执行.
+        // 修复后 DSL 正确包含 top_hits; 解析层现在也会把 date_histogram 子聚合的行数据带回来.
         var dateHistSub = SubAggregations.dateHistogram("by_month", "pay_time");
         dateHistSub.calendarInterval(CalendarInterval.MONTH);
         ElasticTopHitsSubAggregation topHits = (ElasticTopHitsSubAggregation) dateHistSub.topHitsSubAggregation("sample_docs");
@@ -124,11 +124,18 @@ public class P1_25_to_36_ClusterRegressionTest {
         // 查询能正确执行并返回 terms 桶数据, 表明 DSL 被 ES 接受
         assertThat(rows).isNotEmpty();
         assertThat(rows).hasSize(3);
-        // 每个 terms 桶里应有 by_month 子聚合结果
+        // 每个 terms 桶里应有 by_month 子聚合结果, 且分桶数据行带 doc_count;
+        // 桶里的 top_hits 子子聚合(sample_docs)平铺进 by_month 行
         for (Map<String, Object> row : rows) {
             assertThat(row).containsKey("by_month");
+            List<Map<String, Object>> monthRows = (List<Map<String, Object>>) row.get("by_month");
+            assertThat(monthRows).as("by_month 子聚合要解析出数据行").isNotEmpty();
+            for (Map<String, Object> monthRow : monthRows) {
+                assertThat(monthRow).containsKey("key");
+                assertThat(monthRow).containsKey("doc_count");
+            }
         }
-        log.info("P1-27 query with top_hits sub-agg executed successfully, {} terms buckets", rows.size());
+        log.info("P1-27 date_histogram sub-agg rows parsed, {} terms buckets", rows.size());
     }
 
     // ─────────── P1-28: ES 操作异常统一为 ElasticsearchOperationException ───────────
@@ -206,6 +213,62 @@ public class P1_25_to_36_ClusterRegressionTest {
         assertThat(((Number) result.get("price")).doubleValue()).isEqualTo(200.0);
     }
 
+    @Test
+    void updateWithLocalDateTimeFieldDoesNotFailSerialization() {
+        String index = tempIndex("java_time_update");
+        assertThat(ElasticUtils.Admin.createIndex(index).create()).isTrue();
+
+        GoodsEs full = new GoodsEs();
+        full.setId("jt-1");
+        full.setGoodsName("完整商品");
+        full.setPrice(100.0);
+        full.setPublishTime(java.time.LocalDateTime.of(2026, 1, 1, 8, 0, 0));
+        ElasticUtils.index(index).id("jt-1").doc(full).refresh(true).execute();
+
+        // 部分更新带上 LocalDateTime 字段: 序列化必须走项目统一的 Jackson 配置(注册了 JavaTimeModule)
+        GoodsEs partial = new GoodsEs();
+        partial.setId("jt-1");
+        partial.setPrice(200.0);
+        partial.setPublishTime(java.time.LocalDateTime.of(2026, 2, 2, 9, 30, 0));
+        ElasticUtils.update(index, "jt-1", partial);
+
+        Map<String, Object> result = JacksonUtils.toMap(ElasticUtils.get(index, "jt-1"));
+        assertThat(result).isNotNull();
+        assertThat(((Number) result.get("price")).doubleValue()).isEqualTo(200.0);
+        // publishTime/publish_time 的取值键随 @JsonProperty 命名, 按两种拼写找非空值即可
+        String timeKey = result.keySet().stream()
+                .filter(k -> k.equalsIgnoreCase("publishTime") || k.equalsIgnoreCase("publish_time"))
+                .findFirst().orElse(null);
+        assertThat(timeKey).as("部分更新后应能读回时间字段").isNotNull();
+        assertThat(String.valueOf(result.get(timeKey))).startsWith("2026-02-02");
+    }
+
+    @Test
+    void updateMapInputKeepsItsOwnNullEntries() {
+        String index = tempIndex("map_no_mutation");
+        assertThat(ElasticUtils.Admin.createIndex(GoodsNamingFixture.class, index)).isTrue();
+
+        Map<String, Object> doc = new LinkedHashMap<>();
+        doc.put("goods_name", "初始");
+        doc.put("category_code", "cat_a");
+        doc.put("price", 10.0);
+        ElasticUtils.index(index).id("nm-1").doc(doc).refresh(true).execute();
+
+        Map<String, Object> partial = new LinkedHashMap<>();
+        partial.put("price", 20.0);
+        partial.put("goods_name", null);
+        ElasticUtils.update(index, "nm-1", partial);
+
+        // update 过滤 null 值下发是内部行为, 不允许就地删调用方传入 map 的键
+        assertThat(partial).as("入参 map 不应被就地修改").hasSize(2);
+        assertThat(partial).containsKey("goods_name");
+        assertThat(partial.get("goods_name")).isNull();
+        // null 字段依旧不覆盖服务端已有值
+        Map<String, Object> result = JacksonUtils.toMap(ElasticUtils.get(index, "nm-1"));
+        assertThat(result.get("goods_name")).isEqualTo("初始");
+        assertThat(((Number) result.get("price")).doubleValue()).isEqualTo(20.0);
+    }
+
     // ─────────── P1-31: deleteIndex 拒绝危险参数 ───────────
 
     @Test
@@ -251,19 +314,19 @@ public class P1_25_to_36_ClusterRegressionTest {
     @SuppressWarnings("unchecked")
     @Test
     void p136_dateHistogramFormatProducesFormattedKeys() {
-        // P1-36: format("yyyy-MM") 下发后, dateHistogramResult 应使用 key_as_string 作为 Map key,
+        // format("yyyy-MM") 下发后, 桶行 key 用 ES 返回的 key_as_string(格式化日期串),
         // 而不是 bucket.key() 的 epoch 毫秒数字.
-        Map<String, Object> buckets = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
+        List<Map<String, Object>> rows = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
                 .of("pay_month_fmt", "pay_time")
                 .calendarInterval(CalendarInterval.MONTH)
                 .format("yyyy-MM")
                 .get();
 
-        assertThat(buckets).as("date_histogram 应返回桶").isNotEmpty();
-        log.info("P1-36 date_histogram keys: {}", buckets.keySet());
+        assertThat(rows).as("date_histogram 应返回桶").isNotEmpty();
 
-        // 核心断言: 每个 key 都匹配 yyyy-MM 格式, 不是 13 位 epoch 毫秒
-        for (String key : buckets.keySet()) {
+        // 核心断言: 每个桶行 key 都匹配 yyyy-MM 格式, 不是 13 位 epoch 毫秒
+        for (Map<String, Object> row : rows) {
+            String key = String.valueOf(row.get("key"));
             assertThat(key)
                     .as("key 应是 yyyy-MM 格式日期串, 不是 epoch 毫秒: [%s]", key)
                     .matches("\\d{4}-\\d{2}");
@@ -277,17 +340,18 @@ public class P1_25_to_36_ClusterRegressionTest {
     void p136_dateHistogramWithoutFormatFallsBackToEpochOrIso() {
         // 不设 format 时, ES 默认返回 ISO 8601 时间串或 epoch 毫秒.
         // keyAsString() 始终有值(ES 总返回 key_as_string), 所以 key 不会是 null.
-        Map<String, Object> buckets = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
+        List<Map<String, Object>> rows = ElasticUtils.Aggs.dateHistogram(AGG_INDEX)
                 .of("pay_month_raw", "pay_time")
                 .calendarInterval(CalendarInterval.MONTH)
                 .get();
 
-        assertThat(buckets).as("不设 format 也应返回桶").isNotEmpty();
-        for (String key : buckets.keySet()) {
-            assertThat(key).as("key 不能是 null").isNotNull();
+        assertThat(rows).as("不设 format 也应返回桶").isNotEmpty();
+        for (Map<String, Object> row : rows) {
+            String key = String.valueOf(row.get("key"));
+            assertThat(row.get("key")).as("key 不能是 null").isNotNull();
             assertThat(key).as("key 不能是空串").isNotEmpty();
         }
-        log.info("P1-36 no-format date_histogram keys: {}", buckets.keySet());
+        log.info("P1-36 no-format date_histogram keys: {}", rows.stream().map(r -> r.get("key")).toList());
     }
 
     // ─────────── P1-32: getMapping 返回真实字段定义 ───────────
