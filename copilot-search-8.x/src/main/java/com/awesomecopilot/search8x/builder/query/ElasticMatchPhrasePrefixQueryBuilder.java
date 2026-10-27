@@ -16,6 +16,9 @@ public class ElasticMatchPhrasePrefixQueryBuilder extends BaseQueryBuilder {
      * 限制 最后一个词的前缀可扩展成多少个实际词项(token)
      */
     private Integer maxExpansions;
+    private String analyzer;
+    private Integer slop;
+    private String zeroTermsQuery;
 
     public ElasticMatchPhrasePrefixQueryBuilder(String... indices) {
         super(indices);
@@ -41,6 +44,24 @@ public class ElasticMatchPhrasePrefixQueryBuilder extends BaseQueryBuilder {
      * @param maxExpansions
      * @return ElasticMatchPhrasePrefixQueryBuilder
      */
+    /** 分析器, 对应原生 match_phrase_prefix.analyzer */
+    public ElasticMatchPhrasePrefixQueryBuilder analyzer(String analyzer) {
+        this.analyzer = analyzer;
+        return this;
+    }
+
+    /** 词间距容错, 对应原生 match_phrase_prefix.slop */
+    public ElasticMatchPhrasePrefixQueryBuilder slop(Integer slop) {
+        this.slop = slop;
+        return this;
+    }
+
+    /** 所有词被停用词过滤后的行为, 只接受 "none"/"all", 对应原生 zero_terms_query */
+    public ElasticMatchPhrasePrefixQueryBuilder zeroTermsQuery(String zeroTermsQuery) {
+        this.zeroTermsQuery = zeroTermsQuery;
+        return this;
+    }
+
     public ElasticMatchPhrasePrefixQueryBuilder maxExpansions(Integer maxExpansions) {
         this.maxExpansions = maxExpansions;
         return this;
@@ -77,6 +98,15 @@ public class ElasticMatchPhrasePrefixQueryBuilder extends BaseQueryBuilder {
             mpp.field(field).query(value.toString());
             if (maxExpansions != null) {
                 mpp.maxExpansions(maxExpansions);
+            }
+            if (analyzer != null) {
+                mpp.analyzer(analyzer);
+            }
+            if (slop != null) {
+                mpp.slop(slop);
+            }
+            if (zeroTermsQuery != null) {
+                mpp.zeroTermsQuery(toZeroTermsQuery(zeroTermsQuery));
             }
             if (boost != 1f) {
                 mpp.boost(boost);

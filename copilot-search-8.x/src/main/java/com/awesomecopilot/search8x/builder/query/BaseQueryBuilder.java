@@ -626,6 +626,20 @@ public abstract class BaseQueryBuilder {
     }
 
     /**
+     * zero_terms_query 原生取值只有 none/all 两种, 其余字符串按调用方笔误处理;
+     * match / multi_match / match_phrase / match_phrase_prefix 共用
+     */
+    protected static co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery toZeroTermsQuery(String v) {
+        if ("all".equalsIgnoreCase(v)) {
+            return co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery.All;
+        }
+        if ("none".equalsIgnoreCase(v)) {
+            return co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery.None;
+        }
+        throw new IllegalArgumentException("zero_terms_query only accepts \"none\" or \"all\", got: " + v);
+    }
+
+    /**
      * 把查询/翻页游标值转成保留原生 JSON 类型的 FieldValue:
      * 整数值保持整数形态(不走 double, 避免大数被序列化成科学计数法后服务端拒收/精度截断),
      * BigDecimal/日期字符串等交给 JsonData 原样透传, 不经过 toString

@@ -12,6 +12,8 @@ import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 public class ElasticMatchPhraseQueryBuilder extends BaseQueryBuilder {
 
     private Integer slop;
+    private String analyzer;
+    private String zeroTermsQuery;
 
     public ElasticMatchPhraseQueryBuilder(String... indices) {
         super(indices);
@@ -20,6 +22,18 @@ public class ElasticMatchPhraseQueryBuilder extends BaseQueryBuilder {
     public ElasticMatchPhraseQueryBuilder query(String field, Object value) {
         this.field = field;
         this.value = value;
+        return this;
+    }
+
+    /** 分析器, 对应原生 match_phrase.analyzer */
+    public ElasticMatchPhraseQueryBuilder analyzer(String analyzer) {
+        this.analyzer = analyzer;
+        return this;
+    }
+
+    /** 所有词被停用词过滤后的行为, 只接受 "none"/"all", 对应原生 zero_terms_query */
+    public ElasticMatchPhraseQueryBuilder zeroTermsQuery(String zeroTermsQuery) {
+        this.zeroTermsQuery = zeroTermsQuery;
         return this;
     }
 
@@ -54,6 +68,12 @@ public class ElasticMatchPhraseQueryBuilder extends BaseQueryBuilder {
             mp.field(field).query(value.toString());
             if (slop != null) {
                 mp.slop(slop);
+            }
+            if (analyzer != null) {
+                mp.analyzer(analyzer);
+            }
+            if (zeroTermsQuery != null) {
+                mp.zeroTermsQuery(toZeroTermsQuery(zeroTermsQuery));
             }
             if (boost != 1f) {
                 mp.boost(boost);

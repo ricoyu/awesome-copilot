@@ -152,14 +152,7 @@ public class ElasticMatchQueryBuilder extends BaseQueryBuilder implements BoolMa
                 m.lenient(lenient);
             }
             if (zeroTermsQuery != null) {
-                // 原生取值只有 none/all 两种, 其余字符串是调用方笔误
-                if ("all".equalsIgnoreCase(zeroTermsQuery)) {
-                    m.zeroTermsQuery(co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery.All);
-                } else if ("none".equalsIgnoreCase(zeroTermsQuery)) {
-                    m.zeroTermsQuery(co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery.None);
-                } else {
-                    throw new IllegalArgumentException("zero_terms_query only accepts \"none\" or \"all\", got: " + zeroTermsQuery);
-                }
+                m.zeroTermsQuery(toZeroTermsQuery(zeroTermsQuery));
             }
             if (boost != 1f) {
                 m.boost(boost);

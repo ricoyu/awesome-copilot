@@ -17,6 +17,14 @@ public interface BoolMultiMatchQuery extends BoolQuery {
     BoolMultiMatchQuery minimumShouldMatch(String minimumShouldMatch);
     BoolMultiMatchQuery analyzer(String analyzer);
     BoolMultiMatchQuery lenient(boolean lenient);
+    BoolMultiMatchQuery fuzziness(String fuzziness);
+    BoolMultiMatchQuery fuzzyRewrite(String fuzzyRewrite);
+    BoolMultiMatchQuery prefixLength(Integer prefixLength);
+    BoolMultiMatchQuery maxExpansions(Integer maxExpansions);
+    BoolMultiMatchQuery transpositions(Boolean transpositions);
+    BoolMultiMatchQuery autoGenerateSynonymsPhraseQuery(Boolean autoGenerateSynonymsPhraseQuery);
+    BoolMultiMatchQuery slop(Integer slop);
+    BoolMultiMatchQuery zeroTermsQuery(String zeroTermsQuery);
     BoolMultiMatchQuery boost(float boost);
     BoolMultiMatchQuery nestedPath(String path);
     
