@@ -70,7 +70,7 @@ final class WatchDog implements Runnable {
 			Integer.getInteger("copilot.cache.lock.watchdog.max-consecutive-errors", 3));
 
 	/**
-	 * 续期动作的注入点: 测试可替换成抛异常/返回指定值的桩, 生产走 JedisUtils.renewLock
+	 * 续期动作的注入点: 测试可替换成抛异常/返回指定值的桩, 生产走 LockRenewer.renew
 	 */
 	@FunctionalInterface
 	interface Renewer {
@@ -100,7 +100,7 @@ final class WatchDog implements Runnable {
 	 */
 	WatchDog(String key, String lockValue, int leaseSeconds) {
 		this(key, lockValue, leaseSeconds,
-				(k, v, lease) -> JedisUtils.renewLock(k, v, lease, TimeUnit.SECONDS));
+				(k, v, lease) -> LockRenewer.renew(k, v, lease));
 	}
 
 	/**

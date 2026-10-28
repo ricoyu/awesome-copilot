@@ -35,7 +35,7 @@ public class LockFixTest {
 	private static final String NS = "fix-" + ProcessHandle.current().pid();
 
 	/**
-	 * renewLock 的返回值契约(WatchDog 停止续期的判断依据):
+	 * LockRenewer.renew 的返回值契约(WatchDog 停止续期的判断依据):
 	 * 1=value 匹配且刷新成功; -1=key 不存在(锁已过期); 0=key 被别的客户端持有(已易主)。
 	 * 三种结果必须可区分: 运维排查"为什么不再续期"时, 日志要能说出是过期还是易主。
 	 */
@@ -43,14 +43,14 @@ public class LockFixTest {
 	public void testRenewLockReturnsDistinguishableResults() {
 		JedisUtils.del(NS + ":renew3");
 		// key 不存在 -> -1
-		assertEquals(-1, JedisUtils.renewLock(NS + ":renew3", "req-a", 3, TimeUnit.SECONDS));
+		assertEquals(-1, LockRenewer.renew(NS + ":renew3", "req-a", 3));
 		// 自己持有 -> 1, 且 TTL 被刷新回 3 秒附近
 		assertTrue(JedisUtils.lock(NS + ":renew3", "req-a", 3, TimeUnit.SECONDS));
-		assertEquals(1, JedisUtils.renewLock(NS + ":renew3", "req-a", 3, TimeUnit.SECONDS));
+		assertEquals(1, LockRenewer.renew(NS + ":renew3", "req-a", 3));
 		long ttl = JedisUtils.ttl(NS + ":renew3");
 		assertTrue(ttl >= 1 && ttl <= 3, "续期后 TTL 应在 (0,3] 秒, 实际: " + ttl);
 		// 被别的 requestId 持有 -> 0, 且不能给对方锁刷新过期时间
-		assertEquals(0, JedisUtils.renewLock(NS + ":renew3", "req-b", 3, TimeUnit.SECONDS));
+		assertEquals(0, LockRenewer.renew(NS + ":renew3", "req-b", 3));
 		assertTrue(JedisUtils.unlock(NS + ":renew3", "req-a"));
 	}
 

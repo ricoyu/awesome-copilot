@@ -486,24 +486,6 @@ public final class JedisUtils {
 	}
 	
 	/**
-	 * 锁续期: 只有当 key 的 value 等于 requestId 时才刷新过期时间(防止给别的客户端持有的锁续期).
-	 * 供看门狗调用
-	 *
-	 * @param key       锁
-	 * @param requestId 加锁时写入的值
-	 * @param expires   新的过期时间
-	 * @param timeUnit  时间单位
-	 * @return int 1=续期成功; -1=key 已不存在(锁已过期); 0=key 被别的客户端持有(已易主)
-	 */
-	public static int renewLock(String key, String requestId, long expires, TimeUnit timeUnit) {
-		Objects.requireNonNull(key);
-		Objects.requireNonNull(requestId);
-		long expireInSeconds = requireAtLeastOneSecond(expires, timeUnit);
-		Long result = (Long) evalLua("renew.lua", key, 1, toBytes(key), toBytes(requestId), toBytes(expireInSeconds));
-		return result == null ? -1 : result.intValue();
-	}
-	
-	/**
 	 * key/value都是字符串
 	 *
 	 * @param key
