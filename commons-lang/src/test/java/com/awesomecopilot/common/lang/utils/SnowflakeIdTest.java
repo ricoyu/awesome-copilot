@@ -41,10 +41,13 @@ public class SnowflakeIdTest {
 	
 	@Test
 	public void testNormalGeneration() {
-		SnowflakeId id = new SnowflakeId(31, 7);
+		//SnowflakeId id = new SnowflakeId(31, 7);
+		SnowflakeId id = new SnowflakeId();
 		Set<Long> ids = new HashSet<>();
-		for (int i = 0; i < 1000; i++) {
-			assertThat(ids.add(id.nextId())).isTrue();
+		for (int i = 0; i < 1000000; i++) {
+			long nextId = id.nextId();
+			System.out.println(nextId);
+			assertThat(ids.add(nextId)).isTrue();
 		}
 	}
 	
@@ -63,13 +66,17 @@ public class SnowflakeIdTest {
 		id.clock.addAndGet(10_000);
 		Set<Long> generated = new HashSet<>();
 		generated.add(before);
-		for (int i = 0; i < 5; i++) generated.add(id.nextId());
+		for (int i = 0; i < 5; i++) {
+			generated.add(id.nextId());
+		}
 		
 		// 时钟纠正回真实值(相对lastTimestamp 表现为回拨10秒)
 		id.clock.set(real + 20);
 		// 修复前: 这里抛 RuntimeException("系统时钟回拨超出容忍范围"); 修复后: 正常出号
 		assertThatCodeDoesNotThrow(() -> {
-			for (int i = 0; i < 100; i++) generated.add(id.nextId());
+			for (int i = 0; i < 100; i++) {
+				generated.add(id.nextId());
+			}
 		});
 		assertThat(generated).hasSize(106); // 5+1+100 全部唯一
 		
@@ -101,7 +108,9 @@ public class SnowflakeIdTest {
 		Set<Long> ids = new HashSet<>();
 		ids.add(first);
 		long start = System.nanoTime();
-		for (int i = 0; i < 10; i++) ids.add(id.nextId());
+		for (int i = 0; i < 10; i++) {
+			ids.add(id.nextId());
+		}
 		long costMs = (System.nanoTime() - start) / 1_000_000;
 		assertThat(ids).hasSize(11);
 		assertThat(costMs).isLessThan(900L); // 靠等待恢复, 没走到1秒超时降级
@@ -119,7 +128,9 @@ public class SnowflakeIdTest {
 		Set<Long> ids = new HashSet<>();
 		ids.add(first);
 		long start = System.nanoTime();
-		for (int i = 0; i < 5; i++) ids.add(id.nextId());
+		for (int i = 0; i < 5; i++) {
+			ids.add(id.nextId());
+		}
 		long waitedMs = (System.nanoTime() - start) / 1_000_000;
 		assertThat(ids).hasSize(6);
 		assertThat(waitedMs).isLessThan(200L); // P2-38: 不再等待, 立即虚拟续发
@@ -132,7 +143,9 @@ public class SnowflakeIdTest {
 	public void testMediumBackwardVirtualCompensation() {
 		ControlledClockId id = new ControlledClockId(1_789_308_343_000L);
 		Set<Long> ids = new HashSet<>();
-		for (int i = 0; i < 10; i++) ids.add(id.nextId());
+		for (int i = 0; i < 10; i++) {
+			ids.add(id.nextId());
+		}
 		
 		// 一次取号后模拟回拨5秒: 挂钟停在原值, lastTimestamp 人为推后5秒等价于挂钟提前5秒
 		long last = id.lastTimestamp;

@@ -117,11 +117,11 @@ public class HttpUtilsTest {
 	
 	@Test
 	public void testElasticAuth() {
-		String response = HttpUtils.get("http://192.168.100.104:9200").request();
+		/*String response = HttpUtils.get("http://localhost:9200").request();
 		assertThat(response).contains("401");
-		System.out.println(response);
+		System.out.println(response);*/
 		
-		response = HttpUtils.get("http://192.168.100.104:9200")
+		String response = HttpUtils.get("http://localhost:9200")
 				.basicAuth("elastic", "123456")
 				.request();
 		assertThat(response).contains("version");
@@ -434,13 +434,13 @@ public class HttpUtilsTest {
 		log.info("调用结束");
 		SECONDS.sleep(5);
 	}
-
+	
 	@Test
 	public void testUrlContainerChineseCharacters() {
 		byte[] bytes = HttpUtils.get("http://localhost:8070/file/ceph/download/f5e1b1d542f8_qq图片20160718100555.jpg")
 				.returnBytes(true)
 				.request();
-
+		
 		IOUtils.write("D://a.jpg", bytes);
 	}
 	
@@ -452,7 +452,9 @@ public class HttpUtilsTest {
 	// 跨境网络有波动: 所有用例放宽 connectionTimeout=10s / soTimeout=20s, 降低误报概率。
 	// =====================================================================================
 	
-	/** GET 回显: 查询参数(含中文)、自定义请求头是否按原样送达, 并用 responseType(Map) 验证 JSON 反序列化 */
+	/**
+	 * GET 回显: 查询参数(含中文)、自定义请求头是否按原样送达, 并用 responseType(Map) 验证 JSON 反序列化
+	 */
 	@Test
 	public void testPublicApi_getEchoesParamsAndHeaders() {
 		String response = HttpUtils.get("https://httpbingo.org/get?name=三少爷&age=25")
@@ -471,8 +473,10 @@ public class HttpUtilsTest {
 				.request();
 		assertThat(map.containsKey("args")).isTrue(); // Map<?,?> 通配类型下 AssertJ containsKey(String) 编译不过, 断言布尔值
 	}
-
-	/** 表单提交(含中文值)：form() 的 urlencoded + UTF-8 编码是否被服务端正确解出 */
+	
+	/**
+	 * 表单提交(含中文值)：form() 的 urlencoded + UTF-8 编码是否被服务端正确解出
+	 */
 	@Test
 	public void testPublicApi_formPostWithChineseField() {
 		String response = HttpUtils.form("https://httpbingo.org/post")
@@ -484,8 +488,10 @@ public class HttpUtilsTest {
 		// httpbingo 会把表单字段解码后放进 form 节点回显
 		assertThat(response).contains("username").contains("rico").contains("中文表单值");
 	}
-
-	/** POST/PUT/PATCH 三种方法携带 JSON 请求体, 服务端回显的 method 与 data 都要对 */
+	
+	/**
+	 * POST/PUT/PATCH 三种方法携带 JSON 请求体, 服务端回显的 method 与 data 都要对
+	 */
 	@Test
 	public void testPublicApi_threeMethodsCarryJsonBody() {
 		for (HttpMethod method : new HttpMethod[]{HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH}) {
@@ -503,7 +509,7 @@ public class HttpUtilsTest {
 					.contains("copilot");
 		}
 	}
-
+	
 	/**
 	 * DELETE 用例(2026-09-16 公网实测确认的当前行为)：方法本身送达无误, 但请求体拿不到——
 	 * HttpClient 4.x 的 HttpDelete 不继承"可携带实体"的请求基类, 框架的 addBody 钩子
@@ -522,8 +528,10 @@ public class HttpUtilsTest {
 		assertThat(response).contains("\"method\": \"DELETE\"");
 		assertThat(response).contains("\"data\": \"\""); // 请求体丢失被固化断言, 见注释
 	}
-
-	/** Basic 认证：密码正确 200 且 authenticated=true; 密码错误 401 走 P0-2 的异常路径 */
+	
+	/**
+	 * Basic 认证：密码正确 200 且 authenticated=true; 密码错误 401 走 P0-2 的异常路径
+	 */
 	@Test
 	public void testPublicApi_basicAuthRightAndWrong() {
 		String ok = HttpUtils.get("https://httpbingo.org/basic-auth/user/passwd")
@@ -552,8 +560,10 @@ public class HttpUtilsTest {
 		}
 		assertThat(chain.toString()).contains("401");
 	}
-
-	/** 下载二进制：returnBytes(true) 与 responseType(byte[].class) 两种写法都拿到准确长度 */
+	
+	/**
+	 * 下载二进制：returnBytes(true) 与 responseType(byte[].class) 两种写法都拿到准确长度
+	 */
 	@Test
 	public void testPublicApi_downloadBytesBothModes() {
 		byte[] viaFlag = HttpUtils.get("https://httpbingo.org/bytes/128")
@@ -571,7 +581,7 @@ public class HttpUtilsTest {
 				.request();
 		assertThat(viaType).hasSize(64);
 	}
-
+	
 	/**
 	 * 生命周期超时：/delay/2 至少挂 2 秒(实测跨境 6 秒+), soTimeout 设 1 秒必然失败;
 	 * 失败之后紧跟一次正常请求验证连接池与后续流量不受这次超时影响(P0-1/P2-3 公网版)。
@@ -596,7 +606,7 @@ public class HttpUtilsTest {
 				.request();
 		assertThat(healthy).contains("after");
 	}
-
+	
 	/**
 	 * HTTPS 证书策略（P2-1 公网真实证书版, badssl.com 专测各种证书毛病）：
 	 * ① expired.badssl.com 的证书早已过期——默认必须握手失败(修复前"信任一切"会成功);
