@@ -61,17 +61,12 @@ import static java.lang.Thread.currentThread;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
-import static java.nio.file.StandardOpenOption.APPEND;
-import static java.nio.file.StandardOpenOption.CREATE;
-import static java.nio.file.StandardOpenOption.READ;
-import static java.nio.file.StandardOpenOption.TRUNCATE_EXISTING;
+import static java.nio.file.StandardOpenOption.*;
 import static java.text.MessageFormat.format;
 import static java.time.format.DateTimeFormatter.ofPattern;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.*;
-import static org.apache.commons.lang3.StringUtils.isBlank;
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
-import static org.apache.commons.lang3.StringUtils.join;
+import static org.apache.commons.lang3.StringUtils.*;
 
 /**
  * IO 读写工具类
@@ -85,11 +80,11 @@ import static org.apache.commons.lang3.StringUtils.join;
  * @version 1.0
  */
 public class IOUtils {
-
+	
 	private static final Logger log = LoggerFactory.getLogger(IOUtils.class);
-
+	
 	public static final Charset GBK = Charset.forName("GBK");
-
+	
 	/**
 	 * The Unix directory separator character.
 	 * 这个不要随便改, jar中的路径是以/分隔的
@@ -106,32 +101,39 @@ public class IOUtils {
 	//String separator = FileSystems.getDefault().getSeparator();
 	// unix / , windows \
 	//String separator = File.separator;
-
+	
 	/**
 	 * The Windows directory separator character.
 	 */
 	//public static final char DIR_SEPARATOR_WINDOWS = '\\';
-
+	
 	public static final String CLASSPATH_PREFIX = "classpath*:";
-
+	
 	/**
 	 * The default buffer size ({@value}) to use in copy methods.
 	 */
 	public static final int DEFAULT_BUFFER_SIZE = 8192;
-
+	
 	public static final int MIN_BUFFER_SIZE = 1024;
-
+	
 	/**
 	 * Represents the end-of-file (or stream).
 	 */
 	public static final int EOF = -1;
-
+	
 	/**
 	 * 匹配文件名中不允许出现的字符
 	 */
 	public static final Pattern INVALID_FILENAME_PATTERN =
 			Pattern.compile("[`~!@#$%^&*()+=|{}':;',\\\\\\[\\].<>\\/?~！@#￥%……&*（）——+|{}【】‘；：”“’。，、？]");
-
+	
+	/**
+	 * resolver 无状态(仅 AntPathMatcher + 资源加载器), 全类共用一份;
+	 * 旧版每次调用 new, 首次连带触发 AntPathMatcher 等一串类的加载。
+	 */
+	private static final ResourcePatternResolver CLASSPATH_RESOLVER = new PathMatchingResourcePatternResolver();
+	
+	
 	/**
 	 * 从InputStream读取字符串
 	 * P2-6: 修复前用 Scanner 读——Scanner 会捕获底层 IOException 不上抛(hasNextLine 直接
@@ -159,8 +161,8 @@ public class IOUtils {
 		}
 		return result.toString();
 	}
-
-
+	
+	
 	/**
 	 * 读取文件系统中的文件
 	 * P2-13: 修复前文件不存在(FileNotFoundException 只记了一条 log.warn)返回空串,
@@ -193,7 +195,7 @@ public class IOUtils {
 		}
 		return result.toString();
 	}
-
+	
 	/**
 	 * 读取文件系统中的文件
 	 * P2-13(同类): 修复前文件不存在返回空串, 与空文件无法区分; 现抛 IORuntimeException。
@@ -208,7 +210,7 @@ public class IOUtils {
 		if (!file.exists()) { //P2-13(同类)
 			throw new IORuntimeException("file not found: " + file);
 		}
-
+		
 		//同 readFileAsString(String): Scanner 捕获 IOException 不上抛, 半截内容照常返回, 改 BufferedReader
 		boolean firstLine = true;
 		StringBuilder result = new StringBuilder();
@@ -226,7 +228,7 @@ public class IOUtils {
 		}
 		return result.toString();
 	}
-
+	
 	/**
 	 * 读取classpath下文件内容,文件不存在则返回null PathMatchingResourcePatternResolver
 	 *
@@ -241,7 +243,7 @@ public class IOUtils {
 		}
 		return readFileAsString(in);
 	}
-
+	
 	/**
 	 * 读取classpath下指定文件夹下的文件内容,文件不存在则返回null PathMatchingResourcePatternResolver
 	 *
@@ -257,7 +259,7 @@ public class IOUtils {
 		}
 		return readFileAsString(in);
 	}
-
+	
 	public static String readFile(Path path, Charset charset) {
 		Objects.requireNonNull(path, "path cannot be null!");
 		byte[] bytes = new byte[0];
@@ -267,10 +269,10 @@ public class IOUtils {
 			log.error("", e);
 			throw new RuntimeException(e);
 		}
-
+		
 		return new String(bytes, charset);
 	}
-
+	
 	/**
 	 * 读取文件为File对象
 	 *
@@ -283,7 +285,7 @@ public class IOUtils {
 		notNull(fileName, "fileName 不能为null!");
 		return Paths.get(dir, fileName).toFile();
 	}
-
+	
 	/**
 	 * 读取文件为File对象
 	 *
@@ -301,10 +303,10 @@ public class IOUtils {
 			}
 			return Paths.get(dir, fileName + suffix).toFile();
 		}
-
+		
 		return Paths.get(dir, fileName).toFile();
 	}
-
+	
 	/**
 	 * 读取文件为File对象
 	 *
@@ -315,7 +317,7 @@ public class IOUtils {
 		notNull(fullFilename, "fullFilename 不能为null!");
 		return Paths.get(fullFilename).toFile();
 	}
-
+	
 	public static String readFile(Path path) {
 		Objects.requireNonNull(path, "path cannot be null!");
 		byte[] bytes = new byte[0];
@@ -325,10 +327,10 @@ public class IOUtils {
 			log.error("", e);
 			throw new RuntimeException(e);
 		}
-
+		
 		return new String(bytes, UTF_8);
 	}
-
+	
 	/**
 	 * 将文件读到byte[]中
 	 *
@@ -343,7 +345,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 将文件读到byte[]中
 	 *
@@ -359,7 +361,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 将文件读到byte[]中
 	 *
@@ -375,7 +377,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 从指定的offset开始读取指定的字节数
 	 *
@@ -392,7 +394,9 @@ public class IOUtils {
 			int totalRead = 0;
 			while (totalRead < bytesToRead) {
 				int read = raf.read(buffer, totalRead, bytesToRead - totalRead);
-				if (read == -1) break;
+				if (read == -1) {
+					break;
+				}
 				totalRead += read;
 			}
 			if (totalRead < bytesToRead) {
@@ -403,7 +407,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 将多个块合并成一个文件
 	 * P2-11: 修复前用 new FileOutputStream(destFile, true) 打开, 是追加语义——
@@ -428,7 +432,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 将classpath的文件读到byte[]中, classpath中的文件只能通过InputStream操作, 不能通过File对象来操作
 	 * 因为打成jar包后, 是读不到jar包中classpath下的某个文件的, 记住一定要通过流来操作
@@ -440,8 +444,8 @@ public class IOUtils {
 		InputStream in = readClasspathFileAsInputStream(fileName);
 		return toByteArray(in);
 	}
-
-
+	
+	
 	public static File readInputStreamAsFile(InputStream in) throws IOException {
 		final File tempFile = File.createTempFile(RandomStringUtils.randomAlphanumeric(16), "tmp");
 		tempFile.deleteOnExit();
@@ -450,7 +454,7 @@ public class IOUtils {
 		}
 		return tempFile;
 	}
-
+	
 	/**
 	 * @param filePath
 	 * @return
@@ -459,7 +463,7 @@ public class IOUtils {
 	public static InputStream readFileAsStream(String filePath) throws IOException {
 		return Files.newInputStream(Paths.get(filePath), READ);
 	}
-
+	
 	/**
 	 * 读取classpath下某个文件夹下的某个文件，返回InputStream
 	 *
@@ -471,8 +475,8 @@ public class IOUtils {
 		if (isBlank(dir)) {
 			return readClasspathFileAsInputStream(fileName);
 		}
-
-		ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+		
+		ResourcePatternResolver resolver = CLASSPATH_RESOLVER;
 		try {
 			if (!fileName.startsWith(DIR_SEPARATOR)) {
 				fileName = CLASSPATH_PREFIX + DIR_SEPARATOR + dir + DIR_SEPARATOR + "**" + DIR_SEPARATOR + fileName;
@@ -485,10 +489,10 @@ public class IOUtils {
 			log.warn(e.getMessage());
 			return null;
 		}
-
+		
 		return null;
 	}
-
+	
 	/**
 	 * 读取classpath下某个文件，返回InputStream
 	 * P2-16: 修复前未命中时会走到最后的 resolver 通配扫描(classpath 双星号模式),
@@ -512,14 +516,18 @@ public class IOUtils {
 		}
 		return in;
 	}
-
-	/** P2-16: 负缓存条目上限, 超过整体清空, 防止无界增长 */
+	
+	/**
+	 * P2-16: 负缓存条目上限, 超过整体清空, 防止无界增长
+	 */
 	private static final int MISS_CACHE_MAX_ENTRIES = 1024;
-	/** P2-16: 未命中结果缓存有效期(毫秒) */
+	/**
+	 * P2-16: 未命中结果缓存有效期(毫秒)
+	 */
 	private static final long MISS_CACHE_TTL_MILLIS = 60_000L;
 	private static final java.util.concurrent.ConcurrentHashMap<String, Long> classpathMissCache =
 			new java.util.concurrent.ConcurrentHashMap<>();
-
+	
 	private static boolean isKnownMiss(String fileName) {
 		Long missedAt = classpathMissCache.get(fileName);
 		if (missedAt == null) {
@@ -531,16 +539,16 @@ public class IOUtils {
 		}
 		return true;
 	}
-
+	
 	private static void markMiss(String fileName) {
 		if (classpathMissCache.size() >= MISS_CACHE_MAX_ENTRIES) {
 			classpathMissCache.clear();
 		}
 		classpathMissCache.put(fileName, System.currentTimeMillis());
 	}
-
+	
 	private static InputStream doReadClasspathFileAsInputStream(String fileName) {
-		ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+		ResourcePatternResolver resolver = CLASSPATH_RESOLVER;
 		if (fileName.startsWith("classpath")) {
 			Resource resource = resolver.getResource(fileName);
 			if (resource.exists()) {
@@ -552,23 +560,17 @@ public class IOUtils {
 				}
 			}
 		}
-
+		
 		/*
-		 * 先读classpath根目录
+		 * classLoader 精确寻址前置(实测修复): 旧实现把它排在 Resources 全量目录枚举之后, JRebel/
+		 * 大 classpath 下首次读 jar 内资源(如 copilot-cache 的 /lua-scripts/*.lua, AuthUtils.<clinit>
+		 * 同步触发)被放大到分钟级, 登录线程长时间"假死"。classLoader 约定 key 不含前导 "/", 先去掉再查。
 		 */
-		List<File> files = Resources.getResources(fileName);
-		if (!files.isEmpty()) {
-			try {
-				return new FileInputStream(files.get(0));
-			} catch (FileNotFoundException e) {
-				log.warn(e.getMessage());
-				return null;
-			}
-		}
-
 		ClassLoader classLoader = firstNonNull(currentThread().getContextClassLoader(),
 				IOUtils.class.getClassLoader());
-		URL url = classLoader.getResource(fileName);
+		String lookupName = fileName.startsWith(DIR_SEPARATOR)
+				? fileName.substring(DIR_SEPARATOR.length()) : fileName;
+		URL url = classLoader.getResource(lookupName);
 		if (url == null && !fileName.startsWith(DIR_SEPARATOR)) {
 			log.debug("Cannot find file {} under classpath", fileName);
 			url = classLoader.getResource("/" + fileName);
@@ -581,7 +583,24 @@ public class IOUtils {
 				return null;
 			}
 		}
-
+		
+		/*
+		 * 读classpath根目录: Resources.getResources 按"裸文件名"递归匹配(找嵌套目录下的副本,
+		 * 覆盖开发期 target/classes 深层资源)。fileName 带 "/" 时 basename 永不等于整路径,
+		 * 此前必然空扫一遍所有目录型 classpath 元素, 纯浪费, 现直接跳过。
+		 */
+		if (!lookupName.contains(DIR_SEPARATOR)) {
+			List<File> files = Resources.getResources(lookupName);
+			if (!files.isEmpty()) {
+				try {
+					return new FileInputStream(files.get(0));
+				} catch (FileNotFoundException e) {
+					log.warn(e.getMessage());
+					return null;
+				}
+			}
+		}
+		
 		try {
 			if (!fileName.startsWith(DIR_SEPARATOR)) {
 				fileName = CLASSPATH_PREFIX + DIR_SEPARATOR + "**" + DIR_SEPARATOR + fileName;
@@ -594,10 +613,10 @@ public class IOUtils {
 			log.warn(e.getMessage());
 			return null;
 		}
-
+		
 		return null;
 	}
-
+	
 	public static List<String> readLines(String filePath) {
 		//弃用 Scanner——它捕获底层 IOException 不上抛, 读失败只 log.warn 后返回半截/空列表, 改 BufferedReader。
 		//文件不存在或读取中途失败抛 IORuntimeException; 字符集固定 UTF_8(修复前用平台默认字符集,
@@ -613,7 +632,7 @@ public class IOUtils {
 		}
 		return lines;
 	}
-
+	
 	public static List<String> readLines(InputStream in) {
 		//同 readLines(String): Scanner 捕获 IOException 不上抛, 读失败返回半截列表。
 		//try-with-resources 关 reader 会连带关闭调用方的流, 与修复前(关 BufferedInputStream
@@ -629,7 +648,7 @@ public class IOUtils {
 		}
 		return lines;
 	}
-
+	
 	/**
 	 * 持续从命令行读取数据并交给consumer, 收到exit或者quit退出, 输入读完(EOF)自然结束。
 	 *
@@ -656,9 +675,9 @@ public class IOUtils {
 		} catch (IOException e) {
 			throw new IORuntimeException(e);
 		}
-
+		
 	}
-
+	
 	/**
 	 * 从InputStream读取字符串
 	 *
@@ -668,7 +687,7 @@ public class IOUtils {
 	public static String readAsString(InputStream in) {
 		return readAsString(in, true);
 	}
-
+	
 	/**
 	 * 从InputStream读取字符串
 	 *
@@ -701,8 +720,8 @@ public class IOUtils {
 		}
 		return join(lines, System.lineSeparator());
 	}
-
-
+	
+	
 	/**
 	 * 读取classpath下某个文件, 返回File <p/>
 	 * 会先读classpath root, 找不到继续从classpath下的jar里面找, 可能会比较慢
@@ -718,7 +737,7 @@ public class IOUtils {
 		if (!files.isEmpty()) {
 			return files.get(0);
 		}
-
+		
 		ClassLoader classLoader = firstNonNull(currentThread().getContextClassLoader(),
 				IOUtils.class.getClassLoader());
 		URL url = classLoader.getResource(fileName);
@@ -729,8 +748,8 @@ public class IOUtils {
 		if (url != null) {
 			return new File(url.getFile());
 		}
-
-
+		
+		
 		ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
 		Resource resource = resolver.getResource(fileName);
 		if (resource.exists()) {
@@ -741,7 +760,7 @@ public class IOUtils {
 				return null;
 			}
 		}
-
+		
 		try {
 			if (!fileName.startsWith(DIR_SEPARATOR)) {
 				fileName = CLASSPATH_PREFIX + DIR_SEPARATOR + "**" + DIR_SEPARATOR + fileName;
@@ -755,10 +774,10 @@ public class IOUtils {
 			log.warn(e.getMessage());
 			return null;
 		}
-
+		
 	}
-
-
+	
+	
 	/**
 	 * Write string data to file
 	 *
@@ -771,13 +790,13 @@ public class IOUtils {
 		Path path = Paths.get(filePath);
 		return write(path, data);
 	}
-
+	
 	public static boolean write(String filePath, String data, Charset charset) {
 		Objects.requireNonNull(filePath, "filePath cannot be null!");
 		Path path = Paths.get(filePath);
 		return write(path, data, charset);
 	}
-
+	
 	/**
 	 * Write string data to file (覆盖写入, 如需追加请用 append 方法)
 	 *
@@ -789,7 +808,7 @@ public class IOUtils {
 		Objects.requireNonNull(path, "path cannot be null!");
 		return write(path, Optional.of(data).orElse("").getBytes(UTF_8), CREATE, TRUNCATE_EXISTING);
 	}
-
+	
 	/**
 	 * 用指定的编码格式写文件（覆盖写入, 如需追加请用 append 方法）
 	 *
@@ -802,7 +821,7 @@ public class IOUtils {
 		Objects.requireNonNull(path, "path cannot be null!");
 		return write(path, Optional.of(data).orElse("").getBytes(charset), CREATE, TRUNCATE_EXISTING);
 	}
-
+	
 	/**
 	 * 这是追加写入
 	 *
@@ -815,7 +834,7 @@ public class IOUtils {
 		Path path = Paths.get(filePath);
 		return append(path, data);
 	}
-
+	
 	/**
 	 * 这是覆盖原有文件, 如果要追加写, 使用append方法
 	 *
@@ -828,7 +847,7 @@ public class IOUtils {
 		Path path = Paths.get(filePath);
 		return write(path, data, CREATE, TRUNCATE_EXISTING);
 	}
-
+	
 	/**
 	 * 这是追加写入
 	 *
@@ -840,7 +859,7 @@ public class IOUtils {
 		Objects.requireNonNull(path, "path cannot be null!");
 		return write(path, data, CREATE, APPEND);
 	}
-
+	
 	/**
 	 * 这是覆盖原有文件, 如果要追加写, 使用append方法
 	 *
@@ -852,7 +871,7 @@ public class IOUtils {
 		Objects.requireNonNull(path, "path cannot be null!");
 		return write(path, data, CREATE, TRUNCATE_EXISTING);
 	}
-
+	
 	/**
 	 * Write byte[] data to file
 	 *
@@ -872,7 +891,7 @@ public class IOUtils {
 		}
 		return false;
 	}
-
+	
 	/**
 	 * 将content写入临时文件
 	 *
@@ -889,7 +908,7 @@ public class IOUtils {
 		write(path, content, charset);
 		return path;
 	}
-
+	
 	/**
 	 * @param path
 	 * @return boolean
@@ -917,7 +936,7 @@ public class IOUtils {
 		}
 		return Files.exists(parent, NOFOLLOW_LINKS);
 	}
-
+	
 	public static boolean createDir(Path path) {
 		Optional.of(path)
 				.ifPresent(dir -> {
@@ -931,7 +950,7 @@ public class IOUtils {
 				});
 		return Files.exists(path, NOFOLLOW_LINKS);
 	}
-
+	
 	/**
 	 * Delete a file if exists
 	 * P2-21: 修复前 catch 后仍 return true——删除失败(如文件被占用/无权限)调用方也以为删成功了。
@@ -949,7 +968,7 @@ public class IOUtils {
 			return false; //P2-21
 		}
 	}
-
+	
 	/**
 	 * Delete a file if exists
 	 * P2-21: 同 Path 重载, 修复前删除失败也返回 true。
@@ -966,7 +985,7 @@ public class IOUtils {
 			return false; //P2-21
 		}
 	}
-
+	
 	/**
 	 * Delete specified directory with its sub-dir and all of tis files
 	 *
@@ -977,12 +996,12 @@ public class IOUtils {
 		Path directory = Paths.get(path);
 		return deleteDirectory(directory);
 	}
-
+	
 	public static boolean deleteDirectory(File path) {
 		Path directory = path.toPath();
 		return deleteDirectory(directory);
 	}
-
+	
 	/**
 	 * Delete specified directory with its sub-dir
 	 *
@@ -1001,7 +1020,7 @@ public class IOUtils {
 					Files.delete(file);
 					return FileVisitResult.CONTINUE;
 				}
-
+				
 				@Override
 				public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
 					Files.delete(dir);
@@ -1014,7 +1033,7 @@ public class IOUtils {
 			return false;
 		}
 	}
-
+	
 	/**
 	 * 将source文件移动到targetFolder
 	 *
@@ -1025,7 +1044,7 @@ public class IOUtils {
 	public static void move(Path source, Path targetFolder) throws IOException {
 		move(source, targetFolder, null);
 	}
-
+	
 	/**
 	 * 将source文件移动到targetFolder,并重命名为renameTo
 	 *
@@ -1038,7 +1057,7 @@ public class IOUtils {
 		if (Files.notExists(source, NOFOLLOW_LINKS)) {
 			return;
 		}
-
+		
 		if (Files.notExists(targetFolder, NOFOLLOW_LINKS)) {
 			try {
 				Files.createDirectories(targetFolder);
@@ -1062,8 +1081,8 @@ public class IOUtils {
 			throw new IOException(msg, e);
 		}
 	}
-
-
+	
+	
 	/**
 	 * 获取根目录
 	 *
@@ -1079,7 +1098,7 @@ public class IOUtils {
 					return Paths.get(pathStr.toString());
 				}).orElseGet(() -> path.subpath(0, 1));
 	}
-
+	
 	/**
 	 * 将path代表的文件写入OutputStream
 	 * P2-10: 修复前 out.write 抛 IOException 时, 循环后面的 inputStream.close() 永远执行不到,
@@ -1106,8 +1125,8 @@ public class IOUtils {
 			out.write(buf, 0, len);
 		}
 	}*/
-
-
+	
+	
 	/**
 	 * Copy one file to another place
 	 */
@@ -1123,7 +1142,7 @@ public class IOUtils {
 		}
 		return false;
 	}
-
+	
 	/**
 	 * 通过NIO方式拷贝数据，每读取一部分数据就立刻写入输出流
 	 *
@@ -1134,33 +1153,33 @@ public class IOUtils {
 	public static void copyPositive(InputStream in, OutputStream out) throws IOException {
 		ReadableByteChannel inChannel = Channels.newChannel(in);
 		WritableByteChannel outChannel = Channels.newChannel(out);
-
+		
 		ByteBuffer buffer = ByteBuffer.allocate(8192);
 		int read;
-
+		
 		while ((read = inChannel.read(buffer)) > 0) {
 			buffer.rewind();
 			buffer.limit(read);
-
+			
 			while (read > 0) {
 				read -= outChannel.write(buffer);
 			}
-
+			
 			buffer.clear();
 		}
 	}
-
+	
 	public static void copyNegative(InputStream in, OutputStream out) throws IOException {
 		ReadableByteChannel inChannel = Channels.newChannel(in);
 		WritableByteChannel outChannel = Channels.newChannel(out);
-
+		
 		ByteBuffer buffer = ByteBuffer.allocate(8192);
 		while (inChannel.read(buffer) != -1) {
 			buffer.flip();
 			outChannel.write(buffer);
 			buffer.compact();
 		}
-
+		
 		buffer.flip();
 		while (buffer.hasRemaining()) {
 			outChannel.write(buffer);
@@ -1168,7 +1187,7 @@ public class IOUtils {
 		inChannel.close();
 		outChannel.close();
 	}
-
+	
 	/**
 	 * 将数据从 InputStream 拷贝到 OutputStream，最后两个都关闭
 	 *
@@ -1187,7 +1206,7 @@ public class IOUtils {
 			throw ex;
 		}
 	}
-
+	
 	/**
 	 * 保留文件的后缀，将文件名前缀替换为随机字符串+日期
 	 *
@@ -1204,7 +1223,7 @@ public class IOUtils {
 		String timeSuffix = LocalDateTime.now().format(ofPattern("yyyyMMddHHmmss"));
 		return String.join("", baseName, timeSuffix, suffix);
 	}
-
+	
 	public static void closeSilently(final Closeable closeable) {
 		try {
 			if (closeable != null) {
@@ -1214,19 +1233,19 @@ public class IOUtils {
 			log.warn(e.getMessage());
 		}
 	}
-
+	
 	public static BufferedReader toBufferedReader(InputStream in) {
 		return new BufferedReader(new InputStreamReader(in, UTF_8));
 	}
-
+	
 	public static BufferedReader toBufferedReader(InputStream in, Charset charset) {
 		return new BufferedReader(new InputStreamReader(in, charset));
 	}
-
+	
 	public static ByteArrayInputStream toByteArrayInputStream(File file) throws IOException {
 		return new ByteArrayInputStream(Files.readAllBytes(file.toPath()));
 	}
-
+	
 	/**
 	 * 在临时目录创建指定后缀的文件
 	 *
@@ -1240,7 +1259,7 @@ public class IOUtils {
 		}
 		return File.createTempFile(RandomStringUtils.randomAlphanumeric(16), suffix);
 	}
-
+	
 	/**
 	 * 在临时目录创建指定文件名和后缀的文件 java.io.tmpdir
 	 *
@@ -1260,7 +1279,7 @@ public class IOUtils {
 		String tempDir = System.getProperty("java.io.tmpdir");
 		return Paths.get(tempDir, fileName + tail).toFile();
 	}
-
+	
 	/**
 	 * 获取文件大小 如果path代表一个目录，获取目录中所有文件大小之和
 	 *
@@ -1270,8 +1289,8 @@ public class IOUtils {
 	public static long length(Path path) {
 		return FileUtils.sizeOf(path.toFile());
 	}
-
-
+	
+	
 	/**
 	 * Gets the contents of an <code>InputStream</code> as a <code>byte[]</code>.
 	 * <p>
@@ -1298,14 +1317,14 @@ public class IOUtils {
 			log.warn(e.getMessage());
 			throw new IORuntimeException(e);
 		}
-
+		
 		//input已结束才允许直接返回空数组
 		//注意: read 返回值小于缓冲区长度是 InputStream 契约允许的行为(分段/慢速流),
 		//不代表流结束——只有 -1 才是 EOF, 所以其余情况一律继续累积读取直到读完
 		if (read == -1) {
 			return new byte[0];
 		}
-
+		
 		//把第一次读到的部分写入 output, 再从当前位置继续读剩下的
 		try (final ByteArrayOutputStream output = new ByteArrayOutputStream()) {
 			output.write(initialBuffer, 0, read);
@@ -1316,7 +1335,7 @@ public class IOUtils {
 			throw new IORuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 从channel中读取数据
 	 *
@@ -1350,7 +1369,7 @@ public class IOUtils {
 			return output.toByteArray();
 		}
 	}
-
+	
 	/**
 	 * Copies bytes from an <code>InputStream</code> to an
 	 * <code>OutputStream</code>.
@@ -1377,7 +1396,7 @@ public class IOUtils {
 		}
 		return (int) count;
 	}
-
+	
 	/**
 	 * Copies bytes from an <code>InputStream</code> to an <code>OutputStream</code> using an internal buffer of the
 	 * given size.
@@ -1397,7 +1416,7 @@ public class IOUtils {
 			throws IOException {
 		return copyLarge(input, output, new byte[bufferSize]);
 	}
-
+	
 	/**
 	 * Copies bytes from a large (over 2GB) <code>InputStream</code> to an
 	 * <code>OutputStream</code>.
@@ -1418,8 +1437,8 @@ public class IOUtils {
 			throws IOException {
 		return copy(input, output, DEFAULT_BUFFER_SIZE);
 	}
-
-
+	
+	
 	/**
 	 * Copies bytes from a large (over 2GB) <code>InputStream</code> to an
 	 * <code>OutputStream</code>.
@@ -1446,7 +1465,7 @@ public class IOUtils {
 		}
 		return count;
 	}
-
+	
 	/**
 	 * 列出指定目录下所有普通文件
 	 *
@@ -1467,7 +1486,7 @@ public class IOUtils {
 		}
 		return fileList;
 	}
-
+	
 	/**
 	 * 返回指定目录下所有普通文件对象
 	 *
@@ -1488,7 +1507,7 @@ public class IOUtils {
 		}
 		return fileList;
 	}
-
+	
 	/**
 	 * 从指定目录开始, 递归列出所有文件以及子目录下的文件
 	 *
@@ -1508,7 +1527,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 从指定目录开始, 递归列出所有文件以及子目录下的文件
 	 *
@@ -1528,7 +1547,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 列出classpath下指定目录及其子目录中的所有文件
 	 *
@@ -1554,7 +1573,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 列出classpath下指定目录及其子目录中的所有文件
 	 *
@@ -1582,7 +1601,7 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 	}
-
+	
 	/**
 	 * 返回文件的后缀, 包含前面的.号
 	 *
@@ -1593,11 +1612,11 @@ public class IOUtils {
 		if (file == null) {
 			return null;
 		}
-
+		
 		String fileName = file.getName();
 		return suffix(fileName);
 	}
-
+	
 	/**
 	 * 返回文件的后缀, 包含前面的.号
 	 *
@@ -1608,15 +1627,15 @@ public class IOUtils {
 		if (isBlank(fileName)) {
 			return null;
 		}
-
+		
 		int index = fileName.lastIndexOf(".");
 		if (index != -1) {
 			return fileName.substring(index);
 		}
-
+		
 		return null;
 	}
-
+	
 	/**
 	 * 检查文件名是否出现了不允许出现的特殊字符
 	 *
@@ -1627,7 +1646,7 @@ public class IOUtils {
 		if (isBlank(filename)) {
 			return false;
 		}
-
+		
 		/*
 		 * matches() 是全字符串匹配，只有整个文件名都是特殊字符才返回 true。
 		 * 如果文件名中混有普通字符和特殊字符（如 file<name.txt），会返回 false，即认为合法。
@@ -1635,7 +1654,7 @@ public class IOUtils {
 		 */
 		return INVALID_FILENAME_PATTERN.matcher(filename).find();
 	}
-
+	
 	/**
 	 * 检查文件大小始否超过阈值
 	 *
@@ -1650,11 +1669,11 @@ public class IOUtils {
 		if (sizeUnit == null) {
 			return false;
 		}
-
+		
 		long limitBytes = sizeUnit.toBytes(size);
 		return data.length > limitBytes;
 	}
-
+	
 	/**
 	 * 检查文件大小始否超过阈值
 	 *
@@ -1668,12 +1687,12 @@ public class IOUtils {
 		if (!file.exists()) {
 			return false;
 		}
-
+		
 		//P2-30: 修复前用 Files.readAllBytes 把整个文件读进堆, 只为拿一个长度
 		//(实测判断 80MB 文件是否超 1MB 要把 80MB 全读进来); 只需元数据, 用 file.length()。
 		return isExceedLimitSize(file.length(), size, unit);
 	}
-
+	
 	/**
 	 * 检查文件大小始否超过阈值
 	 *
@@ -1687,11 +1706,11 @@ public class IOUtils {
 		if (sizeUnit == null) {
 			return false;
 		}
-
+		
 		long limitBytes = sizeUnit.toBytes(size);
 		return fileSize > limitBytes;
 	}
-
+	
 	/**
 	 * 检查文件大小在给定的范围内
 	 *
@@ -1707,7 +1726,7 @@ public class IOUtils {
 		requireNonNull(data, "data cannot be null!");
 		return isBetweenLimitSize(data.length, lowerBound, lowerBoundUnit, upperBound, upperBoundUnit);
 	}
-
+	
 	/**
 	 * 检查文件大小始否超过阈值
 	 *
@@ -1724,11 +1743,11 @@ public class IOUtils {
 		if (!file.exists()) {
 			return false;
 		}
-
+		
 		//P2-30: 同 isExceedLimitSize(File)——修复前 readAllBytes 整个文件进堆只为拿长度
 		return isBetweenLimitSize(file.length(), lowerBound, lowerBoundUnit, upperBound, upperBoundUnit);
 	}
-
+	
 	/**
 	 * 检查文件大小始否超过阈值
 	 *
@@ -1742,21 +1761,21 @@ public class IOUtils {
 	public static boolean isBetweenLimitSize(long fileSize, long lowerBound, String lowerBoundUnit, long upperBound,
 	                                         String upperBoundUnit) {
 		SizeUnit lowerBoundSizeUnit = SizeUnit.parse(lowerBoundUnit);
-
+		
 		long lowerBoundBytes = lowerBoundSizeUnit.toBytes(lowerBound);
 		if (fileSize < lowerBoundBytes) {
 			return false;
 		}
-
+		
 		SizeUnit upperBoundSizeUnit = SizeUnit.parse(upperBoundUnit);
 		long upperBoundBytes = upperBoundSizeUnit.toBytes(upperBound);
 		if (fileSize > upperBoundBytes) {
 			return false;
 		}
-
+		
 		return true;
 	}
-
+	
 	/**
 	 * 拷贝文件到临时目录下, 如果sourceFileName在磁盘上存在, 先读磁盘上; 如果在磁盘上不存在, 尝试读Jar文件中的
 	 *
@@ -1769,11 +1788,11 @@ public class IOUtils {
 		if (sourcePath.toFile().exists()) {
 			return fileCopy(sourcePath);
 		}
-
+		
 		InputStream inputStream = readClasspathFileAsInputStream(sourceFileName);
 		return fileCopy(inputStream, FilenameUtils.getExtension(sourceFileName));
 	}
-
+	
 	/**
 	 * 拷贝一个磁盘上的文件到临时目录下, classpath下的文件本方法不适用
 	 *
@@ -1793,7 +1812,7 @@ public class IOUtils {
 			throw new FileCopyException(e);
 		}
 	}
-
+	
 	/**
 	 * 拷贝一个InputStream代表的文件到临时目录下
 	 *
@@ -1812,7 +1831,7 @@ public class IOUtils {
 			throw new FileCopyException(e);
 		}
 	}
-
+	
 	/**
 	 * 返回文件名后缀 <pre> foo.txt --&gt; "txt" a/b/c.jpg --&gt; "jpg" a/b.txt/c
 	 * --&gt; "" a/b/c --&gt; "" </pre>
@@ -1823,7 +1842,7 @@ public class IOUtils {
 	public static String fileExtension(String filename) {
 		return FilenameUtils.getExtension(filename);
 	}
-
+	
 	/**
 	 * 从命令行不断读取用户输入
 	 *
@@ -1840,7 +1859,7 @@ public class IOUtils {
 			consumer.accept(input);
 		}
 	}
-
+	
 	/**
 	 * 从命令行读取一次用户输入
 	 *
@@ -1853,7 +1872,7 @@ public class IOUtils {
 		System.out.print(inputPrompt);
 		return sc.nextLine();
 	}
-
+	
 	/**
 	 * 另起一个线程读取用户输入, 输入exit退出
 	 *
