@@ -30,6 +30,7 @@ public class UniqueValueValidator implements ConstraintValidator<UniqueValue, Ob
 	private String table = null;
 	private String field = null;
 	private String softDeleteField = null;
+	private String primaryKey = null;
 	private String primaryKeyField = null;
 	private String property = null;
 	private boolean isSoftDelete;
@@ -37,7 +38,8 @@ public class UniqueValueValidator implements ConstraintValidator<UniqueValue, Ob
 	@Override
 	public void initialize(UniqueValue constraintAnnotation) {
 		table = constraintAnnotation.table();
-		primaryKeyField = constraintAnnotation.primaryKey();
+		primaryKey = constraintAnnotation.primaryKey();
+		primaryKeyField = constraintAnnotation.primaryKeyField();
 		field = constraintAnnotation.field();
 		property = constraintAnnotation.property();
 		isSoftDelete = constraintAnnotation.isSoftDelete();
@@ -67,14 +69,18 @@ public class UniqueValueValidator implements ConstraintValidator<UniqueValue, Ob
 			String idProperty = null;
 
 			/*
-			 * 如果字段是驼峰式命名, 那么认为提供的是bean的属性名, 会自动转成下划线分隔的表字段名
+			 * bean主键属性名始终从primaryKey()推断: 驼峰式直接当属性名, 下划线风格转成驼峰
 			 */
-			if (ReflectionUtils.isCamelCase(primaryKeyField)) {
-				idProperty = primaryKeyField;
-				idField = ReflectionUtils.toUnderScore(primaryKeyField); // 将驼峰式命名转换成下划线分隔的表字段名
+			if (ReflectionUtils.isCamelCase(primaryKey)) {
+				idProperty = primaryKey;
+				idField = ReflectionUtils.toUnderScore(primaryKey); // 将驼峰式命名转换成下划线分隔的表字段名
 			} else {
+				idField = primaryKey;
+				idProperty = ReflectionUtils.toCamelCase(primaryKey); // 将下划线分隔的表字段名转换成驼峰式命名
+			}
+			//显式指定了primaryKeyField时, 数据库主键字段名以它为准, 不做任何转换
+			if (!isBlank(primaryKeyField)) {
 				idField = primaryKeyField;
-				idProperty = ReflectionUtils.toCamelCase(primaryKeyField); // 将下划线分隔的表字段名转换成驼峰式命名
 			}
 			Object primaryKeyValue = ReflectionUtils.getFieldValue(idProperty, bean);
 			//主键值为null表示INSERT场景

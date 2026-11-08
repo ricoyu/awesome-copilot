@@ -64,11 +64,24 @@ public @interface UniqueValue {
 	 * 如果是驼峰式的, 默认是bean属性名, 会自动转成_分隔的数据库字段名,
 	 * <p>
 	 * 同理, 如果是下划线分隔的, 默认为数据库字段名
-	 * 
+	 * <p>
+	 * 如果不想让主键字段名被自动转换, 可以用 {@link #primaryKeyField()} 显式指定
+	 *
 	 * @return
 	 */
 	String primaryKey();
-	
+
+	/**
+	 * 数据库表主键字段名, 显式指定时以此为准, 不做任何驼峰/下划线转换;
+	 * <p>
+	 * 适用于某些系统的数据库表字段本身就是驼峰式命名的场景
+	 * <p>
+	 * 如果同时指定, 数据库主键字段名以这个为准; 未指定则按 {@link #primaryKey()} 的命名风格自动推断
+	 *
+	 * @return String
+	 */
+	String primaryKeyField() default "";
+
 	/**
 	 * <blockquote><pre>
 	 * 表设计是否采用了软删除，默认为true
