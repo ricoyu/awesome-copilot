@@ -18,7 +18,8 @@ import com.awesomecopilot.common.lang.concurrent.CopilotThreadExecutor;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.common.lang.utils.PrimitiveUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import com.fasterxml.jackson.databind.JavaType;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JavaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.GeoCoordinate;
@@ -28,7 +29,6 @@ import redis.clients.jedis.Pipeline;
 import redis.clients.jedis.args.GeoUnit;
 import redis.clients.jedis.resps.GeoRadiusResponse;
 
-import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -1911,7 +1911,7 @@ public final class JedisUtils {
 			}
 			try {
 				return JacksonUtils.objectMapper().readValue(UnMarshaller.toString(data), javaType);
-			} catch (IOException e) {
+			} catch (JacksonException e) {
 				log.error("Convert value to Collection type failed", e);
 				throw new JedisValueOperationException(e);
 			}
@@ -1977,7 +1977,7 @@ public final class JedisUtils {
 							(entry) -> {
 								try {
 									return JacksonUtils.objectMapper().readValue(UnMarshaller.toString(entry.getValue()), javaType);
-								} catch (IOException e) {
+								} catch (JacksonException e) {
 									log.error("Convert value to Collection type failed", e);
 									throw new JedisValueOperationException(e);
 								}
@@ -2012,7 +2012,7 @@ public final class JedisUtils {
 							(entry) -> {
 								try {
 									return JacksonUtils.objectMapper().readValue(UnMarshaller.toString(entry.getValue()), javaType);
-								} catch (IOException e) {
+								} catch (JacksonException e) {
 									log.error("Convert value to Collection type failed", e);
 									throw new JedisValueOperationException(e);
 								}

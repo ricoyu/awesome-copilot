@@ -1,25 +1,25 @@
 package com.awesomecopilot.jackson;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.deser.std.StdDeserializer;
+import tools.jackson.databind.module.SimpleModule;
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class NestedObjectMapTest {
 
 	@Test
-	public void usingAnnotationsTest() throws IOException {
+	public void usingAnnotationsTest() throws JacksonException {
 	    Product product = new ObjectMapper()
 	      .readerFor(Product.class)
 	      .readValue(IOUtils.readClassPathFileAsString("nested-object.json"));
@@ -30,7 +30,7 @@ public class NestedObjectMapTest {
 	}
 	
 	@Test
-	public void usingJsonNodeTest() throws IOException {
+	public void usingJsonNodeTest() throws JacksonException {
 	    JsonNode productNode = new ObjectMapper().readTree(IOUtils.readClassPathFileAsString("nested-object.json"));
 	 
 	    Product product = new Product();
@@ -46,12 +46,12 @@ public class NestedObjectMapTest {
 	
 	@Test
 	public void usingDeserializerManuallyRegisteredTest()
-	 throws IOException {
+	 throws JacksonException {
 	  
 	    ObjectMapper mapper = new ObjectMapper();
 	    SimpleModule module = new SimpleModule();
 	    module.addDeserializer(Product.class, new ProductDeserializer());
-	    mapper.registerModule(module);
+	    mapper = mapper.rebuild().addModule(module).build();
 	 
 	    Product product = mapper.readValue(IOUtils.readClassPathFileAsString("nested-object.json"), Product.class);
 	  
@@ -67,7 +67,7 @@ public class NestedObjectMapTest {
 	 */
 	@Test
 	public void usingDeserializerAutoRegisteredTest()
-	  throws IOException {
+	  throws JacksonException {
 	  
 	    ObjectMapper mapper = new ObjectMapper();
 	    Product product = mapper.readValue(IOUtils.readClassPathFileAsString("nested-object.json"), Product.class);
@@ -137,9 +137,9 @@ public class NestedObjectMapTest {
 	 
 	    @Override
 	    public Product deserialize(JsonParser jp, DeserializationContext ctxt) 
-	      throws IOException, JsonProcessingException {
+	      throws JacksonException {
 	  
-	        JsonNode productNode = jp.getCodec().readTree(jp);
+	        JsonNode productNode = jp.readValueAsTree();
 	        Product product = new Product();
 	        product.setId(productNode.get("id").textValue());
 	        product.setName(productNode.get("name").textValue());

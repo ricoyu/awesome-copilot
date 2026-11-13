@@ -2,7 +2,7 @@ package com.awesomecopilot.zookeeper;
 
 import lombok.SneakyThrows;
 import org.apache.zookeeper.server.auth.DigestAuthenticationProvider;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Date;
 

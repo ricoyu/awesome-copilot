@@ -7,7 +7,7 @@ import java.time.Month;
 import java.time.Period;
 import java.time.temporal.ChronoUnit;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * https://www.mkyong.com/java8/java-8-period-and-duration-examples/

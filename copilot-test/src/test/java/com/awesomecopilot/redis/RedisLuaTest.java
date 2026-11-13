@@ -1,11 +1,11 @@
 package com.awesomecopilot.redis;
 
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import redis.clients.jedis.Jedis;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * EVAL 语法
@@ -25,7 +25,7 @@ public class RedisLuaTest {
 
 	private Jedis jedis;
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		jedis = new Jedis("192.168.1.103", 6379);
 		jedis.auth("deepdata$");

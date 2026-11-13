@@ -1,7 +1,7 @@
 package com.awesomecopilot.algorithm_msb;
 
 import com.awesomecopilot.common.lang.utils.AlgorithmUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * 小和问题

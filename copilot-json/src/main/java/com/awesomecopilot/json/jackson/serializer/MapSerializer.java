@@ -1,8 +1,8 @@
 package com.awesomecopilot.json.jackson.serializer;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.jsontype.TypeSerializer;
 
 import java.util.HashSet;
 import java.util.Map;
@@ -20,15 +20,15 @@ import java.util.TreeMap;
  * @author Rico Yu  ricoyu520@gmail.com
  * @version 1.0
  */
-public class MapSerializer extends com.fasterxml.jackson.databind.ser.std.MapSerializer {
+public class MapSerializer extends tools.jackson.databind.ser.jdk.MapSerializer {
 
 	private static final long serialVersionUID = -1612513641809387300L;
 
 	public MapSerializer(HashSet<String> ignoredEntries,
 			JavaType keyType, JavaType valueType, boolean valueTypeIsStatic,
 			TypeSerializer vts,
-			JsonSerializer<?> keySerializer, JsonSerializer<?> valueSerializer) {
-		super(ignoredEntries, keyType, valueType, valueTypeIsStatic, vts, keySerializer, valueSerializer);
+			ValueSerializer<?> keySerializer, ValueSerializer<?> valueSerializer) {
+		super(ignoredEntries, java.util.Collections.emptySet(), keyType, valueType, valueTypeIsStatic, vts, keySerializer, valueSerializer);
 	}
 
 	public Map<?, ?> _orderEntries(Map<?, ?> input) {

@@ -2,7 +2,8 @@ package com.awesomecopilot.serialize;
 
 import com.awesomecopilot.common.lang.utils.FstUtils;
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 import org.nustaq.serialization.*;
 
 import java.nio.file.*;

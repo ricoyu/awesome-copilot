@@ -8,6 +8,7 @@
     <class>com.awesomecopilot.orm.it.entity.ShelfItem</class>
     <class>com.awesomecopilot.orm.it.entity.Shipment</class>
     <class>com.awesomecopilot.orm.it.entity.Note</class>
+    <mapping-file>named-sql/book_namedsql.hbm.xml</mapping-file>
     <properties>
       <property name="jakarta.persistence.jdbc.driver" value="org.h2.Driver"/>
       <property name="jakarta.persistence.jdbc.url" value="jdbc:h2:mem:ormtest;DB_CLOSE_DELAY=-1"/>

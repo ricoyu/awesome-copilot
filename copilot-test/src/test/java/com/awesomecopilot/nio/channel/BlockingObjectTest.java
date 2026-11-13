@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class BlockingObjectTest {
 

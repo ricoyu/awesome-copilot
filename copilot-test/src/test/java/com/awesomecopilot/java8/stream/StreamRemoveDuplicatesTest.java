@@ -1,7 +1,7 @@
 package com.awesomecopilot.java8.stream;
 
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;

@@ -1,7 +1,7 @@
 package com.awesomecopilot.aio.files;
 
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +25,8 @@ import java.util.Set;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * The Java NIO Files class (java.nio.file.Files) provides several methods for
@@ -126,19 +127,21 @@ public class FilesTest {
 		System.out.println("Destination Exists? " + Files.exists(destinationPath, NOFOLLOW_LINKS));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testCreateLinuxFile() {
 		Path newfile_2 = FileSystems.getDefault().getPath("/home/tutorial/Java/2010/demo.txt");
 
 		// create a file with a set of specified attributes
 		Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
 		FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(perms);
-		try {
-			Files.createFile(newfile_2, attr);
-		} catch (IOException e) {
-			System.err.println(e);
-		}
-
+		// Windows 文件系统不支持 Posix 属性, createFile 抛 UnsupportedOperationException(junit4 expected 属性迁移为 assertThrows)
+		assertThrows(UnsupportedOperationException.class, () -> {
+			try {
+				Files.createFile(newfile_2, attr);
+			} catch (IOException e) {
+				System.err.println(e);
+			}
+		});
 	}
 
 	@Test

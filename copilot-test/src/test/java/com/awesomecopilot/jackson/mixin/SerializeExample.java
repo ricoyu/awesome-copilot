@@ -1,6 +1,6 @@
 package com.awesomecopilot.jackson.mixin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.awesomecopilot.common.lang.utils.FstUtils;
 import lombok.SneakyThrows;
 
@@ -19,7 +19,7 @@ public class SerializeExample {
 	@SneakyThrows
 	public static void main(String[] args) {
 		ObjectMapper mapper = new ObjectMapper();
-		mapper.addMixIn(Bird.class, BirdMixIn.class);
+		mapper = mapper.rebuild().addMixIn(Bird.class, BirdMixIn.class).build();
 		
 		Bird bird = new Bird("scarlet Ibis");
 		bird.setSound("eee");

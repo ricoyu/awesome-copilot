@@ -2,8 +2,8 @@ package com.awesomecopilot.json;
 
 import com.awesomecopilot.json.jackson.annotation.UnescapeHtml;
 import com.awesomecopilot.json.jackson.serializer.HtmlEscapeStringSerializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
 import lombok.Data;
 import org.junit.jupiter.api.Test;
 
@@ -45,7 +45,7 @@ public class ObjectMapperDecoratorXssTest {
 		ObjectMapper objectMapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(String.class, new HtmlEscapeStringSerializer());
-		objectMapper.registerModule(module);
+		objectMapper = objectMapper.rebuild().addModule(module).build();
 
 		User user = new User();
 		user.setName("<script>alert('xss')</script>");
@@ -68,7 +68,7 @@ public class ObjectMapperDecoratorXssTest {
 		ObjectMapper objectMapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(String.class, new HtmlEscapeStringSerializer());
-		objectMapper.registerModule(module);
+		objectMapper = objectMapper.rebuild().addModule(module).build();
 
 		UnescapeUser user = new UnescapeUser();
 		user.setName("<script>alert('xss')</script>");

@@ -2,7 +2,7 @@ package com.awesomecopilot.collections;
 
 import com.google.common.collect.Lists;
 import com.google.common.primitives.Ints;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

@@ -3,8 +3,9 @@ package com.awesomecopilot.json;
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import com.awesomecopilot.json.jackson.deserializer.LocalDateTimeDeserializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -41,7 +42,7 @@ public class LocalDateTimeFromEpochMillisTest {
 	private ObjectMapper mapperWithUnderTest() {
 		SimpleModule module = new SimpleModule();
 		module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer());
-		return new ObjectMapper().registerModule(module);
+		return JsonMapper.builder().addModule(module).build();
 	}
 
 	@Test

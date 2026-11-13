@@ -1,7 +1,7 @@
 package com.awesomecopilot.security;
 
 import com.awesomecopilot.codec.RsaUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 

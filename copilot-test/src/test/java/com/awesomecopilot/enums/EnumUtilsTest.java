@@ -2,7 +2,7 @@ package com.awesomecopilot.enums;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.awesomecopilot.common.lang.utils.EnumUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 

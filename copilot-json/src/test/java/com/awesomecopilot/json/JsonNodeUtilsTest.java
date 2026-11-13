@@ -3,7 +3,7 @@ package com.awesomecopilot.json;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import com.awesomecopilot.json.jackson.JsonNodeUtils;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.Data;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
@@ -45,7 +45,7 @@ public class JsonNodeUtilsTest {
 		
 		if (jsonNode.isArray()) {
 			List<String> values = new ArrayList<>();
-			Iterator<JsonNode> elements = jsonNode.elements();
+			Iterator<JsonNode> elements = jsonNode.iterator();
 			log.info("node is array");
 			while (elements.hasNext()) {
 				JsonNode childNode =  elements.next();
@@ -57,7 +57,7 @@ public class JsonNodeUtilsTest {
 		
 		jsonNode = node.get("dns_answers");
 		if (jsonNode.isArray()) {
-			Iterator<JsonNode> elements = jsonNode.elements();
+			Iterator<JsonNode> elements = jsonNode.iterator();
 			List<DnsAnswer> dnsAnswers = new ArrayList<>();
 			while (elements.hasNext()) {
 				JsonNode next = elements.next();

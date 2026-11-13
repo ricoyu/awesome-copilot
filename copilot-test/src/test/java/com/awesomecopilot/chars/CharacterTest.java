@@ -1,6 +1,6 @@
 package com.awesomecopilot.chars;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * <p>

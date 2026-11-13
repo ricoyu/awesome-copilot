@@ -59,7 +59,7 @@ public class ExcelUtilsTest {
 				.billNo("bill003")
 				.build();
 		List<Rebate> rebates = asList(rebate1, rebate2);
-		ExcelUtils.write2Excel("D:\\rebate_detail_template.xls", 0, rebates, "D:\\temp");
+		ExcelUtils.write2Excel("rebate_detail_template.xls", 0, rebates, "target/excel-test-output");
 	}
 	
 	@Data

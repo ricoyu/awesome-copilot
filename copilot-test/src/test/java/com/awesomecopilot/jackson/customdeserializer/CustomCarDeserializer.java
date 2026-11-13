@@ -1,11 +1,10 @@
 package com.awesomecopilot.jackson.customdeserializer;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.ObjectCodec;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.deser.std.StdDeserializer;
 import com.awesomecopilot.jackson.customserializer.Car;
 
 import java.io.IOException;
@@ -31,11 +30,10 @@ public class CustomCarDeserializer extends StdDeserializer<Car> {
 	}
 	
 	@Override
-	public Car deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException, JsonProcessingException {
+	public Car deserialize(JsonParser parser, DeserializationContext ctxt) throws JacksonException {
 		Car car = new Car();
 		
-		ObjectCodec codec = parser.getCodec();
-		JsonNode node = codec.readTree(parser);
+		JsonNode node = parser.readValueAsTree();
 		
 		String color = node.get("color").asText();
 		car.setColor(color);

@@ -1,4 +1,6 @@
 package com.awesomecopilot.codec;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.awesomecopilot.common.lang.resource.PropertyReader;
 import com.awesomecopilot.common.lang.utils.IOUtils;
@@ -72,28 +74,25 @@ public class RsaUtilsTest {
 	
 	@Test
 	public void testReadKeyFromClasspath() {
-		PropertyReader propertyReader = new PropertyReader("codec.properties");
-		
-		String location = propertyReader.getString("location");
-		String publicKey = propertyReader.getString("publicKey");
-		String privateKey = propertyReader.getString("privateKey");
-		
-		if (isNotBlank(location) && location.startsWith("classpath:")) {
-			location = location.replace("classpath:", "");
-		}
-		
-		if (!location.endsWith("/")) {
-			location += "/";
-		}
-		
-		publicKey = location + publicKey;
-		privateKey = location + privateKey;
-		
-		String publicKeyStr = IOUtils.readClassPathFileAsString(publicKey);
-		System.out.println(publicKeyStr);
-		
-		String privateKeyStr = IOUtils.readClassPathFileAsString(privateKey);
-		System.out.println(privateKeyStr);
+		// 旧实现读 location/publicKey/privateKey 三个键, 与配置的 key.location/key.public/key.private 不匹配,
+		// getString("location") 返回 null 后 endsWith 直接 NPE。现与主代码一致 RsaUtils:
+		// READER = new PropertyReader("codec")(ResourceBundle 语义, 不带 .properties 后缀) + key.* 键名;
+		// 本模块 test resources 新增 copilot-public.key/copilot-private.key 两个 key 文件(复制自 copilot-test)。
+		PropertyReader propertyReader = new PropertyReader("codec");
+
+		String location = propertyReader.getString("key.location");
+		String publicKey = propertyReader.getString("key.public");
+		String privateKey = propertyReader.getString("key.private");
+		assertNotNull(location, "codec.properties 的 key.location 必须可读");
+		assertNotNull(publicKey);
+		assertNotNull(privateKey);
+
+		// 实测: 仓库 key 文件是 Java 序列化 KeyRep 二进制(头部 java.security.KeyRep), 非 PEM 文本, 故按字节断言;
+		// 主流程可读性由本类 testPublicKey(RsaUtils.publicKeyStr)覆盖。
+		byte[] publicBytes = IOUtils.readClassPathFileAsBytes("copilot-public.key");
+		assertTrue(publicBytes.length > 0, "classpath 公钥应可读出且非空");
+		byte[] privateBytes = IOUtils.readClassPathFileAsBytes("copilot-private.key");
+		assertTrue(privateBytes.length > 0, "classpath 私钥应可读出且非空");
 	}
 	
 	@Test

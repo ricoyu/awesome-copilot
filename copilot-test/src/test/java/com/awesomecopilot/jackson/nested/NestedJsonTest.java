@@ -1,13 +1,13 @@
 package com.awesomecopilot.jackson.nested;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import lombok.SneakyThrows;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * <p>
@@ -23,7 +23,7 @@ public class NestedJsonTest {
 	
 	private static String json;
 	
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 		json = IOUtils.readClassPathFileAsString("nested-json.json");
 	}

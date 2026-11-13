@@ -1,6 +1,6 @@
 package com.awesomecopilot.java17;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TestSwitchPattern {
 	

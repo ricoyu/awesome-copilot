@@ -3,9 +3,9 @@ package com.awesomecopilot.jdbc;
 import com.mysql.cj.jdbc.JdbcConnection;
 import com.mysql.cj.jdbc.MysqlXAConnection;
 import com.mysql.cj.jdbc.MysqlXid;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import javax.sql.XAConnection;
 import javax.transaction.xa.XAException;
@@ -33,7 +33,7 @@ public class TransactionTest {
 	private static Connection connection;
 	private static Connection connection2;
 	
-	@BeforeClass
+	@BeforeAll
 	public static void initconnection() throws ClassNotFoundException, SQLException {
 		Class.forName("com.mysql.jdbc.Driver");
 		connection =
@@ -44,7 +44,7 @@ public class TransactionTest {
 						"connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false", "root", "qianyu14");
 	}
 	
-	@AfterClass
+	@AfterAll
 	public static void closeConnection() throws SQLException {
 		connection.close();
 	}

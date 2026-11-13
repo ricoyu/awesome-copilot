@@ -1,6 +1,6 @@
 package com.awesomecopilot.jackson.grantedAuthorityMixIn;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.awesomecopilot.jackson.grantedAuthorityMixIn.mixin.GrantedAuthorityMixIn;
 import com.awesomecopilot.jackson.grantedAuthorityMixIn.mixin.SimpleGrantedAuthorityMixIn;
 import lombok.SneakyThrows;
@@ -42,8 +42,8 @@ public class GrantedAuthoritySerializeTest {
 		sysUserDetails.setPermissions(permissions);
 		
 		ObjectMapper mapper = new ObjectMapper();
-		mapper.addMixIn(GrantedAuthority.class, GrantedAuthorityMixIn.class);
-		mapper.addMixIn(SimpleGrantedAuthority.class, SimpleGrantedAuthorityMixIn.class);
+		mapper = mapper.rebuild().addMixIn(GrantedAuthority.class, GrantedAuthorityMixIn.class).build();
+		mapper = mapper.rebuild().addMixIn(SimpleGrantedAuthority.class, SimpleGrantedAuthorityMixIn.class).build();
 		
 		System.out.println(mapper.writeValueAsString(sysUserDetails));
 		

@@ -2,7 +2,7 @@ package com.awesomecopilot.jackson;
 
 import java.util.Date;
 
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 public class Event {
 	public String name;

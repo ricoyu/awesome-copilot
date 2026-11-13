@@ -78,13 +78,13 @@ public class ObjectToEnumConverterFactoryTest {
 	}
 
 	@Test
-	public void testEmptyStringThrowsInsteadOfSilentNull() {
+	public void testEmptyStringReturnsNullByBlankGuard() {
 		ObjectToEnumConverterFactory factory = new ObjectToEnumConverterFactory();
 
-		// 探针实测: EnumUtils 内部 lookup(String) 对空白值抛 IllegalArgumentException,
-		// 与 GenericEnumConverter 路径(被Spring包成ConversionFailedException)行为一致。
-		// 固化该语义: 空串不是"匹配不到的普通值", 而是显式报错, 防止将来有人改成悄悄返回null。
-		assertThrows(IllegalArgumentException.class,
-				() -> factory.getConverter(Grade.class).convert(""));
+		// 契约来源: commons-lang EnumUtils.lookup(Class,String) 的空白守卫(P2-25 修复):
+		// 空串/null 与按属性重载统一返回 null, 不再抛 IllegalArgumentException——
+		// 本测试旧断言"空串必抛"记录的是修复前行为, 已按现契约翻转。
+		// 表单没填(空串)应安静地给出 null, 由绑定层的 @NotNull/@NotBlank 负责拦截。
+		assertNull(factory.getConverter(Grade.class).convert(""));
 	}
 }

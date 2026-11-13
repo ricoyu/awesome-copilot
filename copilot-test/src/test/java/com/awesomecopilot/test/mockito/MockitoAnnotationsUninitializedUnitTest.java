@@ -1,6 +1,7 @@
 package com.awesomecopilot.test.mockito;
 
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 
@@ -21,8 +22,8 @@ public class MockitoAnnotationsUninitializedUnitTest {
 	@Mock
 	private List<String> mockedList;
 	
-	@Test(expected = NullPointerException.class)
+	@Test
 	public void whenMockitoAnnotationsUninitialized_thenNPEThrown() {
-		Mockito.when(mockedList.size()).thenReturn(1);
+		assertThrows(NullPointerException.class, () -> Mockito.when(mockedList.size()).thenReturn(1));
 	}
 }

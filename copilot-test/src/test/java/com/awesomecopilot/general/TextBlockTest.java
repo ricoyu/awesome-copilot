@@ -1,6 +1,6 @@
 package com.awesomecopilot.general;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TextBlockTest {
 

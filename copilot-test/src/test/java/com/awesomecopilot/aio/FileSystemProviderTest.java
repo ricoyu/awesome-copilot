@@ -3,7 +3,7 @@ package com.awesomecopilot.aio;
 import java.nio.file.spi.FileSystemProvider;
 import java.util.List;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class FileSystemProviderTest {
 

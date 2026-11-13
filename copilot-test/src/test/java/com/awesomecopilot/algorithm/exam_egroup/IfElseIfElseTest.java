@@ -1,6 +1,6 @@
 package com.awesomecopilot.algorithm.exam_egroup;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class IfElseIfElseTest {
 

@@ -2,7 +2,7 @@ package com.awesomecopilot.nio;
 
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import org.apache.commons.lang3.SerializationException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.util.Date;

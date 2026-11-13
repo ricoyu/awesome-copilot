@@ -1,8 +1,9 @@
 package com.awesomecopilot.jackson.customserializer;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ser.std.StdSerializer;
 
 import java.io.IOException;
 
@@ -27,9 +28,9 @@ public class CustomCarSerializer extends StdSerializer<Car> {
 	}
 	
 	@Override
-	public void serialize(Car car, JsonGenerator gen, SerializerProvider provider) throws IOException {
+	public void serialize(Car car, JsonGenerator gen, SerializationContext provider) throws JacksonException {
 		gen.writeStartObject();
-		gen.writeStringField("car_brand", car.getType());
+		gen.writeName("car_brand").writeString(car.getType());
 		gen.writeEndObject();
 	}
 }

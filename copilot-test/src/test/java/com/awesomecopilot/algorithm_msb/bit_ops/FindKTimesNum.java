@@ -1,6 +1,6 @@
 package com.awesomecopilot.algorithm_msb.bit_ops;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class FindKTimesNum {
 

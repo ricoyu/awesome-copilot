@@ -1,6 +1,6 @@
 package com.awesomecopilot.jackson.list;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 
 /**

@@ -1,6 +1,6 @@
 package com.awesomecopilot.java8;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;

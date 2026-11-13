@@ -5,7 +5,7 @@
     <groupId>com.awesomecopilot</groupId>
     <artifactId>awesome-copilot</artifactId>
     <packaging>pom</packaging>
-    <version>21.0.9</version>
+    <version>25.0.1</version>
     <name>Awesome Copilot</name>
     <url>http://maven.apache.org</url>
 
@@ -16,7 +16,6 @@
         <module>copilot-web</module>
         <module>copilot-validation</module>
         <module>copilot-cache</module>
-        <module>copilot-bigdata</module>
         <module>copilot-orm</module>
         <module>copilot-codec</module>
         <module>copilot-networking</module>
@@ -31,30 +30,34 @@
 
     <properties>
         <encoding>UTF-8</encoding>
-        <jdk.version>21</jdk.version>
+        <jdk.version>25</jdk.version>
 
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <springframework.version>6.1.5</springframework.version>
-        <springsecurity.version>6.2.3</springsecurity.version>
+        <springframework.version>7.0.3</springframework.version>
+        <springsecurity.version>7.0.2</springsecurity.version>
 
-        <hibernate.version>6.5.2.Final</hibernate.version>
+        <hibernate.version>7.2.1.Final</hibernate.version>
 
         <mysql-connector-java.version>8.0.33</mysql-connector-java.version>
 
-        <slf4j.version>2.0.13</slf4j.version>
+        <slf4j.version>2.0.17</slf4j.version>
         <log4j.version>1.2.17</log4j.version>
-        <logback.version>1.3.15</logback.version>
+        <logback.version>1.5.25</logback.version>
 
-        <jackson.version>2.18.2</jackson.version>
+        <jackson.version>2.20.2</jackson.version>
+        <jackson-annotations.version>2.20</jackson-annotations.version>
+        <jackson3.version>3.0.4</jackson3.version>
+        <lombok.version>1.18.46</lombok.version>
+        <jjwt.version>0.12.6</jjwt.version>
         <jaxb-api.versioin>2.2.12</jaxb-api.versioin>
         <json.version>20231013</json.version>
         <!--<jsonpath.version>2.9.0</jsonpath.version>-->
         <jsonpath.version>3.0.0</jsonpath.version>
 
         <!-- 这个是Redis 6的客户端-->
-        <jedis.version>5.0.2</jedis.version>
+        <jedis.version>7.0.0</jedis.version>
 
         <elasticsearch.version>7.17.23</elasticsearch.version>
         <!--<elasticsearch.version>7.12.0</elasticsearch.version>-->
@@ -65,25 +68,26 @@
 
         <!-- ES8.x 官方推荐客户端, 用于 copilot-search-8.x 模块 -->
         <elasticsearch-java.version>8.19.14</elasticsearch-java.version>
-        <jakarta-json-api.version>2.0.1</jakarta-json-api.version>
+        <jakarta-json-api.version>2.1.3</jakarta-json-api.version>
 
         <guava.version>32.0.0-jre</guava.version>
-        <commons-lang3.version>3.4</commons-lang3.version>
-        <commons-pool2.version>2.12.0</commons-pool2.version>
+        <commons-lang3.version>3.19.0</commons-lang3.version>
+        <commons-pool2.version>2.12.1</commons-pool2.version>
         <commons-fileupload.version>1.5</commons-fileupload.version>
         <commons-io.version>2.14.0</commons-io.version>
         <commons-collections.version>3.2.2</commons-collections.version>
         <commons-beanutils.version>1.9.4</commons-beanutils.version>
-        <commons-codec.version>1.13</commons-codec.version>
+        <commons-codec.version>1.19.0</commons-codec.version>
+        <snakeyaml.version>2.5</snakeyaml.version>
         <httpclient.version>4.5.13</httpclient.version>
         <httpasyncclient.version>4.1.4</httpasyncclient.version>
 
         <junit.version>4.13.2</junit.version>
-        <!-- JUnit 5: 5.9 起 Launcher 的测试排除说明日志由 info 降为 config, 避免 IDEA 单方法运行时刷屏 -->
-        <junit-jupiter.version>5.10.2</junit-jupiter.version>
-        <junit-platform.version>1.10.2</junit-platform.version>
+        <!-- JUnit 6: jupiter 与 platform 自 6.0 起统一版本号, 与 Spring Boot 4.0.2 BOM 保持一致 -->
+        <junit-jupiter.version>6.0.2</junit-jupiter.version>
+        <junit-platform.version>6.0.2</junit-platform.version>
 
-        <aspectj.version>1.8.7</aspectj.version>
+        <aspectj.version>1.9.25.1</aspectj.version>
         <cglib.version>3.2.1</cglib.version>
         <reflectasm.version>1.11.9</reflectasm.version>
 
@@ -91,15 +95,16 @@
         <jstl.version>1.2</jstl.version>
         <servlet.version>4.0.1</servlet.version>
 
-        <hibernate-validator.version>8.0.1.Final</hibernate-validator.version>
+        <hibernate-validator.version>9.0.1.Final</hibernate-validator.version>
         <el-api.version>3.0.0</el-api.version>
         <javax.el.version>2.2.6</javax.el.version>
 
-        <caffeine.version>3.2.0</caffeine.version>
+        <caffeine.version>3.2.3</caffeine.version>
 
         <maven-resources-plugin.version>3.2.0</maven-resources-plugin.version>
         <maven-source-plugin.version>2.4</maven-source-plugin.version>
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.6</maven-surefire-plugin.version>
         <maven-war-plugin.version>2.6</maven-war-plugin.version>
     </properties>
 
@@ -113,6 +118,14 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- Jackson 3 (tools.jackson), 对标 Spring Boot 4.0.2 主线; Jackson 2 条目保留给未改造模块 -->
+            <dependency>
+                <groupId>tools.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson3.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>com.github.jsqlparser</groupId>
                 <artifactId>jsqlparser</artifactId>
@@ -270,6 +283,11 @@
                 <version>${springsecurity.version}</version>
             </dependency>
             <dependency>
+                <groupId>org.springframework.security</groupId>
+                <artifactId>spring-security-core</artifactId>
+                <version>${springsecurity.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.springframework.security.oauth</groupId>
                 <artifactId>spring-security-oauth2</artifactId>
                 <version>2.5.2.RELEASE</version>
@@ -277,7 +295,7 @@
             <dependency>
                 <groupId>jakarta.annotation</groupId>
                 <artifactId>jakarta.annotation-api</artifactId>
-                <version>2.1.1</version>
+                <version>3.0.0</version>
                 <scope>compile</scope>
             </dependency>
             <dependency>
@@ -305,7 +323,7 @@
             <dependency>
                 <groupId>com.mysql</groupId>
                 <artifactId>mysql-connector-j</artifactId>
-                <version>8.2.0</version>
+                <version>9.5.0</version>
             </dependency>
 
             <dependency>
@@ -316,12 +334,18 @@
             <dependency>
                 <groupId>jakarta.validation</groupId>
                 <artifactId>jakarta.validation-api</artifactId>
-                <version>3.0.2</version>
+                <version>3.1.1</version>
             </dependency>
             <dependency>
                 <groupId>javax.el</groupId>
                 <artifactId>javax.el-api</artifactId>
                 <version>${el-api.version}</version>
+            </dependency>
+            <!-- hibernate-validator 9 需 jakarta.el 实现(javax.el 命名空间不认)。版本对标 Boot 4.0.2 BOM 的 tomcat.version=11.0.15 -->
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-el</artifactId>
+                <version>11.0.15</version>
             </dependency>
             <dependency>
                 <groupId>org.glassfish.web</groupId>
@@ -334,6 +358,12 @@
                 <artifactId>commons-pool2</artifactId>
                 <version>${commons-pool2.version}</version>
             </dependency>
+            <dependency>
+                <groupId>org.yaml</groupId>
+                <artifactId>snakeyaml</artifactId>
+                <version>${snakeyaml.version}</version>
+            </dependency>
+
             <dependency>
                 <groupId>commons-codec</groupId>
                 <artifactId>commons-codec</artifactId>
@@ -372,7 +402,7 @@
                 <version>${junit-jupiter.version}</version>
                 <scope>test</scope>
             </dependency>
-            <!-- Launcher 由 IDE/构建工具在测试期使用, 显式收口版本, 与 jupiter-engine 保持同一 platform 线 -->
+            <!-- Launcher 由 IDE/构建工具在测试期使用, 显式指定版本, 与 jupiter-engine 保持同一 platform 线 -->
             <dependency>
                 <groupId>org.junit.platform</groupId>
                 <artifactId>junit-platform-launcher</artifactId>
@@ -392,13 +422,19 @@
             <dependency>
                 <groupId>org.mockito</groupId>
                 <artifactId>mockito-core</artifactId>
-                <version>5.22.0</version> <!-- 最新稳定版本 -->
+                <version>5.20.0</version> <!-- 与 Spring Boot 4.0.2 BOM 保持一致 -->
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.mockito</groupId>
+                <artifactId>mockito-junit-jupiter</artifactId>
+                <version>5.20.0</version> <!-- 版本与 mockito-core 同步 -->
                 <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.assertj</groupId>
                 <artifactId>assertj-core</artifactId>
-                <version>3.27.3</version>
+                <version>3.27.6</version>
                 <scope>test</scope>
             </dependency>
             <!-- 日志 -->
@@ -457,7 +493,24 @@
             <dependency>
                 <groupId>net.bytebuddy</groupId>
                 <artifactId>byte-buddy</artifactId>
-                <version>1.14.12</version> <!-- 最新稳定版 -->
+                <version>1.17.8</version> <!-- 1.17.x 起支持 JDK 25 字节码, 与 Spring Boot 4.0.2 BOM 保持一致 -->
+            </dependency>
+
+            <!-- JWT 库统一版本: security 模块曾用 0.10.8(旧 API 已在 0.11+ 删除), codec 用 0.12.6, 收进管理 -->
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
             </dependency>
 
             <!-- JSON 处理 -->
@@ -494,7 +547,7 @@
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-annotations</artifactId>
-                <version>${jackson.version}</version>
+                <version>${jackson-annotations.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
@@ -519,6 +572,22 @@
             <dependency>
                 <groupId>com.fasterxml.jackson.datatype</groupId>
                 <artifactId>jackson-datatype-hibernate6</artifactId>
+                <version>${jackson.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.fasterxml.jackson.core</groupId>
+                        <artifactId>jackson-databind</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>javax.transaction</groupId>
+                        <artifactId>jta</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+
+            <dependency>
+                <groupId>com.fasterxml.jackson.datatype</groupId>
+                <artifactId>jackson-datatype-hibernate7</artifactId>
                 <version>${jackson.version}</version>
                 <exclusions>
                     <exclusion>
@@ -560,7 +629,7 @@
             <dependency>
                 <groupId>jakarta.servlet</groupId>
                 <artifactId>jakarta.servlet-api</artifactId>
-                <version>5.0.0</version>
+                <version>6.1.0</version>
                 <scope>provided</scope>
             </dependency>
 
@@ -621,7 +690,7 @@
             <dependency>
                 <groupId>io.netty</groupId>
                 <artifactId>netty-all</artifactId>
-                <version>4.1.28.Final</version>
+                <version>4.2.9.Final</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.zookeeper</groupId>
@@ -653,12 +722,6 @@
             </dependency>
 
             <dependency>
-                <groupId>jakarta.annotation</groupId>
-                <artifactId>jakarta.annotation-api</artifactId>
-                <version>2.1.1</version> <!-- 使用最新版本 -->
-            </dependency>
-
-            <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
@@ -678,7 +741,7 @@
             <dependency>
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok</artifactId>
-                <version>1.18.46</version>
+                <version>${lombok.version}</version>
             </dependency>
 
             <dependency>
@@ -696,7 +759,7 @@
             <dependency>
                 <groupId>org.apache.poi</groupId>
                 <artifactId>poi-ooxml</artifactId>
-                <version>3.17</version>
+                <version>4.1.1</version>
             </dependency>
 
             <dependency>
@@ -725,7 +788,7 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- 测试期统一收口 Launcher 版本, 避免 IDE 自动注入历史版本导致日志行为不一致 -->
+        <!-- 测试期统一 Launcher 版本, 避免 IDE 自动注入历史版本导致日志行为不一致 -->
         <dependency>
             <groupId>org.junit.platform</groupId>
             <artifactId>junit-platform-launcher</artifactId>
@@ -792,13 +855,25 @@
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>${maven-compiler-plugin.version}</version>
                 <configuration>
-                    <source>21</source>
-                    <target>21</target>
-                    <!-- 或使用 <release>21</release> -->
+                    <parameters>true</parameters>
+                    <release>${jdk.version}</release>
                     <encoding>UTF-8</encoding>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
         </plugins>

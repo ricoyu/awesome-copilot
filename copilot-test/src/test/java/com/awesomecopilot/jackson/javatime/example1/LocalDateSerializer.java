@@ -4,9 +4,10 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ser.std.StdSerializer;
 
 public class LocalDateSerializer extends StdSerializer<LocalDate> {
 
@@ -17,7 +18,7 @@ public class LocalDateSerializer extends StdSerializer<LocalDate> {
 	}
 
 	@Override
-	public void serialize(LocalDate value, JsonGenerator generator, SerializerProvider provider) throws IOException {
+	public void serialize(LocalDate value, JsonGenerator generator, SerializationContext provider) throws JacksonException {
 		generator.writeString(value.format(DateTimeFormatter.ISO_LOCAL_DATE));
 	}
 

@@ -1,6 +1,6 @@
 package com.awesomecopilot.classloader.init;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ClassInitTest {
 	

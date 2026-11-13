@@ -13,7 +13,7 @@ import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * The improved file system interface includes a Watch Service API that’s used to

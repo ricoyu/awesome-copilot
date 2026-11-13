@@ -2,13 +2,12 @@ package com.awesomecopilot.json.jackson.deserializer;
 
 import com.awesomecopilot.common.lang.utils.StringUtils;
 import com.awesomecopilot.json.jackson.annotation.UnescapeHtml;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.BeanProperty;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.deser.ContextualDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.DatabindException;
 
 import java.io.IOException;
 
@@ -17,7 +16,7 @@ import java.io.IOException;
  * <p>
  * 读入字符串时用 {@link StringUtils#escapeHtml4} 清洗, 防止 XSS 注入入库。
  * <p>
- * <b>豁免机制</b>: 实现 {@link ContextualDeserializer}, 在 {@link #createContextual} 阶段检查两级注解:
+ * <b>豁免机制</b>: 覆写 {@link #createContextual} 阶段检查两级注解:
  * <ul>
  *   <li>字段级 {@link UnescapeHtml} — 仅该字段豁免清洗(富文本/密码字段)</li>
  *   <li>类级 {@link UnescapeHtml} — 该类所有字符串字段豁免</li>
@@ -38,7 +37,7 @@ import java.io.IOException;
  * @author Rico Yu ricoyu520@gmail.com
  * @version 1.0
  */
-public class XssStringJsonDeserializer extends JsonDeserializer<String> implements ContextualDeserializer {
+public class XssStringJsonDeserializer extends ValueDeserializer<String> {
 	
 	/**
 	 * 默认清洗实例
@@ -61,7 +60,7 @@ public class XssStringJsonDeserializer extends JsonDeserializer<String> implemen
 	}
 	
 	@Override
-	public String deserialize(JsonParser jsonParser, DeserializationContext ctxt) throws IOException, JsonProcessingException {
+	public String deserialize(JsonParser jsonParser, DeserializationContext ctxt) throws JacksonException {
 		if (!escape) {
 			return jsonParser.getText();
 		}
@@ -69,7 +68,7 @@ public class XssStringJsonDeserializer extends JsonDeserializer<String> implemen
 	}
 	
 	@Override
-	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException {
+	public ValueDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws DatabindException {
 		if (property != null && hasUnescapeAnnotation(property)) {
 			return NO_ESCAPE_INSTANCE;
 		}

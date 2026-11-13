@@ -1,7 +1,7 @@
 package com.awesomecopilot.datetime;
 
 import com.awesomecopilot.common.lang.utils.DateUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;

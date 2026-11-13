@@ -1,7 +1,7 @@
 package com.awesomecopilot.reflection;
 
 import com.awesomecopilot.common.lang.utils.ReflectionUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 

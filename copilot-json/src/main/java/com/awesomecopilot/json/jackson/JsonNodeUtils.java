@@ -2,9 +2,8 @@ package com.awesomecopilot.json.jackson;
 
 import com.awesomecopilot.common.lang.utils.EnumUtils;
 import com.awesomecopilot.json.exception.JacksonException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -180,7 +179,7 @@ public final class JsonNodeUtils {
 		
 		if (jsonNode.isArray()) {
 			List<String> values = new ArrayList<>();
-			Iterator<JsonNode> elements = jsonNode.elements();
+			Iterator<JsonNode> elements = jsonNode.iterator();
 			while (elements.hasNext()) {
 				JsonNode childNode = elements.next();
 				String nodeValue = childNode.textValue();
@@ -236,7 +235,7 @@ public final class JsonNodeUtils {
 		
 		if (jsonNode.isArray()) {
 			List<T> values = new ArrayList<>();
-			Iterator<JsonNode> elements = jsonNode.elements();
+			Iterator<JsonNode> elements = jsonNode.iterator();
 			while (elements.hasNext()) {
 				JsonNode childNode = elements.next();
 				T obj = treeToValue(childNode, clazz);
@@ -292,7 +291,7 @@ public final class JsonNodeUtils {
 		
 		if (jsonNode.isArray()) {
 			List<T> values = new ArrayList<>();
-			Iterator<JsonNode> elements = jsonNode.elements();
+			Iterator<JsonNode> elements = jsonNode.iterator();
 			while (elements.hasNext()) {
 				JsonNode childNode = elements.next();
 				T obj = treeToValue(childNode, clazz);
@@ -346,7 +345,7 @@ public final class JsonNodeUtils {
 		
 		if (jsonNode.isArray()) {
 			List<String> values = new ArrayList<>();
-			Iterator<JsonNode> elements = jsonNode.elements();
+			Iterator<JsonNode> elements = jsonNode.iterator();
 			while (elements.hasNext()) {
 				JsonNode childNode = elements.next();
 				String nodeValue = childNode.textValue();
@@ -361,7 +360,7 @@ public final class JsonNodeUtils {
 	private static <T> T treeToValue(JsonNode node, Class<T> clazz) {
 		try {
 			return JacksonUtils.objectMapper().treeToValue(node, clazz);
-		} catch (JsonProcessingException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			throw new JacksonException("JsonNode [" + node + "] 转 " + clazz.getName() + " 失败", e);
 		}
 	}

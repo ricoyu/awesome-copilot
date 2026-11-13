@@ -73,8 +73,15 @@ public class AesEncryptUtilsTest {
 	public void testTamperedCiphertextRejected() {
 		String key = AesEncryptUtils.key();
 		String encrypted = AesEncryptUtils.encrypt("transfer 100 to bob", key);
-		char last = encrypted.charAt(encrypted.length() - 1);
-		String tampered = encrypted.substring(0, encrypted.length() - 1) + (last == 'A' ? 'B' : 'A');
+		// 旧写法翻 base64 末位字符(A<->B), 改动可能落在补位组的无效比特上,
+		// 解码后字节不变, GCM 校验照样通过——篡改实际没有发生。
+		// 改为解码后翻转首字节(密文头部含随机 IV, IV 被改动后 GCM 认证一定失败)。
+		// 密文格式是 gcm$ + URL-safe base64(主代码 GCM_PREFIX/AesEncryptUtils.java:67, 私有常量, 此处同步维护);
+		// 编解码走 commons-codec, 与主代码同一实现, URL-safe 字符集自动识别。
+		String body = encrypted.startsWith("gcm$") ? encrypted.substring(4) : encrypted;
+		byte[] raw = org.apache.commons.codec.binary.Base64.decodeBase64(body);
+		raw[0] ^= 0x01;
+		String tampered = "gcm$" + org.apache.commons.codec.binary.Base64.encodeBase64URLSafeString(raw);
 		assertThrows(AESDecryptionException.class, () -> AesEncryptUtils.decrypt(tampered, key));
 	}
 	
@@ -107,7 +114,7 @@ public class AesEncryptUtilsTest {
 	public void testJunkCiphertextRejected() {
 		String key = AesEncryptUtils.key();
 		assertThrows(AESDecryptionException.class, () -> AesEncryptUtils.decrypt("!!!\u4e0d\u662fbase64!!!", key));
-		// 无前缀按老格式解, 长度不是 16 的整数倍要快速失败
+		// 无前缀按老格式解, 长度不是 16 的整数倍时应立即报错
 		assertThrows(AESDecryptionException.class, () -> AesEncryptUtils.decrypt("QUJDRA", key));
 	}
 	

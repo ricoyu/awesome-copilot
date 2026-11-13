@@ -2,11 +2,12 @@ package com.awesomecopilot.json.jackson.deserializer;
 
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.datatype.jsr310.deser.JSR310DateTimeDeserializerBase;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ext.javatime.deser.JSR310DateTimeDeserializerBase;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.time.DateTimeException;
@@ -68,7 +69,7 @@ public class LocalDateDeserializer extends JSR310DateTimeDeserializerBase<LocalD
 	
 	
 	@Override
-	public LocalDate deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+	public LocalDate deserialize(JsonParser parser, DeserializationContext context) throws JacksonException {
 		if (parser.hasToken(JsonToken.VALUE_STRING)) {
 			String string = parser.getText().trim();
 			if (string.length() == 0) {
@@ -81,7 +82,7 @@ public class LocalDateDeserializer extends JSR310DateTimeDeserializerBase<LocalD
 				try {
 					return LocalDate.parse(string, format);
 				} catch (DateTimeException e) {
-					throw JsonMappingException.from(parser,
+					throw DatabindException.from(parser,
 						"Failed to parse LocalDate value '" + string + "' with formatter '"
 								+ format + "': " + e.getMessage(),
 						e);
@@ -107,7 +108,7 @@ public class LocalDateDeserializer extends JSR310DateTimeDeserializerBase<LocalD
 				}
 				return DateUtils.toLocalDate(string);
 			} catch (DateTimeException e) {
-				throw JsonMappingException.from(parser,
+				throw DatabindException.from(parser,
 					"Failed to parse LocalDate value '" + string + "': " + e.getMessage(),
 					e);
 			}

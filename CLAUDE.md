@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-`awesome-copilot` 是一个 Maven 多模块的 Java 基础设施工具库集合（version 21.0.3，JDK 21）。每个 `copilot-*` / `commons-*` 子模块封装一类基础能力（缓存、ORM、搜索、网络、编解码等），对外提供 fluent 风格、易用的 API。`groupId` 统一为 `com.awesomecopilot`，所有 Java 代码位于 `com.awesomecopilot.*` 包下。
+`awesome-copilot` 是一个 Maven 多模块的 Java 基础设施工具库集合（version 25.0.1，JDK 25）。每个 `copilot-*` / `commons-*` 子模块封装一类基础能力（缓存、ORM、搜索、网络、编解码等），对外提供 fluent 风格、易用的 API。`groupId` 统一为 `com.awesomecopilot`，所有 Java 代码位于 `com.awesomecopilot.*` 包下。
 
 ## 常用命令
 

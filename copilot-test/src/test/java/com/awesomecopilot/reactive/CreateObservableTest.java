@@ -2,7 +2,7 @@ package com.awesomecopilot.reactive;
 
 import static java.util.Arrays.asList;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import rx.Observable;
 

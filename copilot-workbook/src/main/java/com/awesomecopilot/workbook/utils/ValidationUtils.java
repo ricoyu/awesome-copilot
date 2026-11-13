@@ -105,10 +105,14 @@ public final class ValidationUtils {
 			super(objectName);
 			this.target = target;
 			this.fieldErrors.add(fieldError);
+			// 同步进 AbstractBindingResult 内部 errors 列表, 否则 getAllErrors()/hasErrors()/toString
+			// 只读父类列表恒为空——BindException 会打出 "0 errors" 却照样抛出
+			addError(fieldError);
 		}
 
 		public void add(FieldError fieldError) {
 			this.fieldErrors.add(fieldError);
+			addError(fieldError); // 同上, 双列表保持同步
 		}
 
 		@Override

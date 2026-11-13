@@ -1,9 +1,9 @@
 package com.awesomecopilot.json.escape;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
 import lombok.Builder;
 import lombok.Data;
 import lombok.SneakyThrows;
@@ -11,6 +11,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.core.json.JsonReadFeature;
+import tools.jackson.core.json.JsonWriteFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * <p>
@@ -27,9 +31,8 @@ public class EscapeTest {
 	@SneakyThrows
 	@Test
 	public void test() {
-		ObjectMapper mapper = new ObjectMapper();
-		mapper.getFactory().setCharacterEscapes(new CustomCharacterEscapes());
-		
+		ObjectMapper mapper = JsonMapper.builder(JsonFactory.builder()
+				.characterEscapes(new CustomCharacterEscapes()).build()).build();
 		ObjectWriter writer = mapper.writer();
 		
 		List<String> columns = new ArrayList<>();
@@ -48,10 +51,12 @@ public class EscapeTest {
 	@SneakyThrows
 	@Test
 	public void testUnQuoteFieldName() {
-		final ObjectMapper mapper = new ObjectMapper();
-		mapper.configure(JsonGenerator.Feature.QUOTE_FIELD_NAMES, false);
-		mapper.configure(JsonParser.Feature.ALLOW_UNQUOTED_FIELD_NAMES, true);
-		
+		// v2 的 QUOTE_FIELD_NAMES/ALLOW_UNQUOTED_FIELD_NAMES 在 Jackson 3 更名为
+		// JsonWriteFeature.QUOTE_PROPERTY_NAMES / JsonReadFeature.ALLOW_UNQUOTED_PROPERTY_NAMES
+		final ObjectMapper mapper = JsonMapper.builder()
+				.disable(JsonWriteFeature.QUOTE_PROPERTY_NAMES)
+				.enable(JsonReadFeature.ALLOW_UNQUOTED_PROPERTY_NAMES)
+				.build();
 		List<String> columns = new ArrayList<>();
 		columns.add("name");
 		columns.add("age");

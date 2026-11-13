@@ -2,9 +2,10 @@ package com.awesomecopilot.jackson.javatime.example1;
 import java.io.IOException;
 import java.time.LocalDate;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.deser.std.StdDeserializer;
 
 public class LocalDateDeserializer extends StdDeserializer<LocalDate> {
 
@@ -15,7 +16,7 @@ public class LocalDateDeserializer extends StdDeserializer<LocalDate> {
     }
 
     @Override
-    public LocalDate deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+    public LocalDate deserialize(JsonParser parser, DeserializationContext context) throws JacksonException {
         return LocalDate.parse(parser.readValueAs(String.class));
     }
 }

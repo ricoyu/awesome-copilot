@@ -1,7 +1,8 @@
 package com.awesomecopilot.redis;
 
-import org.junit.Before;
-import org.junit.Test;
+import static org.hamcrest.MatcherAssert.assertThat;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
@@ -9,14 +10,13 @@ import redis.clients.jedis.JedisPoolConfig;
 import java.util.Set;
 
 import static org.hamcrest.CoreMatchers.equalTo;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThat;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class JedisTest {
 	private Jedis jedis;
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		jedis = new Jedis("116.62.136.126", 6379);
 //		jedis = new Jedis("192.168.1.4", 6380);

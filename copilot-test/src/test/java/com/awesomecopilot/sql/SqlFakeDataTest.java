@@ -1,7 +1,7 @@
 package com.awesomecopilot.sql;
 
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.ThreadLocalRandom;
 

@@ -6,7 +6,7 @@ import java.io.ObjectOutputStream;
 import java.io.UnsupportedEncodingException;
 import java.time.LocalDate;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * https://github.com/EsotericSoftware/kryo#using-standard-java-serialization

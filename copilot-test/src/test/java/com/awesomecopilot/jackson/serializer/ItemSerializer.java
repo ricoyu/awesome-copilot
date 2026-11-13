@@ -2,9 +2,10 @@ package com.awesomecopilot.jackson.serializer;
 
 import java.io.IOException;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ser.std.StdSerializer;
 
 /**
  * Now, let’s simplify the JSON output above by only serializing the id of the User,
@@ -28,11 +29,11 @@ public class ItemSerializer extends StdSerializer<Item> {
 	private static final long serialVersionUID = 6817170336184808574L;
 
 	@Override
-	public void serialize(Item value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+	public void serialize(Item value, JsonGenerator gen, SerializationContext provider) throws JacksonException {
 		gen.writeStartObject();
-		gen.writeNumberField("id", value.id);
-		gen.writeStringField("itemName", value.itemName);
-		gen.writeNumberField("owner", value.owner.id);
+		gen.writeName("id").writeNumber(value.id);
+		gen.writeName("itemName").writeString(value.itemName);
+		gen.writeName("owner").writeNumber(value.owner.id);
 		gen.writeEndObject();
 	}
 

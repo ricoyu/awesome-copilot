@@ -1,7 +1,7 @@
 package com.awesomecopilot.algorithm_msb.sort;
 
 import com.awesomecopilot.common.lang.utils.AlgorithmUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SelectionSort03 {
 

@@ -1,7 +1,7 @@
 package com.awesomecopilot.java8.lamd;
 
 import com.awesomecopilot.common.lang.enums.Gender;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.LocalDate;

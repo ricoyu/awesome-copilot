@@ -1,6 +1,6 @@
 package com.awesomecopilot.bio;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
 import java.net.NetworkInterface;

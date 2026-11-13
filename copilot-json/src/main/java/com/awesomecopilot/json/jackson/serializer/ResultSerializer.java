@@ -1,9 +1,10 @@
 package com.awesomecopilot.json.jackson.serializer;
 
 import com.awesomecopilot.common.lang.vo.Result;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 
@@ -31,23 +32,23 @@ public class ResultSerializer extends StdSerializer<Result> {
 	}
 
 	@Override
-	public void serialize(Result value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+	public void serialize(Result value, JsonGenerator gen, SerializationContext provider) throws JacksonException {
 		gen.writeStartObject();
 		//0 成功 非0 失败
-		gen.writeStringField("code", value.getCode());
-		gen.writeStringField("status", value.getStatus());
+		gen.writeName("code").writeString(value.getCode());
+		gen.writeName("status").writeString(value.getStatus());
 		if (value.getMessage()!= null && isNotBlank(value.getMessage().toString())) {
-			gen.writeObjectField("message", value.getMessage());
+			gen.writePOJOProperty("message", value.getMessage());
 		}
 
 		//不是分页查询就不输出page字段
 		if (value.getPage() != null) {
-			gen.writeObjectField("page", value.getPage());
+			gen.writePOJOProperty("page", value.getPage());
 		}
 
 		//成功状态才有数据返回, 否则data字段都不输出
 		if ("0".equals(value.getCode())) {
-			gen.writeObjectField("data", value.getData());
+			gen.writePOJOProperty("data", value.getData());
 		}
 		gen.writeEndObject();
 	}

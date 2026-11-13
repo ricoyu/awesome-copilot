@@ -1,6 +1,6 @@
 package com.awesomecopilot.algorithm_msb.sort;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class BubbleSort {
 

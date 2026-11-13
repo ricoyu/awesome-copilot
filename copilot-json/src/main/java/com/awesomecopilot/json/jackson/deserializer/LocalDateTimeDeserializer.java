@@ -2,13 +2,15 @@ package com.awesomecopilot.json.jackson.deserializer;
 
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.core.JsonTokenId;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.datatype.jsr310.deser.JSR310DateTimeDeserializerBase;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.core.JsonTokenId;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ext.javatime.deser.JSR310DateTimeDeserializerBase;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.cfg.DateTimeFeature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -96,7 +98,7 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 	}
 	
 	@Override
-	public LocalDateTime deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+	public LocalDateTime deserialize(JsonParser parser, DeserializationContext context) throws JacksonException {
 		//数字类型的毫秒数形式：1520007540000
 		// 按毫秒数+东八区直接换算: 相邻值 formatter(INSTANT_SECONDS 定宽段)解析不了
 		// "0"/"500"/"-1000" 这类位数不足或带负号的数字串(实测直接抛 DateTimeParseException),
@@ -117,7 +119,7 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 				try {
 					return LocalDateTime.parse(string, _formatter);
 				} catch (Exception e) {
-					throw JsonMappingException.from(parser,
+					throw DatabindException.from(parser,
 						"Failed to parse LocalDateTime value '" + string + "' with formatter '"
 								+ _formatter + "': " + e.getMessage(),
 						e);
@@ -129,7 +131,7 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 				// (Z / +08:00 等) 统一换算到 +8 墙钟, 与数字路径 / LocalDateTimeSerializer 同一时区实现
 				return DateUtils.toLocalDateTime(string);
 			} catch (Exception e) {
-				throw JsonMappingException.from(parser,
+				throw DatabindException.from(parser,
 					"Failed to parse LocalDateTime value '" + string + "': " + e.getMessage(),
 					e);
 			}
@@ -152,7 +154,7 @@ public class LocalDateTimeDeserializer extends JSR310DateTimeDeserializerBase<Lo
 				if (parser.nextToken() != JsonToken.END_ARRAY) {
 					int partialSecond = parser.getIntValue();
 					if (partialSecond < 1_000 &&
-							!context.isEnabled(DeserializationFeature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
+							!context.isEnabled(DateTimeFeature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
 						partialSecond *= 1_000_000;
 					}
 					if (parser.nextToken() != JsonToken.END_ARRAY) {

@@ -1,10 +1,10 @@
 package com.awesomecopilot.jackson.customserializer;
 
-import com.fasterxml.jackson.core.Version;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.core.Version;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
 import lombok.SneakyThrows;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +28,7 @@ public class CustomSerializerTest {
 		simpleModule.addSerializer(Car.class, new CustomCarSerializer());
 		
 		ObjectMapper mapper = new ObjectMapper();
-		mapper.registerModule(simpleModule);
+		mapper = mapper.rebuild().addModule(simpleModule).build();
 		
 		Car car = new Car("Yellow", "BMW");
 		String str = mapper.writeValueAsString(car);

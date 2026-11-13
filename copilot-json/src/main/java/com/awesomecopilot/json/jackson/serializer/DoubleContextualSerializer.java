@@ -1,13 +1,12 @@
 package com.awesomecopilot.json.jackson.serializer;
 
 import com.awesomecopilot.json.jackson.serializer.annotation.Precision;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.BeanProperty;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.ContextualSerializer;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.SerializationContext;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -19,7 +18,7 @@ import java.math.RoundingMode;
  * ② writeNumber(bd) 替代 doubleValue() 保留补零语义;
  * ③ createContextual 判 property != null 防 NPE.
  */
-public class DoubleContextualSerializer extends JsonSerializer<Double> implements ContextualSerializer {
+public class DoubleContextualSerializer extends ValueSerializer<Double> {
 
 	private int precision = 0;
 
@@ -32,8 +31,8 @@ public class DoubleContextualSerializer extends JsonSerializer<Double> implement
 	}
 
 	@Override
-	public void serialize(Double value, JsonGenerator gen, SerializerProvider serializers)
-			throws IOException, JsonProcessingException {
+	public void serialize(Double value, JsonGenerator gen, SerializationContext serializers)
+			throws JacksonException {
 		if (precision == 0) {
 			gen.writeNumber(value.doubleValue());
 		} else {
@@ -48,8 +47,8 @@ public class DoubleContextualSerializer extends JsonSerializer<Double> implement
 	}
 
 	@Override
-	public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property)
-			throws JsonMappingException {
+	public ValueSerializer<?> createContextual(SerializationContext prov, BeanProperty property)
+			throws DatabindException {
 		// M5-③ 修复: 根值/List 元素/Map value 上下文 Jackson 传 null, 不判空即 NPE
 		// (对照: 同包 HtmlEscapeStringSerializer:62 判了, 口径统一)
 		if (property != null) {

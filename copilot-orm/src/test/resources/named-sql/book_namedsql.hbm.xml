@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-mapping PUBLIC "-//Hibernate/Hibernate Mapping DTD 3.0//EN" "http://www.hibernate.org/dtd/hibernate-mapping-3.0.dtd">
+<!--
+  named-sql 的 XML 注册形态(与生产工程 src/main/resources/named-sql/*.hbm.xml 同格式):
+  <sql-query> 不带 return-class——结果类型由 JpaDao 侧 resultClass + ValueHandlerResultTransformer 决定。
+  本文件由 orm-test PU 的 <mapping-file> 注册, 用于 Hibernate 7.2.1 对 hbm 命名原生 SQL 的兼容性回归。
+-->
+<hibernate-mapping>
+
+	<sql-query name="Book.findByNameViaXml">
+		<![CDATA[
+		select * from book where name = :name
+		]]>
+	</sql-query>
+
+	<sql-query name="Book.findPublishedViaXml">
+		<![CDATA[
+		select * from book where published = true order by price asc
+		]]>
+	</sql-query>
+
+</hibernate-mapping>

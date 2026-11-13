@@ -1,7 +1,7 @@
 package com.awesomecopilot.jackson.listwithtypeinfo;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 
 import java.util.ArrayList;
@@ -29,6 +29,6 @@ public class DirectSerializeListDemo {
 		ObjectMapper mapper = new ObjectMapper();
 		
 		System.out.println(mapper.writeValueAsString(animals));
-		mapper.writerWithType(new TypeReference<List<Animal>>() {}).writeValue(System.out, animals);
+		mapper.writerFor(new TypeReference<List<Animal>>() {}).writeValue(System.out, animals);
 	}
 }

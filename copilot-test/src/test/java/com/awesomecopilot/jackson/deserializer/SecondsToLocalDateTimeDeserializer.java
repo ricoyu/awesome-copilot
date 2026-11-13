@@ -1,9 +1,9 @@
 package com.awesomecopilot.jackson.deserializer;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 import com.awesomecopilot.common.lang.utils.DateUtils;
 
 import java.io.IOException;
@@ -19,10 +19,10 @@ import java.time.LocalDateTime;
  * @author Rico Yu ricoyu520@gmail.com
  * @version 1.0
  */
-public class SecondsToLocalDateTimeDeserializer extends JsonDeserializer<LocalDateTime> {
+public class SecondsToLocalDateTimeDeserializer extends ValueDeserializer<LocalDateTime> {
 	
 	@Override
-	public LocalDateTime deserialize(JsonParser jsonParser, DeserializationContext ctxt) throws IOException, JsonProcessingException {
+	public LocalDateTime deserialize(JsonParser jsonParser, DeserializationContext ctxt) throws JacksonException {
 		long seconds = jsonParser.getLongValue();
 		return DateUtils.secondsToLocalDateTime(seconds);
 	}

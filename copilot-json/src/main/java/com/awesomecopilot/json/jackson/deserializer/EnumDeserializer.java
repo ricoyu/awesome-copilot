@@ -1,21 +1,22 @@
 package com.awesomecopilot.json.jackson.deserializer;
 
 import com.awesomecopilot.common.lang.utils.EnumUtils;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 
 @SuppressWarnings("rawtypes")
-public class EnumDeserializer extends JsonDeserializer<Enum> {
+public class EnumDeserializer extends ValueDeserializer<Enum> {
 
 	private final Class<? extends Enum> enumType;
 	private Set<String> enumProperties = new HashSet<>();
-	private JsonDeserializer<?> deserializer;
+	private ValueDeserializer<?> deserializer;
 
 	public EnumDeserializer(Class<? extends Enum> enumType) {
 		this.enumType = enumType;
@@ -26,7 +27,7 @@ public class EnumDeserializer extends JsonDeserializer<Enum> {
 		this.enumProperties = enumProperties;
 	}
 
-	public EnumDeserializer(Class<? extends Enum> enumType, Set<String> enumProperties, JsonDeserializer<?> deserializer) {
+	public EnumDeserializer(Class<? extends Enum> enumType, Set<String> enumProperties, ValueDeserializer<?> deserializer) {
 		this.enumType = enumType;
 		this.enumProperties = enumProperties;
 		this.deserializer = deserializer;
@@ -42,7 +43,7 @@ public class EnumDeserializer extends JsonDeserializer<Enum> {
 	}
 
 	@Override
-	public Enum deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+	public Enum deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
 		Enum result = toEnum(p, ctxt);
 		if (result != null) {
 			return result;
@@ -56,12 +57,12 @@ public class EnumDeserializer extends JsonDeserializer<Enum> {
 		return (Enum) deserializer.deserialize(p, ctxt);
 	}
 	
-	private Enum toEnum(JsonParser p, DeserializationContext ctxt) throws IOException {
+	private Enum toEnum(JsonParser p, DeserializationContext ctxt) throws JacksonException {
 		Enum result;
-		JsonToken curr = p.getCurrentToken();
+		JsonToken curr = p.currentToken();
 		
 		// Usually should just get string value:
-		if (curr == JsonToken.VALUE_STRING || curr == JsonToken.FIELD_NAME) {
+		if (curr == JsonToken.VALUE_STRING || curr == JsonToken.PROPERTY_NAME) {
 			final String source = p.getText();
 			result = EnumUtils.lookupEnum(enumType, source);
 			if (result != null) {

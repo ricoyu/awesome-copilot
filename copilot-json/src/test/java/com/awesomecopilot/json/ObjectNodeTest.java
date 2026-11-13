@@ -1,7 +1,7 @@
 package com.awesomecopilot.json;
 
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 public class ObjectNodeTest {

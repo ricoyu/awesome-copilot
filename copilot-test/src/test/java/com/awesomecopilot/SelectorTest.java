@@ -6,7 +6,7 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Created by jjenkov on 21-10-2015.

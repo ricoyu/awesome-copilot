@@ -1,10 +1,10 @@
 package com.awesomecopilot.jackson.serializer;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
 
 public class CustomerSerializerTest {
 
@@ -14,7 +14,7 @@ public class CustomerSerializerTest {
 		String serialized = null;
 		try {
 			serialized = new ObjectMapper().writeValueAsString(myItem);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			e.printStackTrace();
 		}
 		System.out.println(serialized);
@@ -39,12 +39,12 @@ public class CustomerSerializerTest {
 		
 		SimpleModule simpleModule = new SimpleModule();
 		simpleModule.addSerializer(Item.class, new ItemSerializer());
-		mapper.registerModule(simpleModule);
+		mapper = mapper.rebuild().addModule(simpleModule).build();
 		
 		try {
 			String serialized = mapper.writeValueAsString(myItem);
 			System.out.println(serialized);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			e.printStackTrace();
 		}
 	}

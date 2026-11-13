@@ -1,6 +1,6 @@
 package com.awesomecopilot.jackson.listwithtypeinfomixin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 
 /**
@@ -23,10 +23,10 @@ public class SerializeZoo {
 		zoo.addAnimal(elephant).add(lion);
 		
 		ObjectMapper mapper = new ObjectMapper();
-		mapper.addMixIn(Animal.class, AnimalMixIn.class);
-		mapper.addMixIn(Lion.class, LionMixIn.class);
-		mapper.addMixIn(Elephant.class, ElephantMixIn.class);
-		mapper.addMixIn(Zoo.class, ZooMixIn.class);
+		mapper = mapper.rebuild().addMixIn(Animal.class, AnimalMixIn.class).build();
+		mapper = mapper.rebuild().addMixIn(Lion.class, LionMixIn.class).build();
+		mapper = mapper.rebuild().addMixIn(Elephant.class, ElephantMixIn.class).build();
+		mapper = mapper.rebuild().addMixIn(Zoo.class, ZooMixIn.class).build();
 		mapper.writeValue(System.out, zoo);
 	}
 }

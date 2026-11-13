@@ -1,12 +1,14 @@
 package com.awesomecopilot.jackson.list;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.core.type.TypeReference;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import lombok.Data;
 import lombok.SneakyThrows;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
@@ -48,20 +50,18 @@ public class JsonToListTest {
 	/**
 	 * UnrecognizedPropertyException
 	 */
-	@SneakyThrows
-	@Test(expected = UnrecognizedPropertyException.class)
+	@Test
 	public void testUnknownPropertiesThenThrowUnrecognizedPropertyException() {
 		String jsonString = "{ \"color\" : \"Black\", \"type\" : \"Fiat\", \"year\" : \"1970\" }";
 		ObjectMapper objectMapper = new ObjectMapper();
-		Car car = objectMapper.readValue(jsonString, Car.class);
+		assertThrows(UnrecognizedPropertyException.class, () -> objectMapper.readValue(jsonString, Car.class));
 	}
 	
 	@SneakyThrows
 	@Test
 	public void testUnknownPropertiesThenOk() {
 		String jsonString = "{ \"color\" : \"Black\", \"type\" : \"Fiat\", \"year\" : \"1970\" }";
-		ObjectMapper objectMapper = new ObjectMapper();
-		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		ObjectMapper objectMapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 		Car car = objectMapper.readValue(jsonString, Car.class);
 		assertThat(car.getColor().equals("Black"));
 	}

@@ -5,7 +5,7 @@ import static java.time.format.DateTimeFormatter.*;
 import java.time.LocalDate;
 import java.util.Locale;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class DateTimeFormatTest {
 

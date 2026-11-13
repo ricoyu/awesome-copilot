@@ -2,9 +2,9 @@ package com.awesomecopilot.redisson;
 
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.Assert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.redisson.Redisson;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
@@ -29,7 +29,7 @@ public class HelloRedisson {
 	
 	private static RedissonClient redisson;
 	
-	@BeforeClass
+	@BeforeAll
 	public static void SingleInit() {
 		Config config = new Config();
 		config.setLockWatchdogTimeout(1000);
@@ -65,7 +65,7 @@ public class HelloRedisson {
 	 */
 	@Test
 	public void testRedissonClusterConnect() {
-		Assert.assertTrue(redisson != null);
+		Assertions.assertTrue(redisson != null);
 	}
 	
 	/**

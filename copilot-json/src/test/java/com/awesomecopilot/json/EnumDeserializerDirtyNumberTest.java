@@ -4,8 +4,8 @@ import com.awesomecopilot.common.lang.enums.Gender;
 import com.awesomecopilot.json.exception.JacksonException;
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import com.awesomecopilot.json.jackson.deserializer.EnumDeserializer;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -115,11 +115,11 @@ public class EnumDeserializerDirtyNumberTest {
 	 * 修复前 NPE，修复后返回 null 交回 Jackson 处置
 	 */
 	@Test
-	public void missingFallbackDeserializerReturnsNullInsteadOfNpe() throws IOException {
+	public void missingFallbackDeserializerReturnsNullInsteadOfNpe() throws JacksonException {
 		EnumDeserializer deserializer = new EnumDeserializer(Gender.class);
 
 		JsonParser p = mock(JsonParser.class);
-		when(p.getCurrentToken()).thenReturn(JsonToken.VALUE_STRING);
+		when(p.currentToken()).thenReturn(JsonToken.VALUE_STRING);
 		when(p.getText()).thenReturn("NOT_A_GENDER");
 
 		Enum result = deserializer.deserialize(p, null);

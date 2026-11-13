@@ -5,7 +5,7 @@ import static java.time.format.DateTimeFormatter.ofPattern;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * https://www.mkyong.com/java8/java-8-how-to-convert-string-to-localdate/

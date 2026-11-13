@@ -1,6 +1,7 @@
 package com.awesomecopilot.optional;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -8,7 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class OptionalTest {
 
@@ -60,10 +61,12 @@ public class OptionalTest {
 	 * It returns the value if is present, or throws the specified exception
 	 * otherwise.
 	 */
-	@Test(expected = IllegalArgumentException.class)
+	@Test
 	public void elseOrThrowWhenNameNotPresentThenIllegalArgEx() {
-		Optional<String> petName = Optional.empty();
-		petName.orElseThrow(IllegalArgumentException::new);
+		assertThrows(IllegalArgumentException.class, () -> {
+			Optional<String> petName = Optional.empty();
+			petName.orElseThrow(IllegalArgumentException::new);
+		});
 	}
 
 	/**
@@ -85,18 +88,22 @@ public class OptionalTest {
 	/**
 	 * tests for the null and the empty name
 	 */
-	@Test(expected = IllegalArgumentException.class)
+	@Test
 	public void filterWhenNameNotPresentThenIllegalArgEx() {
-		Optional<String> petNameOpt = Optional.empty();
-		petNameOpt.filter(name -> !name.trim().isEmpty())
-				.orElseThrow(IllegalArgumentException::new);
+		assertThrows(IllegalArgumentException.class, () -> {
+			Optional<String> petNameOpt = Optional.empty();
+			petNameOpt.filter(name -> !name.trim().isEmpty())
+			.orElseThrow(IllegalArgumentException::new);
+		});
 	}
 
-	@Test(expected = IllegalArgumentException.class)
+	@Test
 	public void filterWhenNameEmptyThenIllegalArgEx() {
-		Optional<String> petNameOpt = Optional.of(" ");
-		petNameOpt.filter(name -> !name.trim().isEmpty())
-				.orElseThrow(IllegalArgumentException::new);
+		assertThrows(IllegalArgumentException.class, () -> {
+			Optional<String> petNameOpt = Optional.of(" ");
+			petNameOpt.filter(name -> !name.trim().isEmpty())
+			.orElseThrow(IllegalArgumentException::new);
+		});
 	}
 
 	/*

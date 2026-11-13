@@ -1,7 +1,8 @@
 package com.awesomecopilot.json.jsonpath.mapper;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.TypeRef;
 import com.jayway.jsonpath.spi.mapper.MappingException;
@@ -23,7 +24,7 @@ public class JacksonMappingProvider implements CopilotMappingProvider {
 	private final ObjectMapper objectMapper;
 
 	public JacksonMappingProvider() {
-		this(new ObjectMapper());
+		this(JsonMapper.builder().build());
 	}
 
 	public JacksonMappingProvider(ObjectMapper objectMapper) {

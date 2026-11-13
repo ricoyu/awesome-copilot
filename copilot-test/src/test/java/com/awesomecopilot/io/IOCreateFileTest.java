@@ -3,9 +3,9 @@ package com.awesomecopilot.io;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -13,7 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * <p>
@@ -30,8 +30,8 @@ public class IOCreateFileTest {
 	
 	private final String FILE_NAME = "src/test/resources/fileToCreate.txt";
 	
-	@After
-	@Before
+	@AfterEach
+	@BeforeEach
 	public void testCleanUpFiles() {
 		File targetFil = new File(FILE_NAME);
 		targetFil.delete();

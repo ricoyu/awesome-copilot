@@ -1,6 +1,6 @@
 package com.awesomecopilot.fastdfs;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * <p>

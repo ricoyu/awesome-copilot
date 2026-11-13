@@ -1,8 +1,8 @@
 package com.awesomecopilot.jdbc;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -25,7 +25,7 @@ public class JdbcTest {
 	
 	private static Connection connection;
 	
-	@BeforeClass
+	@BeforeAll
 	public static void initConnection() throws ClassNotFoundException, SQLException {
 		//This will load the MySQL driver, each DB has its own driver
 		Class.forName("com.mysql.jdbc.Driver");
@@ -36,7 +36,7 @@ public class JdbcTest {
 		//connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/tuling?useSSL=false&&characterEncoding=UTF-8", "rico", "123456");
 	}
 	
-	@AfterClass
+	@AfterAll
 	public static void closeConnection() throws SQLException {
 		if (connection != null) {
 			connection.close();

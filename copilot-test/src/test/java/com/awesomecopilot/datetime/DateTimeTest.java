@@ -1,7 +1,7 @@
 package com.awesomecopilot.datetime;
 
 import com.awesomecopilot.common.lang.utils.DateUtils;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.text.MessageFormat;
 import java.time.Clock;
@@ -35,7 +35,7 @@ import static java.time.format.FormatStyle.FULL;
 import static java.time.format.FormatStyle.LONG;
 import static java.time.format.FormatStyle.MEDIUM;
 import static java.time.format.FormatStyle.SHORT;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Issues with the Existing Date/Time APIs

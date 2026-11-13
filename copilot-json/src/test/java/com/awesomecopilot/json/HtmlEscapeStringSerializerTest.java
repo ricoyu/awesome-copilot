@@ -3,8 +3,8 @@ package com.awesomecopilot.json;
 import com.awesomecopilot.common.lang.utils.StringUtils;
 import com.awesomecopilot.json.jackson.annotation.UnescapeHtml;
 import com.awesomecopilot.json.jackson.serializer.HtmlEscapeStringSerializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
 import lombok.Data;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +31,7 @@ public class HtmlEscapeStringSerializerTest {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(String.class, new HtmlEscapeStringSerializer());
-		mapper.registerModule(module);
+		mapper = mapper.rebuild().addModule(module).build();
 		return mapper;
 	}
 

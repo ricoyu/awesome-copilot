@@ -8,7 +8,7 @@ import org.apache.curator.framework.state.ConnectionState;
 import org.apache.curator.retry.ExponentialBackoffRetry;
 import org.apache.curator.retry.RetryNTimes;
 import org.apache.curator.utils.EnsurePath;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * curator和zkclient都是zookeeper的开源客户端工具，比zookeeper提供的原生客户端更简洁。

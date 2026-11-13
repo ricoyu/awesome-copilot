@@ -1,7 +1,7 @@
 package com.awesomecopilot.java8;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.Comparator;
 import java.util.List;
@@ -25,7 +25,7 @@ public class ComparatorTest {
 
 	private static List<Person> persons = null;
 
-	@BeforeClass
+	@BeforeAll
 	public static void preparePerson() {
 		persons = asList(new Person("xuehua", "yu"),
 				new Person("yuhai", "lu"),

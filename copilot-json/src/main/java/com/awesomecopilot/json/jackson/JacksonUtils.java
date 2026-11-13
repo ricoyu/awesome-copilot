@@ -2,18 +2,17 @@ package com.awesomecopilot.json.jackson;
 
 import com.awesomecopilot.json.ObjectMapperDecorator;
 import com.awesomecopilot.json.exception.JacksonException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.type.CollectionType;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.type.CollectionType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
 import java.io.Writer;
 import java.util.List;
 import java.util.Map;
@@ -46,8 +45,9 @@ public final class JacksonUtils {
 	 * 这里用默认配置的裸 mapper, 不允许单引号/注释/尾随垃圾, 只做纯 RFC 8259 校验.
 	 * FAIL_ON_TRAILING_TOKENS 确保 {"a":1}garbage 这类尾随垃圾也判 false.
 	 */
-	private static final ObjectMapper strictMapper = new ObjectMapper()
-			.configure(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, true);
+	private static final ObjectMapper strictMapper = JsonMapper.builder()
+			.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+			.build();
 	
 	/**
 	 * 美化输出用的 ObjectWriter. ObjectWriter 是不可变的线程安全对象, 复用避免每次 writeValue 都新建;
@@ -57,8 +57,7 @@ public final class JacksonUtils {
 	
 	static {
 		ObjectMapperDecorator decorator = new ObjectMapperDecorator();
-		objectMapper = ObjectMapperFactory.createOrFromBeanFactory();
-		decorator.decorate(objectMapper);
+		objectMapper = decorator.decorate(ObjectMapperFactory.createOrFromBeanFactory());
 	}
 	
 	private static ObjectWriter prettyWriter() {
@@ -101,7 +100,7 @@ public final class JacksonUtils {
 		
 		try {
 			return objectMapper.readValue(json, clazz);
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("将JSON串[{}]转成{}失败", jsonSummary(json), clazz.getName(), e);
 			throw new JacksonException(e);
 		}
@@ -115,7 +114,7 @@ public final class JacksonUtils {
 		}
 		try {
 			return objectMapper.readValue(src, clazz);
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("将JSON字节数组转成{}失败", clazz.getName(), e);
 			throw new JacksonException(e);
 		}
@@ -151,7 +150,7 @@ public final class JacksonUtils {
 		try {
 			return objectMapper.readValue(json, new TypeReference<Map<String, T>>() {
 			});
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("将JSON串[{}]转成Map失败", jsonSummary(json), e);
 			throw new JacksonException(e);
 		}
@@ -186,7 +185,7 @@ public final class JacksonUtils {
 		try {
 			return objectMapper.readValue(json, new TypeReference<Map<K, V>>() {
 			});
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("将JSON串[{}]转成Map失败", jsonSummary(json), e);
 			throw new JacksonException(e);
 		}
@@ -200,7 +199,7 @@ public final class JacksonUtils {
 				.constructCollectionType(List.class, clazz);
 		try {
 			return objectMapper.readValue(jsonArray, javaType);
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("Parse json array [{}] to List of type {} failed", jsonSummary(jsonArray), clazz, e);
 			throw new JacksonException(e);
 		}
@@ -228,7 +227,7 @@ public final class JacksonUtils {
 		}
 		try {
 			return objectMapper.writeValueAsString(object);
-		} catch (JsonProcessingException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("对象{}序列化成JSON失败", object.getClass().getName(), e);
 			throw new JacksonException(e);
 		}
@@ -253,7 +252,7 @@ public final class JacksonUtils {
 		}
 		try {
 			return objectMapper.writeValueAsBytes(object);
-		} catch (JsonProcessingException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("对象{}序列化成字节数组失败", object.getClass().getName(), e);
 			throw new JacksonException(e);
 		}
@@ -277,7 +276,7 @@ public final class JacksonUtils {
 				return prettyWriter().writeValueAsString(node);
 			}
 			return prettyWriter().writeValueAsString(object);
-		} catch (JsonProcessingException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("美化输出JSON失败", e);
 			throw new JacksonException(e);
 		}
@@ -286,7 +285,7 @@ public final class JacksonUtils {
 	public static void writeValue(Writer writer, Object value) {
 		try {
 			objectMapper.writeValue(writer, value);
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("流式写出JSON失败", e);
 			throw new JacksonException(e);
 		}
@@ -326,7 +325,7 @@ public final class JacksonUtils {
 				throw new JacksonException("传入JSON顶层不是对象，无法转为ObjectNode: " + jsonSummary(jsonStr));
 			}
 			return (ObjectNode) jsonNode;
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("将JSON串[{}]转成ObjectNode失败", jsonSummary(jsonStr), e);
 			throw new JacksonException(e);
 		}
@@ -353,7 +352,7 @@ public final class JacksonUtils {
 				throw new JacksonException("传入JSON顶层不是对象，无法转为ObjectNode: " + jsonSummary(json));
 			}
 			return node;
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("将JSON串[{}]转成ObjectNode失败", jsonSummary(json), e);
 			throw new JacksonException(e);
 		}
@@ -367,7 +366,7 @@ public final class JacksonUtils {
 	public static JsonNode readTree(String json) {
 		try {
 			return objectMapper.readTree(json);
-		} catch (IOException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			log.error("JSON解析成树失败, json=[{}]", jsonSummary(json), e);
 			throw new JacksonException(e);
 		}
@@ -389,7 +388,7 @@ public final class JacksonUtils {
         try {
 			strictMapper.readTree(json);
 			return true;
-        } catch (JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
 			// 调用方要的就是布尔结果, 非法JSON是业务常态(校验失败), 打整串堆栈是纯噪音;
 			// 排查需要时开DEBUG看摘要.
 			if (log.isDebugEnabled()) {
@@ -406,15 +405,27 @@ public final class JacksonUtils {
 	/**
 	 * 运行时动态添加 MixIn。
 	 * <p>
-	 * 注意：该方法直接修改共享的 {@code objectMapper}，且 {@link ObjectMapper#addMixIn(Class, Class)}
-	 * 内部通过复制 AnnotationIntrospector 实现，<b>不保证并发安全</b>。请勿在高并发场景下频繁调用，
+	 * 注意：Jackson 3 的 mapper 不可变，该方法用 rebuild() 生成带 MixIn 的新 mapper 并替换共享引用；
+	 * 每次调用都会重建整个 mapper（代价高），<b>不保证并发期间的读取一致性</b>。请勿在高并发场景下频繁调用，
 	 * 建议在应用启动阶段一次性完成所有 MixIn 注册。
 	 *
 	 * @param target      目标类型
 	 * @param mixinSource MixIn 源类型
 	 */
 	public static void addMixIn(Class target, Class mixinSource) {
-		objectMapper.addMixIn(target, mixinSource);
+		objectMapper = objectMapper.rebuild().addMixIn(target, mixinSource).build();
+	}
+
+	/**
+	 * 向全局共享 mapper 注册 Jackson 模块(rebuild 替换共享引用, 与 addMixIn 同模式)。
+	 * Jackson 3 的 mapper 不可变, mapper.registerModule(...) 的返回值若不收集, 模块不会生效;
+	 * 需要全局注入模块的调用方(如 copilot-search-8.x 的 docId introspector)一律走本入口。
+	 * 同 addMixIn: 每次调用重建整个 mapper, 代价高, 适合启动阶段一次性完成, 不保证并发读取一致性。
+	 *
+	 * @param module 要注册的 JacksonModule(如 SimpleModule)
+	 */
+	public static void addModule(tools.jackson.databind.JacksonModule module) {
+		objectMapper = objectMapper.rebuild().addModule(module).build();
 	}
 
 	/**
@@ -432,7 +443,7 @@ public final class JacksonUtils {
 	public static String formatJsonString(String jsonStr) {
 		try {
 			return objectMapper.writeValueAsString(jsonStr);
-		} catch (JsonProcessingException e) {
+		} catch (tools.jackson.core.JacksonException e) {
 			// String 序列化实测不会失败, 这个分支只是接口契约要求, 真进了就抛出不吞
 			log.error("转义JSON字符串失败, json=[{}]", jsonSummary(jsonStr), e);
 			throw new JacksonException(e);
