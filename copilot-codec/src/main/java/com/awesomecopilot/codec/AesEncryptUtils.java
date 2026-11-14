@@ -12,14 +12,11 @@ import javax.crypto.NoSuchPaddingException;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Arrays;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * AES 加密解密
@@ -110,7 +107,7 @@ public class AesEncryptUtils {
 			
 			Cipher cipher = GCM_CIPHER.get();
 			cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(keyBytes, "AES"), new GCMParameterSpec(GCM_TAG_LENGTH_IN_BITS, iv));
-			byte[] encrypted = cipher.doFinal(data.getBytes(UTF_8));
+			byte[] encrypted = cipher.doFinal(data.getBytes());
 			
 			// IV 随密文一起输出, 解密端无需另辟通道传递
 			byte[] payload = new byte[iv.length + encrypted.length];
@@ -174,7 +171,7 @@ public class AesEncryptUtils {
 		byte[] keyBytes = legacyKeyBytes(key);
 		try {
 			Cipher cipher = Cipher.getInstance(LEGACY_TRANSFORMATION);
-			byte[] dataBytes = data.getBytes(UTF_8);
+			byte[] dataBytes = data.getBytes();
 			int blockSize = cipher.getBlockSize();
 			
 			int plaintextLength = dataBytes.length;
@@ -228,7 +225,7 @@ public class AesEncryptUtils {
 			cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyBytes, "AES"), new GCMParameterSpec(GCM_TAG_LENGTH_IN_BITS, iv));
 			// doFinal 内部校验认证标签, 密文被篡改时抛 AEADBadTagException
 			byte[] original = cipher.doFinal(cipherBytes);
-			return new String(original, UTF_8);
+			return new String(original);
 		} finally {
 			Arrays.fill(keyBytes, (byte) 0);
 			Arrays.fill(iv, (byte) 0);
@@ -250,7 +247,7 @@ public class AesEncryptUtils {
 			cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyBytes, "AES"), new IvParameterSpec(keyBytes));
 			
 			byte[] original = cipher.doFinal(encrypted);
-			return stripZeroPadding(new String(original, UTF_8));
+			return stripZeroPadding(new String(original));
 		} finally {
 			Arrays.fill(keyBytes, (byte) 0);
 		}
@@ -265,7 +262,7 @@ public class AesEncryptUtils {
 	 */
 	private static byte[] deriveKey(String key) {
 		Assert.notNull(key, "密钥不能为null");
-		byte[] raw = key.getBytes(StandardCharsets.UTF_8);
+		byte[] raw = key.getBytes();
 		if (raw.length == 0) {
 			throw new IllegalArgumentException("密钥不能为空字符串");
 		}
@@ -284,7 +281,7 @@ public class AesEncryptUtils {
 	 */
 	private static byte[] legacyKeyBytes(String key) {
 		Assert.notNull(key, "密钥不能为null");
-		byte[] raw = key.getBytes(StandardCharsets.UTF_8);
+		byte[] raw = key.getBytes();
 		if (raw.length != BLOCK_SIZE) {
 			Arrays.fill(raw, (byte) 0);
 			throw new IllegalArgumentException("旧格式(AES/CBC)密钥的UTF-8字节长度必须为" + BLOCK_SIZE + ", 当前: " + key.length() + "个字符, 请改用encrypt()/decrypt()");

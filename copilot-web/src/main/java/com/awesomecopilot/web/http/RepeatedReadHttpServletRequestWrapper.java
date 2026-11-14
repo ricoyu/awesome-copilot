@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 
 import static com.awesomecopilot.networking.constants.ContentTypes.MULTIPART_FORM_DATA;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 /**
@@ -64,7 +63,7 @@ public class RepeatedReadHttpServletRequestWrapper extends HttpServletRequestWra
 	
 	@Override
 	public BufferedReader getReader() throws IOException {
-		return new BufferedReader(new InputStreamReader(getInputStream(), UTF_8));
+		return new BufferedReader(new InputStreamReader(getInputStream()));
 	}
 	
 	@Override

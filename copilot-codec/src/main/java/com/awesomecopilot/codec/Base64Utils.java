@@ -6,8 +6,6 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.charset.Charset;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 /**
  * Base64 加密/解密
  * <p>
@@ -28,7 +26,7 @@ public final class Base64Utils {
 		if (source == null) {
 			return null;
 		}
-		return Base64.encodeBase64String(source.getBytes(UTF_8));
+		return Base64.encodeBase64String(source.getBytes());
 	}
 	
 	public static String encode(byte[] bytes) {
@@ -63,7 +61,7 @@ public final class Base64Utils {
 			return null;
 		}
 		byte[] bytes = Base64.decodeBase64(encoded);
-		return new String(bytes, UTF_8);
+		return new String(bytes);
 	}
 	
 	/**
@@ -109,7 +107,7 @@ public final class Base64Utils {
 		}
 		return java.util.Base64.getUrlEncoder()
 				.withoutPadding()
-				.encodeToString(source.getBytes(UTF_8));
+				.encodeToString(source.getBytes());
 	}
 	
 	public static String urlDecode(String encoded) {
@@ -117,8 +115,8 @@ public final class Base64Utils {
 			return null;
 		}
 		byte[] bytes = java.util.Base64.getUrlDecoder()
-				.decode(encoded.getBytes(UTF_8));
-		return new String(bytes, UTF_8);
+				.decode(encoded.getBytes());
+		return new String(bytes);
 	}
 	
 }

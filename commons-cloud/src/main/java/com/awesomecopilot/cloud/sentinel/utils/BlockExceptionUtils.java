@@ -3,8 +3,6 @@ package com.awesomecopilot.cloud.sentinel.utils;
 
 import com.awesomecopilot.common.lang.utils.ReflectionUtils;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 /**
  * <p>
  * Copyright: (C), 2022-08-25 20:59
@@ -20,7 +18,7 @@ public final class BlockExceptionUtils {
 		Object responseBody = ReflectionUtils.getFieldValue("responseBody", e);
 		if (responseBody != null) {
 			byte[] data = (byte[])responseBody;
-			return new String(data, UTF_8);
+			return new String(data);
 		}
 		return null;
 	}

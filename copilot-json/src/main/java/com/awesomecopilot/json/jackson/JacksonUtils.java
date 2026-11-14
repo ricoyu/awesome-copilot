@@ -17,7 +17,6 @@ import java.io.Writer;
 import java.util.List;
 import java.util.Map;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.emptyList;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
@@ -237,18 +236,18 @@ public final class JacksonUtils {
 	 * 将对象序列化成 JSON 字节数组。
 	 * <p>
 	 * <b>String 入参原样透传</b>（M2 显式声明，与 {@link #toJson(Object)} 一致）：
-	 * {@code toBytes("abc")} 返回 {@code "abc".getBytes(UTF_8)}，不做 JSON 转义。
+	 * {@code toBytes("abc")} 返回 {@code "abc".getBytes()}，不做 JSON 转义。
 	 * 需要安全嵌入 JSON 值位请用 {@link #formatJsonString(String)}。
 	 *
 	 * @param object
-	 * @return JSON 字节数组；null 入参返回 null；String 入参按 UTF-8 原样转字节
+	 * @return JSON 字节数组；null 入参返回 null；String 入参按默认 UTF-8 转字节
 	 */
 	public static byte[] toBytes(Object object) {
 		if (object == null) {
 			return null;
 		}
 		if (object instanceof String) {
-			return ((String) object).getBytes(UTF_8);
+			return ((String) object).getBytes();
 		}
 		try {
 			return objectMapper.writeValueAsBytes(object);

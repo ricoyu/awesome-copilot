@@ -116,7 +116,6 @@ public abstract class AbstractRequestBuilder {
 
 	private static final Logger log = LoggerFactory.getLogger(AbstractRequestBuilder.class);
 
-	public static final String DEFAULT_CHARSET = "UTF-8";
 
 	/** 默认连接池: 校验HTTPS证书链与主机名(绝大多数场景用这个)——评审报告 P2-1 */
 	protected static PoolingHttpClientConnectionManager secureConnectionManager;
@@ -559,8 +558,8 @@ public abstract class AbstractRequestBuilder {
 		}
 
 		String credentialsString = username + ":" + password;
-		byte[] encodedBytes = Base64.getEncoder().encode(credentialsString.getBytes(UTF8));
-		String encodedCredentials = new String(encodedBytes, UTF8);
+		byte[] encodedBytes = Base64.getEncoder().encode(credentialsString.getBytes());
+		String encodedCredentials = new String(encodedBytes);
 		headers.put(HttpHeaders.AUTHORIZATION, "Basic " + encodedCredentials);
 
 		return this;

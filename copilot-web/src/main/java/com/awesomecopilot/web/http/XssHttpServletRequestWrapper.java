@@ -13,7 +13,6 @@ import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -127,9 +126,9 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
 				body = originalBytes;
 			} else {
 				// 转换为字符串并清理 XSS
-				String originalStr = new String(originalBytes, StandardCharsets.UTF_8);
+				String originalStr = new String(originalBytes);
 				String cleanStr = XssCleanUtils.clean(originalStr);
-				body = cleanStr.getBytes(StandardCharsets.UTF_8);
+				body = cleanStr.getBytes();
 			}
 		}
 
@@ -165,7 +164,7 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
 	@Override
 	public BufferedReader getReader() throws IOException {
 		return new BufferedReader(
-				new InputStreamReader(getInputStream(), StandardCharsets.UTF_8)
+				new InputStreamReader(getInputStream())
 		);
 	}
 }

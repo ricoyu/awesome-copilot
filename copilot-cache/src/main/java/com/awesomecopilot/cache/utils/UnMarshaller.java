@@ -7,8 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 /**
  * <p>
  * Copyright: Copyright (c) 2019/10/17 15:26
@@ -27,7 +25,7 @@ public class UnMarshaller {
 			return null;
 		}
 		if (clazz.equals(String.class)) {
-			return (T) new String(data, UTF_8);
+			return (T) new String(data);
 		}
 		T result = PrimitiveUtils.toPrimitive(data, clazz);
 		if (result != null) {
@@ -48,14 +46,14 @@ public class UnMarshaller {
 		if (data == null || data.length == 0) {
 			return null;
 		}
-		return new String(data, UTF_8);
+		return new String(data);
 	}
 
 	public static Long toLong(byte[] data) {
 		if (data == null || data.length == 0) {
 			return null;
 		}
-		return Long.parseLong(new String(data, UTF_8));
+		return Long.parseLong(new String(data));
 	}
 
 	public static int toSeconds(int time, TimeUnit timeUnit) {

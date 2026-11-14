@@ -14,8 +14,6 @@ import javax.crypto.spec.SecretKeySpec;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 /**
  * DES 加密解密
  * DES 是一种对称加密算法
@@ -50,7 +48,7 @@ public class DesEncryptUtils {
 	 * @return
 	 */
 	public static String encrypt(String data, String key) {
-		byte[] dataBytes = data.getBytes(UTF_8);
+		byte[] dataBytes = data.getBytes();
 		
 		try {
 			SecretKeySpec keyspec = getDESSecretKey(key);
@@ -80,7 +78,7 @@ public class DesEncryptUtils {
 			cipher.init(Cipher.DECRYPT_MODE, keyspec);
 			
 			byte[] original = cipher.doFinal(encrypted);
-			String originalString = new String(original, UTF_8);
+			String originalString = new String(original);
 			return originalString.trim();
 		} catch (Exception e) {
 			throw new DESDecryptionException(e);
@@ -104,7 +102,7 @@ public class DesEncryptUtils {
 	 */
 	public static SecretKeySpec getDESSecretKey(String key) {
 		byte[] result = new byte[8];
-		byte[] keys = key.getBytes(UTF_8);
+		byte[] keys = key.getBytes();
 		for(int i = 0; i < 8; i++){
 			if(i < keys.length){
 				result[i] = keys[i];

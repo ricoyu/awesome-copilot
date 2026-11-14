@@ -44,7 +44,6 @@ import java.util.Objects;
  */
 public class Rsa {
 	
-	public static final String CHARSET = "UTF-8";
 
 	/**
 	 * 异常消息脱敏: 绝不在异常/日志中拼入原始数据(可能是加密前的明文, 如密码、token),
@@ -199,7 +198,7 @@ public class Rsa {
 		try {
 			Cipher cipher = Cipher.getInstance(ALGORITHM_RSA);
 			cipher.init(Cipher.ENCRYPT_MODE, publicKey);
-			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes(CHARSET)));
+			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes()));
 		} catch (Exception e) {
 			throw new RuntimeException("加密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}
@@ -219,7 +218,7 @@ public class Rsa {
 			// 对数据加密
 			Cipher cipher = Cipher.getInstance(keyFactory.getAlgorithm());
 			cipher.init(Cipher.ENCRYPT_MODE, key);
-			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes(CHARSET)));
+			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes()));
 		} catch (Exception e) {
 			throw new RuntimeException("加密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}
@@ -229,7 +228,7 @@ public class Rsa {
 		try {
 			Cipher cipher = Cipher.getInstance(ALGORITHM_RSA);
 			cipher.init(Cipher.ENCRYPT_MODE, privateKey);
-			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes(CHARSET)));
+			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes()));
 		} catch (Exception e) {
 			throw new RuntimeException("加密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}
@@ -251,7 +250,7 @@ public class Rsa {
 			PrivateKey privateKey = keyFactory.generatePrivate(pkcs8KeySpec);
 			Cipher cipher = Cipher.getInstance(keyFactory.getAlgorithm());
 			cipher.init(Cipher.ENCRYPT_MODE, privateKey);
-			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes(CHARSET)));
+			return base64Encode(rsaSplitCodec(cipher, Cipher.ENCRYPT_MODE, data.getBytes()));
 		} catch (Exception e) {
 			throw new RuntimeException("加密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}
@@ -269,7 +268,7 @@ public class Rsa {
 			//sign
 			Signature signature = Signature.getInstance(ALGORITHM_RSA_SIGN);
 			signature.initSign(privateKey);
-			signature.update(data.getBytes(CHARSET));
+			signature.update(data.getBytes());
 			return Base64.encodeBase64String(signature.sign());
 		} catch (Exception e) {
 			throw new RuntimeException("签名字符串[" + sanitize(data) + "]时遇到异常", e);
@@ -292,7 +291,7 @@ public class Rsa {
 			PrivateKey key = keyFactory.generatePrivate(pkcs8KeySpec);
 			Signature signature = Signature.getInstance(ALGORITHM_RSA_SIGN);
 			signature.initSign(key);
-			signature.update(data.getBytes(CHARSET));
+			signature.update(data.getBytes());
 			return base64Encode(signature.sign());
 		} catch (Exception e) {
 			throw new RuntimeException("签名字符串[" + sanitize(data) + "]时遇到异常", e);
@@ -310,7 +309,7 @@ public class Rsa {
 		try {
 			Signature signature = Signature.getInstance(ALGORITHM_RSA_SIGN);
 			signature.initVerify(publicKey);
-			signature.update(data.getBytes(CHARSET));
+			signature.update(data.getBytes());
 			return signature.verify(Base64.decodeBase64(sign));
 		} catch (Exception e) {
 			throw new RuntimeException("验签字符串[" + sanitize(data) + "]时遇到异常", e);
@@ -333,7 +332,7 @@ public class Rsa {
 			PublicKey key = keyFactory.generatePublic(x509KeySpec);
 			Signature signature = Signature.getInstance(ALGORITHM_RSA_SIGN);
 			signature.initVerify(key);
-			signature.update(data.getBytes(CHARSET));
+			signature.update(data.getBytes());
 			return signature.verify(base64Decode(sign));
 		} catch (Exception e) {
 			throw new RuntimeException("验签字符串[" + sanitize(data) + "]时遇到异常", e);
@@ -344,7 +343,7 @@ public class Rsa {
 		try {
 			Cipher cipher = Cipher.getInstance(ALGORITHM_RSA);
 			cipher.init(Cipher.DECRYPT_MODE, publicKey);
-			return new String(rsaSplitCodec(cipher,Cipher.DECRYPT_MODE, base64Decode(data)), CHARSET);
+			return new String(rsaSplitCodec(cipher,Cipher.DECRYPT_MODE, base64Decode(data)));
 		} catch (Exception e) {
 			throw new RuntimeException("解密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}
@@ -365,7 +364,7 @@ public class Rsa {
 			PublicKey key = keyFactory.generatePublic(x509KeySpec);
 			Cipher cipher = Cipher.getInstance(keyFactory.getAlgorithm());
 			cipher.init(Cipher.DECRYPT_MODE, key);
-			return new String(rsaSplitCodec(cipher, Cipher.DECRYPT_MODE, base64Decode(data)), CHARSET);
+			return new String(rsaSplitCodec(cipher, Cipher.DECRYPT_MODE, base64Decode(data)));
 		} catch (Exception e) {
 			throw new RuntimeException("解密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}
@@ -375,7 +374,7 @@ public class Rsa {
 		try {
 			Cipher cipher = Cipher.getInstance(ALGORITHM_RSA);
 			cipher.init(Cipher.DECRYPT_MODE, privateKey);
-			return new String( rsaSplitCodec(cipher, Cipher.DECRYPT_MODE, base64Decode(data)), CHARSET);
+			return new String( rsaSplitCodec(cipher, Cipher.DECRYPT_MODE, base64Decode(data)));
 		} catch (Exception e) {
 			throw new PrivateDecryptException("解密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}
@@ -390,7 +389,7 @@ public class Rsa {
 			// 对数据解密
 			Cipher cipher = Cipher.getInstance(keyFactory.getAlgorithm());
 			cipher.init(Cipher.DECRYPT_MODE, key);
-			return new String(rsaSplitCodec(cipher, Cipher.DECRYPT_MODE, base64Decode(data)), CHARSET);
+			return new String(rsaSplitCodec(cipher, Cipher.DECRYPT_MODE, base64Decode(data)));
 		} catch (Exception e) {
 			throw new PrivateDecryptException("解密字符串[" + sanitize(data) + "]时遇到异常", e);
 		}

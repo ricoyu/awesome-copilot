@@ -58,7 +58,6 @@ import java.util.stream.Stream;
 import static com.awesomecopilot.common.lang.utils.Assert.notNull;
 import static com.google.common.base.MoreObjects.firstNonNull;
 import static java.lang.Thread.currentThread;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.nio.file.StandardOpenOption.*;
@@ -147,7 +146,7 @@ public class IOUtils {
 	public static String readFileAsString(InputStream in) {
 		StringBuilder result = new StringBuilder();
 		boolean firstLine = true;
-		try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, UTF_8))) {
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(in))) {
 			String line;
 			while ((line = reader.readLine()) != null) {
 				if (!firstLine) {
@@ -181,7 +180,7 @@ public class IOUtils {
 		//改 BufferedReader: IOException 真实上抛, 包成 IORuntimeException。
 		StringBuilder result = new StringBuilder();
 		boolean firstLine = true;
-		try (BufferedReader reader = Files.newBufferedReader(file.toPath(), UTF_8)) {
+		try (BufferedReader reader = Files.newBufferedReader(file.toPath())) {
 			String line;
 			while ((line = reader.readLine()) != null) {
 				if (!firstLine) {
@@ -214,7 +213,7 @@ public class IOUtils {
 		//同 readFileAsString(String): Scanner 捕获 IOException 不上抛, 半截内容照常返回, 改 BufferedReader
 		boolean firstLine = true;
 		StringBuilder result = new StringBuilder();
-		try (BufferedReader reader = Files.newBufferedReader(file.toPath(), UTF_8)) {
+		try (BufferedReader reader = Files.newBufferedReader(file.toPath())) {
 			String line;
 			while ((line = reader.readLine()) != null) {
 				if (!firstLine) {
@@ -328,9 +327,9 @@ public class IOUtils {
 			throw new RuntimeException(e);
 		}
 		
-		return new String(bytes, UTF_8);
+		return new String(bytes);
 	}
-	
+
 	/**
 	 * 将文件读到byte[]中
 	 *
@@ -619,10 +618,9 @@ public class IOUtils {
 	
 	public static List<String> readLines(String filePath) {
 		//弃用 Scanner——它捕获底层 IOException 不上抛, 读失败只 log.warn 后返回半截/空列表, 改 BufferedReader。
-		//文件不存在或读取中途失败抛 IORuntimeException; 字符集固定 UTF_8(修复前用平台默认字符集,
-		//与兄弟方法 readFileAsString 的 P2-13 修复相反, GBK 环境读 UTF-8 文件乱码)。
+		//文件不存在或读取中途失败抛 IORuntimeException; JDK 18+ 默认 UTF-8。
 		List<String> lines = new ArrayList<String>();
-		try (BufferedReader reader = Files.newBufferedReader(new File(filePath).toPath(), UTF_8)) {
+		try (BufferedReader reader = Files.newBufferedReader(new File(filePath).toPath())) {
 			String line;
 			while ((line = reader.readLine()) != null) {
 				lines.add(line);
@@ -636,9 +634,9 @@ public class IOUtils {
 	public static List<String> readLines(InputStream in) {
 		//同 readLines(String): Scanner 捕获 IOException 不上抛, 读失败返回半截列表。
 		//try-with-resources 关 reader 会连带关闭调用方的流, 与修复前(关 BufferedInputStream
-		//传染底层流)行为一致。字符集固定 UTF_8。
+		//传染底层流)行为一致。JDK 18+ 默认 UTF-8。
 		List<String> lines = new ArrayList<String>();
-		try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, UTF_8))) {
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(in))) {
 			String line;
 			while ((line = reader.readLine()) != null) {
 				lines.add(line);
@@ -698,11 +696,10 @@ public class IOUtils {
 	public static String readAsString(InputStream in, boolean autoClose) {
 		List<String> lines = new ArrayList<String>();
 		//弃用 Scanner——它捕获底层 IOException 不上抛, 读取中途失败返回半截内容;
-		//且不指定字符集时用平台默认字符集(探针实测本 JVM 默认 UTF-8 属侥幸, 换 GBK 环境
-		//读 UTF-8 中文流必乱码), 与同文件 P2-13 后固定 UTF-8 的兄弟方法相反。
+		//JDK 18+ 默认 UTF-8，无需显式指定字符集。
 		//P1-13: 不能把包装器 BufferedReader/InputStreamReader 放进 try-with-resources——
 		//关它们会传染到调用方的流, autoClose=false 形同虚设。读完即弃, 按参数决定是否关 in。
-		BufferedReader reader = new BufferedReader(new InputStreamReader(in, UTF_8));
+		BufferedReader reader = new BufferedReader(new InputStreamReader(in));
 		try {
 			String line;
 			while ((line = reader.readLine()) != null) {
@@ -806,7 +803,7 @@ public class IOUtils {
 	 */
 	public static boolean write(Path path, String data) {
 		Objects.requireNonNull(path, "path cannot be null!");
-		return write(path, Optional.of(data).orElse("").getBytes(UTF_8), CREATE, TRUNCATE_EXISTING);
+		return write(path, Optional.of(data).orElse("").getBytes(), CREATE, TRUNCATE_EXISTING);
 	}
 	
 	/**
@@ -1235,7 +1232,7 @@ public class IOUtils {
 	}
 	
 	public static BufferedReader toBufferedReader(InputStream in) {
-		return new BufferedReader(new InputStreamReader(in, UTF_8));
+		return new BufferedReader(new InputStreamReader(in));
 	}
 	
 	public static BufferedReader toBufferedReader(InputStream in, Charset charset) {

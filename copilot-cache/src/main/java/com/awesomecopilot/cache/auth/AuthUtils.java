@@ -14,8 +14,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 import static com.awesomecopilot.json.jackson.JacksonUtils.toJson;
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 /**
  * 基于Redis的登录/认证系统
  * 执行登录, 登出, token过期清理与过期token通知
@@ -379,7 +377,7 @@ public final class AuthUtils {
 			return null;
 		}
 		
-		return new String(bytes, UTF_8);
+		return new String(bytes);
 	}
 	
 	/**
