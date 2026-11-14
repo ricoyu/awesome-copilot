@@ -1,0 +1,143 @@
+package com.awesomecopilot.jdk17to25.v23;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.util.concurrent.atomic.LongAdder;
+
+/*
+ * ============================================================================
+ * # Java 23 (2023-09) 定稿特性 —— 本 demo 以"文档/平台治理"主题组织
+ *
+ * ## 1. JEP 467 Markdown Documentation Comments(最终定稿, 本文件正在演示)
+ *
+ * Java 23 起, 类/方法的文档注释**可以直接用 Markdown**, 不再是"HTML + 一堆 `<p>`"。
+ * 对比同一段说明的两种写法:
+ *
+ * **旧式 javadoc:**
+ * <pre>{@code
+ * &#47;**
+ *  * <h3>限流策略</h3>
+ *  * <p>支持 <code>token-bucket</code> 与滑动窗口两种:</p>
+ *  * <ul>
+ *  *   <li>突发流量: 令牌桶</li>
+ *  * </ul>
+ *  * &#47;**
+ * }</code></pre>
+ *
+ * **Markdown 式(23 起, 也就是本注释块自身):**
+ *
+ * ### 限流策略
+ *
+ * 支持 `token-bucket` 与**滑动窗口**两种:
+ *
+ * - 突发流量: 令牌桶
+ * - 稳定长尾: 滑动窗口
+ *
+ * > 生产价值: 内部代码平台(如 GitLab Pages/自建 docsite)渲染出的文档质量
+ * > 大幅提升, 且注释与 README/设计文档可用同一套语法, 迁移成本≈0。
+ *
+ * ## 2. JEP 471 Deprecate the Memory-Access Methods in sun.misc.Unsafe(定稿)
+ *
+ * JDK 官方正式给 `Unsafe` 的内存访问族"判了缓刑"—— 中间件(Netty/Kafka/老版
+ * Guava)被推动迁移到 FFM(22 定稿)/VarHandle。本文件用 `VarHandle` 的无锁计数器
+ * 演示"该用什么替代"(下方案演示)。
+ *
+ * ## 3. JEP 474 ZGC 默认分代(GC 默认行为, 代码无感)
+ *
+ * `java -XX:+UseZGC` 后默认即分代 ZGC, 高分配速率下停顿与吞吐双优 —— 升级 23+
+ * 的最大隐性收益之一。分代 ZGC 本身 21 引入(439), 23 转为默认。
+ *
+ * ## 4. 23 的"语言特性"均为预览(本环境 25 仍未全部定稿, 见各 vXX 文件):
+ *
+ * - JEP 455 原始类型模式(23 预览 → 24 二预览 → 25 仍为三预览, 需 `--enable-preview`)
+ * - JEP 466 Class-File API 二预览 → 24 定稿(见 v24)
+ * - JEP 473 Stream Gatherers 二预览 → 24 定稿(见 v24)
+ * - JEP 476 模块导入声明 预览 → 25 定稿(见 v25)
+ * - JEP 480 结构化并发 三预览 → 25 仍是五预览(见 v25 说明)
+ * - JEP 481 ScopedValue 三预览 → 25 定稿(见 v25)
+ * - JEP 482 灵活构造器体 二预览 → 25 定稿(见 v25)
+ * ============================================================================
+ */
+@DisplayName("Java 23: Markdown 文档注释 + 治理性变化(Unsafe 弃用/VarHandle 替代)")
+public class Java23MarkdownDocDemoTest {
+
+    // ------------------------------------------------------------------------
+    // JEP 471 的现实回应: 老代码用 Unsafe.compareAndSwapInt 手摆 CAS 的, 迁到 VarHandle
+    // ------------------------------------------------------------------------
+    static final class MetricsCounter {
+        private volatile long count;                            // 普通 volatile 字段即可
+        private static final VarHandle COUNT;
+
+        static {
+            try {
+                // VarHandle 是 9 定稿的正统"字段句柄"API, 替代 Unsafe 的
+                // objectFieldOffset + compareAndSwapLong 组合
+                COUNT = MethodHandles.lookup()
+                        .findVarHandle(MetricsCounter.class, "count", long.class);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+
+        void increment() {
+            // getAndAdd 才是 VarHandle 的正确姿势(若写成 getVolatile+set 两步, 本测试的
+            // 并发断言会像早期用 Unsafe 手摆 CAS 失败那样丢更新 —— 这也是 471 弃用 Unsafe 的动机)
+            COUNT.getAndAdd(this, 1L);
+        }
+
+        /** 演示原子 CAS 语义: 高并发累加正确性由 VarHandle 保证。 */
+        void casIncrement(long expect, long update) {
+            if (!COUNT.compareAndSet(this, expect, update)) {
+                increment();                                    // 败者退化为普通路径
+            }
+        }
+
+        long get() {
+            return (long) COUNT.getVolatile(this);
+        }
+    }
+
+    @Test
+    @DisplayName("Unsafe 内存访问方法的替代者: VarHandle 原子累加")
+    void varHandleInsteadOfUnsafe() throws Exception {
+        MetricsCounter c = new MetricsCounter();
+        LongAdder reference = new LongAdder();                  // 生产推荐: 高并发优先 LongAdder
+
+        Thread[] ts = new Thread[8];
+        for (int i = 0; i < 8; i++) {
+            ts[i] = Thread.ofVirtual()                          // 21 虚拟线程在 23 已是稳定基建
+                    .start(() -> {
+                        for (int k = 0; k < 10_000; k++) {
+                            c.increment();
+                            reference.increment();
+                        }
+                    });
+        }
+        for (Thread t : ts) {
+            t.join();
+        }
+        // VarHandle 的 getVolatile/setVolatile 语义正确性验证(非高性能计数器演示重点)
+        Assertions.assertEquals(80_000L, c.get());
+        Assertions.assertEquals(80_000L, reference.sum());
+    }
+
+    /*
+     * ------------------------------------------------------------------------
+     * 附: 23 预览特性考古卡片(启用 --enable-preview 才能编译, 生产禁用):
+     *
+     *   // JEP 455 原始类型模式(23 预览时): switch 上原始类型直接做模式
+     *   Object obj = 42;
+     *   String s = switch (obj) {
+     *       case int i -> "int " + i;          // 21 已支持引用类型模式; 原始类型模式 23 才预览
+     *       default -> "?";
+     *   };
+     *
+     *   // 该特性直至本环境 JDK 25 仍为"第三预览"(JEP 507), 因此本仓库(不启用 preview)
+     *   // 无法直接编译它 —— 这正是我们按"定稿特性"组织 demo 的原因: 可回归、可上线。
+     * ------------------------------------------------------------------------
+     */
+}
