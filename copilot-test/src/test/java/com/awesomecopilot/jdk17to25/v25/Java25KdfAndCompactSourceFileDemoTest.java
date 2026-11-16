@@ -21,7 +21,9 @@ import java.util.HexFormat;
  * 【Java 25 (LTS)】JEP 510 Key Derivation Function API 定稿 + JEP 512 紧凑源文件实测
  * ============================================================================
  *
- * ## 1. KDF API(链路: 24 预览 478 → 25 定稿 510)
+ * ## 1. KDF API
+ *
+ * **版本沿革: 预览引入 JDK 24(JEP 478) → 定稿 JDK 25(JEP 510)。**
  *
  * 以前要 HKDF/PBKDF2/TLS-PRF 得引 BouncyCastle 或手搓 HMAC —— 安全评审最烦"自研密码原语"。
  * 25 起 JDK 原生 javax.crypto.KDF:
@@ -35,16 +37,24 @@ import java.util.HexFormat;
  *
  * ## 2. JEP 512 Compact Source Files and Instance Main Methods 定稿实测
  *
+ * **版本沿革: 预览引入 JDK 21(JEP 445, 当时的名称是 Unnamed Classes and Instance
+ * Main Methods) → 22 二预览(JEP 463) → 23 三预览(JEP 477) → 24 四预览(JEP 495)
+ * → 定稿 JDK 25(JEP 512)。**
+ *
  * 25 把"脚本友好 Java"转正: 默认包类 + 实例 main() + println 直接写(见下方启动器)。
  * 本 demo 用 ProcessBuilder 现场生成一个 Hello.java 并用 `java Hello.java` 源码模式运行,
  * 断言其输出 —— 这正是"数据订正脚本 / 运维小工具"在生产 CI 里的最小可回归形态
  * (以前要么 groovy/python, 要么 javac+java 两步)。
  *
- * ## 3. 25 其他值得知道的定稿(纯运维/无代码面, 备忘):
- *   JEP 519 紧凑对象头(堆内存 -~10%, 高小对象服务直接受益, 开 -XX:+UseCompactObjectHeaders)
- *   JEP 521 分代 Shenandoah;  JEP 514/515 AOT(Leyden)转正路线: 启动提速 2~4x, 容器弹性扩容场景
- *   JEP 503 移除 32 位 x86 端口
- *   【仍预览】PEM(470) / StableValue(502) / 结构化并发(505) / 原始类型模式(507) —— 本仓库不可编译, 见各 vXX 注释卡
+ * ## 3. 25 其他值得知道的定稿(纯运维/无代码面, 备忘; 均标注生命周期):
+ *   JEP 519 紧凑对象头: 24 实验(JEP 450) → 25 转正(JEP 519), 无预览阶段
+ *     (堆内存 -~10%, 高小对象服务直接受益, 开 -XX:+UseCompactObjectHeaders)
+ *   JEP 521 分代 Shenandoah: 24 实验(JEP 404) → 25 转正(JEP 521), 无预览阶段
+ *   JEP 514/515 AOT(Leyden)转正路线: 启动提速 2~4x, 容器弹性扩容场景; 无预览阶段
+ *   JEP 503 移除 32 位 x86 端口: 无预览阶段
+ *   【仍预览】(预览引入 → 当前状态): PEM(25 首次预览, 470) / StableValue(25 首次预览, 502)
+ *     / 结构化并发(19 孵化 → 25 第五预览, 505) / 原始类型模式(23 首次预览 → 25 第三预览, 507)
+ *     —— 本仓库不可编译, 见各 vXX 注释卡
  * ============================================================================
  */
 @DisplayName("Java 25: KDF 定稿(子密钥派生) + 紧凑源文件启动器实测")
@@ -118,7 +128,8 @@ public class Java25KdfAndCompactSourceFileDemoTest {
 
     // ---------------------------------------------------------------- PEM(预览)考古卡
     /*
-     * 【预览 · 不可编译】JEP 470 PEM Encodings(第五?本环境 25 仍 preview):
+     * 【预览 · 不可编译】JEP 470 PEM Encodings
+     * 版本沿革: 预览引入 JDK 25(JEP 470, 首次预览), 截至 JDK 25 仍未定稿:
      *   String pem = """
      *           -----BEGIN CERTIFICATE-----
      *           MIIB...base64...

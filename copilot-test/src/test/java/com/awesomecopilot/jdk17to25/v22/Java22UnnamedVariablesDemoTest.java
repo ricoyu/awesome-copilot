@@ -15,7 +15,8 @@ import java.util.Map;
  * ============================================================================
  * 【Java 22 (2024-03)】JEP 456 Unnamed Variables and Patterns 最终定稿
  * ============================================================================
- * 演进: 21 预览 JEP 443("Unnamed Patterns and Variables") → 22 定稿 JEP 456。
+ * 版本沿革: 预览引入 JDK 21(JEP 443 "Unnamed Patterns and Variables", 仅一轮预览)
+ *          → 定稿 JDK 22(JEP 456)。本类所有 `_` 用法在 22 起无需 --enable-preview。
  * <p>
  * 业务载体: EVE/Suricata 告警落库链路(NTA 日常代码)
  * 抓包导出的告警 JSON --Jackson--> List<AlarmEvent> --高危筛选--> 批量写 ES

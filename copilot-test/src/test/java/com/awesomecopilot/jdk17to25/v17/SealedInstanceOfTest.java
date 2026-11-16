@@ -9,6 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * sealed + instanceof 模式匹配 精简版演示。
+ * 版本沿革:
+ * - sealed: 预览引入 JDK 15(JEP 360) → 二预览 JDK 16(JEP 397) → 定稿 JDK 17(JEP 409)。
+ * - instanceof 模式匹配: 预览引入 JDK 14(JEP 305) → 二预览 JDK 15(JEP 375) → 定稿 JDK 16(JEP 394)。
+ * - record: 预览引入 JDK 14(JEP 359) → 二预览 JDK 15(JEP 384) → 定稿 JDK 16(JEP 395)。
+ */
 public class SealedInstanceOfTest {
 	
 	// ------------------------------------------------------------------------
@@ -71,7 +78,8 @@ public class SealedInstanceOfTest {
 	}
 	
 	// ------------------------------------------------------------------------
-	// 演示 2: Java 17 instanceof 模式匹配(JEP 397)
+	// 演示 2: instanceof 模式匹配
+	// 版本沿革: 预览引入 JDK 14(JEP 305) → 二预览 JDK 15(JEP 375) → 定稿 JDK 16(JEP 394)。
 	// ------------------------------------------------------------------------
 	
 	@Test

@@ -15,6 +15,11 @@ import java.util.NoSuchElementException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * 无名变量/无名模式 `_` 精简版演示。
+ * 版本沿革: 预览引入 JDK 21(JEP 443 "Unnamed Patterns and Variables", 仅一轮预览)
+ *          → 定稿 JDK 22(JEP 456)。22 起无需 --enable-preview。
+ */
 public class UnamedTest {
 	
 	private static final List<AlarmEvent> ALARMS = List.of(

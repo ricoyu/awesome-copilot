@@ -12,6 +12,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * record 精简版演示。
+ * 版本沿革: 预览引入 JDK 14(JEP 359) → 二预览 JDK 15(JEP 384) → 定稿 JDK 16(JEP 395)。
+ * record 解构模式: 预览引入 JDK 19(JEP 405) → 二预览 JDK 20(JEP 432) → 定稿 JDK 21(JEP 440)。
+ */
 public class RecordTest {
 	
 	// ------------------------------------------------------------------------

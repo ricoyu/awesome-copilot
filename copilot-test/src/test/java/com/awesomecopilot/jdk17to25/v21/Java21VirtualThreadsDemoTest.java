@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
  * ============================================================================
  * 【Java 21 (LTS, 2023-09)】JEP 444 Virtual Threads 最终定稿 —— 十年一遇的并发革命
  * ============================================================================
- * 演进: 19 预览(425) → 20 二预览(436) → 21 定稿(444)
+ * 演进: 预览引入 JDK 19(JEP 425) → 二预览 JDK 20(JEP 436) → 定稿 JDK 21(JEP 444)。
  *
  * 本质: 由 JVM 调度的用户态线程, 阻塞时"卸载(unmount)"载体平台线程, 栈保存在堆上。
  *   - 一百万条虚拟线程 ≈ 几十 MB; 一百万条平台线程 ≈ 一百万 MB 栈(直接 OOM)
@@ -153,8 +153,9 @@ public class Java21VirtualThreadsDemoTest {
     /*
      * ------------------------------------------------------------------------
      * 附: synchronized 在 21~23 会 pin 载体线程(表现为"开了虚拟线程反而变慢"),
-     * 当时官方建议热路径换 ReentrantLock; 该问题在 JDK 24 JEP 491 被根治,
-     * 完整对照实验见 v24/Java24RuntimeImprovementsDemoTest#virtualThreadSynchronizedNoPinning。
+     * 当时官方建议热路径换 ReentrantLock; 该问题在 JDK 24 JEP 491 被根治
+     * (行为级修复, 无预览阶段), 完整对照实验见
+     * v24/Java24RuntimeAndToolingDemoTest#virtualThreadSynchronizedNoPinning。
      * ------------------------------------------------------------------------
      */
 }

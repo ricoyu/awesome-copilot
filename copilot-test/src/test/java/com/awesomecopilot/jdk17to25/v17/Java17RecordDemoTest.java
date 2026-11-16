@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
  * ============================================================================
  * 【record 记录类】JEP 395 —— JDK 16 定稿, JDK 17 LTS 起成为业务开发标配
  * ============================================================================
- * 版本沿革: JDK 14 预览(JEP 359) → JDK 15 二预览(JEP 384) → JDK 16 定稿(JEP 395)。
+ * 版本沿革: 预览引入 JDK 14(JEP 359) → 二预览 JDK 15(JEP 384) → 定稿 JDK 16(JEP 395)。
  * 本仓库 demo 包从 Java 17 开始编排, 因此放在 v17 下; 17 上可直接使用全部 record 能力。
  *
  * 一、record 是什么
@@ -36,7 +36,8 @@ import java.util.stream.Collectors;
  *   1. 消灭 DTO/VO 的 getter/setter/equals/hashCode/toString 样板代码;
  *   2. 用"值语义"表达不可变数据, 天然适合并发传递(注意: 只是浅不可变);
  *   3. 与 sealed + 模式匹配组合表达代数数据类型(ADT), 见 v17/Java17SealedAndInstanceOfDemoTest;
- *   4. JDK 21 起支持 record 解构模式, 见 v21/Java21SwitchRecordPatternsDemoTest。
+ *   4. record 解构模式: 预览引入 JDK 19(JEP 405) → 二预览 JDK 20(JEP 432)
+ *      → 定稿 JDK 21(JEP 440), 见 v21/Java21SwitchRecordPatternsDemoTest。
  *
  * 三、典型生产场景(本类逐条覆盖)
  *   场景 1: REST 下单入参 DTO —— 紧凑构造器统一校验 + 集合防御性拷贝;

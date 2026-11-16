@@ -8,15 +8,21 @@ import org.junit.jupiter.api.Test;
  * ============================================================================
  * 【Java 17 (LTS, 2021-09)】语言级定稿特性演示
  * ============================================================================
- * Java 17 是两个重磅语言特性的"定稿之年":
- * 1. JEP 409 Sealed Classes(封闭类, 最终定稿)
+ * 版本沿革(每个特性都明确标注"预览引入版本 → 定稿版本"):
+ * 1. JEP 409 Sealed Classes(封闭类)
+ * - 预览引入: JDK 15(JEP 360) → 二预览: JDK 16(JEP 397) → 定稿: JDK 17(JEP 409)。
  * - 精确控制哪些类可以继承/实现自己: sealed / non-sealed / permits
  * - 价值: 把"继承体系"变成可枚举的"代数数据类型(ADT)", 编译器可校验分支完整性
- * 2. JEP 397 Pattern Matching for instanceof(实例模式匹配, 最终定稿)
+ * 2. JEP 394 Pattern Matching for instanceof(实例模式匹配)
+ * - 预览引入: JDK 14(JEP 305) → 二预览: JDK 15(JEP 375) → 定稿: JDK 16(JEP 394)。
+ *   注意不是 JEP 397 —— JEP 397 是 JDK 16 的 sealed 二预览; instanceof 模式匹配
+ *   在 JDK 16 已定稿, 本类把它与 JDK 17 定稿的 sealed 组合演示, 故归在 v17。
  * - instanceof 判断成功后直接把绑定变量写入模式, 告别"判断 + 强转"两行 boilerplate
  * <p>
- * 配套背景(非 17 引入但通常在 17 项目里组合使用):
- * - Java 14 switch 表达式、Java 15 文本块、Java 16 records(这些都已在 17 定稿可用)
+ * 配套背景(非 17 引入但通常在 17 项目里组合使用, 同样给出完整沿革):
+ * - switch 表达式: 预览引入 JDK 12(JEP 325) → 二预览 JDK 13(JEP 354) → 定稿 JDK 14(JEP 361)
+ * - 文本块:       预览引入 JDK 13(JEP 355) → 二预览 JDK 14(JEP 368) → 定稿 JDK 15(JEP 378)
+ * - records:      预览引入 JDK 14(JEP 359) → 二预览 JDK 15(JEP 384) → 定稿 JDK 16(JEP 395)
  * - Java 16 的 record 与 17 的 sealed 组合, 就是本世纪 Java 领域建模的"黄金搭档"
  * <p>
  * 生产场景: 审计事件中心
@@ -91,7 +97,9 @@ public class Java17SealedAndInstanceOfDemoTest {
 	}
 	
 	// ------------------------------------------------------------------------
-	// 演示 2: Java 17 instanceof 模式匹配(JEP 397)
+	// 演示 2: instanceof 模式匹配
+	// 版本沿革: 预览引入 JDK 14(JEP 305) → 二预览 JDK 15(JEP 375) → 定稿 JDK 16(JEP 394)。
+	// (演示 1 的传统写法即 JDK 14 之前的状态; v17 项目可直接使用定稿能力)
 	// ------------------------------------------------------------------------
 	
 	@Test
@@ -116,6 +124,7 @@ public class Java17SealedAndInstanceOfDemoTest {
 	
 	// ------------------------------------------------------------------------
 	// 演示 3: sealed 的编译期约束力 + 运行期协议稳定性
+	// 版本沿革: 预览引入 JDK 15(JEP 360) → 二预览 JDK 16(JEP 397) → 定稿 JDK 17(JEP 409)。
 	// ------------------------------------------------------------------------
 	
 	@Test
@@ -197,7 +206,11 @@ public class Java17SealedAndInstanceOfDemoTest {
 	
 	// ------------------------------------------------------------------------
 	// 演示 5(前瞻对照): sealed + switch 模式匹配 —— 这是 Java 21 才定稿的能力
-	// (JEP 441), 17 的 switch 不能按类型分支, 本段在 17 上无法编译; 本项目以
+	// 版本沿革: 预览引入 JDK 17(JEP 406) → JDK 18 二预览(JEP 420)
+	//          → JDK 19 三预览(JEP 427) → JDK 20 四预览(JEP 433) → 定稿 JDK 21(JEP 441);
+	//          其中 record 解构模式为 JDK 19 预览(JEP 405) → JDK 20 二预览(JEP 432)
+	//          → JDK 21 定稿(JEP 440)。
+	// 17 的 switch 不能按类型分支, 本段在 17 上无法编译; 本项目以
 	// release 25 编译, 所以能直接跑。同主题完整版见 v21/Java21SwitchRecordPatternsDemoTest。
 	// 价值: process() 里那个"永远走不到"的 throw, 到这里被编译器彻底消灭 ——
 	// sealed 封闭集合 + switch 穷尽性检查 = 新增事件类型会让所有分发点编译失败。

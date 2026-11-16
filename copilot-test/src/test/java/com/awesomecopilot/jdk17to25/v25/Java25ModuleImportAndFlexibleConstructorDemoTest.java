@@ -8,10 +8,12 @@ import org.junit.jupiter.api.Test;
 
 /**
  * ============================================================================
- * 【Java 25 (LTS)】两个"减负型"语言定稿:
- *   A. JEP 511 Module Import Declarations(23 预览 476 / 24 二预览 494 / 25 定稿)
- *   B. JEP 513 Flexible Constructor Bodies(链路: 22 预览 447 → 23 二预览 482 → 24 三预览 492 → 25 定稿 513)
- *      22 预览 → 24 三预览 → 25 定稿)
+ * 【Java 25 (LTS)】两个"减负型"语言定稿(均标注"预览引入 → 定稿"):
+ *   A. JEP 511 Module Import Declarations:
+ *      预览引入 JDK 23(JEP 476) → 24 二预览(JEP 494) → 定稿 JDK 25(JEP 511)。
+ *   B. JEP 513 Flexible Constructor Bodies:
+ *      预览引入 JDK 22(JEP 447) → 23 二预览(JEP 482) → 24 三预览(JEP 492)
+ *      → 定稿 JDK 25(JEP 513)。
  * ============================================================================
  *
  * ## A. `import module java.base;` —— 一行顶几十行 import
@@ -146,12 +148,19 @@ public class Java25ModuleImportAndFlexibleConstructorDemoTest {
     /*
      * ------------------------------------------------------------------------
      * 附 25 其他定稿(行为级/工具级, 无代码可回归处放注释):
-     *   JEP 512 紧凑源文件与实例 main(定稿; 链路 445/463/477/495 → 512):
+     *   JEP 512 紧凑源文件与实例 main:
+     *     预览引入 JDK 21(JEP 445) → 22 二预览(JEP 463) → 23 三预览(JEP 477)
+     *     → 24 四预览(JEP 495) → 定稿 JDK 25(JEP 512)。
      *     class Hello { void main() { System.out.println("hi"); } }   // java Hello.java 直接跑
      *     —— 默认包/默认方法/无需 public static void main(String[])。
-     *   JEP 519 紧凑对象头: 对象头 12→8 字节, -XX:+UseCompactObjectHeaders;
-     *   JEP 521 分代 Shenandoah; JEP 510 KDF 定稿(见下一文件);
-     *   仍在预览: JEP 470 PEM / 502 StableValue / 505 结构化并发 / 507 原始类型模式。
+     *   JEP 519 紧凑对象头: 24 实验(JEP 450) → 25 转正(JEP 519), 无预览阶段;
+     *     对象头 12→8 字节, -XX:+UseCompactObjectHeaders。
+     *   JEP 521 分代 Shenandoah: 24 实验(JEP 404) → 25 转正(JEP 521), 无预览阶段。
+     *   JEP 510 KDF: 预览引入 24(JEP 478) → 25 定稿(510), 见下一文件。
+     *   仍在预览(预览引入版本 → 当前状态):
+     *     JEP 470 PEM(25 首次预览) / JEP 502 StableValue(25 首次预览)
+     *     / JEP 505 结构化并发(19 孵化 → 25 第五预览)
+     *     / JEP 507 原始类型模式(23 首次预览 → 25 第三预览)。
      * ------------------------------------------------------------------------
      */
 }

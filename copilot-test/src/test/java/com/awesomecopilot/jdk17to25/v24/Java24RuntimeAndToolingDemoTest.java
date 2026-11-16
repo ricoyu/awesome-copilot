@@ -23,17 +23,22 @@ import java.util.concurrent.TimeUnit;
  * ============================================================================
  * 本文件覆盖 4 个 24 的定稿(或行为级)变化:
  *
- * 1. JEP 484 Class-File API(最终定稿, 22 预览 457 / 23 二预览 466)
+ * 1. JEP 484 Class-File API
+ *    版本沿革: 预览引入 JDK 22(JEP 457) → 23 二预览(JEP 466) → 定稿 JDK 24(JEP 484)。
  *    java.lang.classfile —— 官方解析/生成 class 文件的 API。ASM 二十年"事实标准"
  *    的官方替代: 发布前的字节码审计(jar 里混进了 Java 25 编译的类但目标运行时是
  *    17 吗?), 框架运行时增强(替代部分 ASM/Javassist 场景), Maven enforcer 插件。
- * 2. JEP 491 Synchronize Virtual Threads without Pinning(行为定稿)
+ * 2. JEP 491 Synchronize Virtual Threads without Pinning
+ *    版本沿革: 行为级修复, 无预览阶段, JDK 24 直接生效(JEP 491)。
  *    21~23 的老毛病: 虚拟线程在 synchronized 块里阻塞会"钉住"(pin)载体线程,
  *    高锁竞争场景吞吐塌方, 官方只能建议"热路径改 ReentrantLock"。24 起用
  *    ObjectMonitor 重构根治 —— synchronized 不再是虚拟线程的雷。
- * 3. JEP 496/497 后量子算法 ML-KEM / ML-DSA(定稿, NIST FIPS 203/204)
+ * 3. JEP 496/497 后量子算法 ML-KEM / ML-DSA
+ *    版本沿革: 无预览阶段, JDK 24 直接定稿(JEP 496 ML-KEM / JEP 497 ML-DSA,
+ *    NIST FIPS 203/204)。
  *    密钥封装 + 签名原生进 JDK, 合规驱动(抗量子迁移时间表)的第一块多米诺。
  * 4. JEP 486 Permanently Disable the Security Manager
+ *    版本沿革: 无预览阶段; JDK 17 先弃用(JEP 411), JDK 24 永久禁用(JEP 486)。
  *    30 年的 Java 沙箱寿终正寝: java -Djava.security.manager=allow 也救不回来,
  *    依赖 SM 的遗留安全架构必须改进程级隔离(容器)/WASM。代码里 System.getSecurityManager()
  *    直接抛 UnsupportedOperationException。
