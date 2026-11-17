@@ -1,6 +1,7 @@
 package com.awesomecopilot.common.lang.concurrent;
 
 import com.alibaba.ttl.threadpool.TtlExecutors;
+import com.awesomecopilot.common.lang.exception.AsyncExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -9,12 +10,15 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -53,6 +57,23 @@ public final class Concurrent {
 	 * @on
 	 */
 	private static final ExecutorService IO_POOL = TtlExecutors.getTtlExecutorService(ioConcentratedFixedThreadPool());
+
+	/**
+	 * 虚拟线程通道, 每个任务一条虚拟线程。<p/>
+	 * 不接管默认路径, 只有调用方显式用 submitVirtual / executeVirtual 才会走到这里, 老的
+	 * submit / execute 仍旧落在 IO_POOL 上。<p/>
+	 * 适用: 一次要扇出很多任务且任务大部分时间在等下游(DB/RPC/MQ), 例如并行拉几十路数据。
+	 * 不适用: CPU 密集任务(没有等待可让, 换过去只是多几千条虚拟线程排队等 CPU),
+	 * 以及下游本身有余量却需要限流保护的场景 —— 这个通道没有队列上限, 提交多快就派发多快,
+	 * 拿不到 IO_POOL 那种"队列 2600 满了抛 RejectedExecutionException"的背压信号,
+	 * 需要限流请调用方自己套 Semaphore, 或者继续用 IO_POOL。<p/>
+	 * 上下文传递不用另外包装: TransmittableThreadLocal 本身是 InheritableThreadLocal 的子类,
+	 * 每条任务都新建虚拟线程, 新建那一刻就取到提交线程当时的值(等同提交时刻快照, 提交后父线程改值
+	 * 不影响已提交任务), 所以这里不必像 IO_POOL 那样再套一层 TtlExecutors —— 池线程是复用的,
+	 * 创建时刻可能早于赋值时刻, 才需要包装。该结论由 ConcurrentVirtualChannelTest 实测确认。
+	 */
+	private static final ExecutorService IO_VIRTUAL_POOL = Executors.newThreadPerTaskExecutor(
+			Thread.ofVirtual().name("copilot-vt-", 0).factory());
 
 	/**
 	 * 负责执行延迟任务
@@ -130,6 +151,31 @@ public final class Concurrent {
 	}
 
 	/**
+	 * 提交一个异步任务到虚拟线程通道并执行, 语义与 {@link #submit(Supplier)} 一致, 只是执行载体换成
+	 * 每个任务一条虚拟线程
+	 *
+	 * @param <T>
+	 * @param supplier
+	 * @return FutureResult<T>
+	 */
+	public static <T> FutureResult<T> submitVirtual(Supplier<T> supplier) {
+		CompletableFuture<T> completableFuture = CompletableFuture.supplyAsync(supplier, IO_VIRTUAL_POOL);
+		// 与 IO_POOL 路径一样把 future 记进调用方线程的收集器, 否则 await() 以为没事可做就返回了
+		addCompleteFuture(completableFuture);
+		return new FutureResult<>(completableFuture);
+	}
+
+	/**
+	 * 提交一个异步任务到虚拟线程通道并执行, 语义与 {@link #execute(Runnable)} 一致
+	 *
+	 * @param task
+	 */
+	public static void executeVirtual(Runnable task) {
+		CompletableFuture<Void> completableFuture = CompletableFuture.runAsync(task, IO_VIRTUAL_POOL);
+		addCompleteFuture(completableFuture);
+	}
+
+	/**
 	 * 提交一个异步任务并执行
 	 *
 	 * @param task
@@ -198,6 +244,47 @@ public final class Concurrent {
 			log.debug("等待所有{}个任务执行完毕", taskCount);
 			CompletableFuture[] completableFutures = set.toArray(new CompletableFuture[taskCount]);
 			CompletableFuture.allOf(completableFutures).join();
+		} finally {
+			COMPLETABLE_FUTURE_THREAD_LOCAL.remove();
+		}
+	}
+
+	/**
+	 * 等待所有已提交的任务执行完毕, 超时则返回 false
+	 * <p>
+	 * 不管任务是否都成功执行或超时, COMPLETABLE_FUTURE_THREAD_LOCAL 都会被清理。
+	 * 若等待过程中当前线程被中断, 返回 false 并恢复中断标记。
+	 * </p>
+	 *
+	 * @param timeout 超时时长
+	 * @param unit    时间单位
+	 * @return true 全部完成; false 超时未完成或等待被中断
+	 * @throws AsyncExecutionException 当某个 future 以异常方式完成时
+	 */
+	public static boolean await(long timeout, TimeUnit unit) {
+		Set<CompletableFuture<?>> set = COMPLETABLE_FUTURE_THREAD_LOCAL.get();
+		if (set == null || set.isEmpty()) {
+			log.debug("没有任务需要等待执行, 无需等待");
+			return true;
+		}
+		try {
+			int taskCount = set.size();
+			log.debug("等待所有{}个任务执行完毕, 超时时间: {} {}", taskCount, timeout, unit);
+			CompletableFuture<?>[] futures = set.toArray(new CompletableFuture[taskCount]);
+			CompletableFuture.allOf(futures).get(timeout, unit);
+			return true;
+		} catch (TimeoutException e) {
+			long unfinished = set.stream().filter(f -> !f.isDone()).count();
+			log.error("等待任务超时({} {}), 共{}个任务, {}个未完成, 可能存在死锁, 请 jstack 排查",
+					timeout, unit, set.size(), unfinished);
+			return false;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			log.error("等待任务被中断", e);
+			return false;
+		} catch (ExecutionException e) {
+			log.error("等待任务异常", e);
+			throw new AsyncExecutionException("等待任务异常", e);
 		} finally {
 			COMPLETABLE_FUTURE_THREAD_LOCAL.remove();
 		}

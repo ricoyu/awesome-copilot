@@ -50,11 +50,13 @@
             <groupId>com.awesomecopilot</groupId>
             <artifactId>commons-lang</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.awesomecopilot</groupId>
             <artifactId>commons-spring</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.jcraft</groupId>
@@ -65,31 +67,37 @@
             <groupId>com.awesomecopilot</groupId>
             <artifactId>copilot-json</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.awesomecopilot</groupId>
             <artifactId>copilot-cache</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.awesomecopilot</groupId>
             <artifactId>copilot-codec</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.awesomecopilot</groupId>
             <artifactId>copilot-orm</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.awesomecopilot</groupId>
             <artifactId>copilot-networking</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.awesomecopilot</groupId>
             <artifactId>copilot-workbook</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.apache.httpcomponents</groupId>

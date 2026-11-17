@@ -3,7 +3,17 @@ package com.awesomecopilot.jdk17to25.v21;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -55,6 +65,9 @@ import java.util.List;
  */
 @DisplayName("Java 21: sealed + record + 新 switch 语法全景")
 public class Java21SealedRecordSwitchSyntaxDemoTest {
+	
+	@TempDir
+	Path tempDir;
 	
 	// ---------------------------------------------------------------- 领域模型
 	
@@ -458,7 +471,7 @@ public class Java21SealedRecordSwitchSyntaxDemoTest {
 	private static String colorName(Color color) {
 		return switch (color) {
 			// Java 21 (JEP 441) 起 case 里允许写限定枚举常量; 以前只能写裸常量 RED
-			case Color.RED -> "红";
+			case Color.RED -> "红"; //这个注释掉就报编译错误: 'switch' expression does not cover all possible input values
 			case Color.GREEN, Color.BLUE -> "绿/蓝";
 			// 三个常量全覆盖 ⇒ 不需要 default
 		};
@@ -470,7 +483,7 @@ public class Java21SealedRecordSwitchSyntaxDemoTest {
 	
 	@Test
 	@DisplayName("9. 穷尽性差异: 常量语句可不穷尽; 模式语句与表达式必须穷尽")
-	void statementVsExpression() {
+	void statementVsExpression() throws IOException {
 		// ① 经典常量 switch 语句: 允许不穷尽, 未命中的值直接跳过, default 可省
 		StringBuilder audit = new StringBuilder();
 		int code = 2;
@@ -485,10 +498,91 @@ public class Java21SealedRecordSwitchSyntaxDemoTest {
 		//    the switch statement does not cover all possible input values
 		//    switch (event) { case Created c -> ...; case Dispatched d -> ...; }
 		//    必须补 default 或覆盖 ShipmentEvent 的全部 permits 子类型。
+		//    编译期错误没法直接写在本类里(写了本类就编不过), 所以用 javac API 现场编译验证。
+		List<Diagnostic<? extends JavaFileObject>> statementDiagnostics = compileExpectingFailure(
+				"PatternSwitchStatementSnippet",
+				"""
+						sealed interface Event permits Created, Dispatched {}
+						record Created() implements Event {}
+						record Dispatched() implements Event {}
+						class PatternSwitchStatementSnippet {
+							void handle(Event event) {
+								switch (event) {
+									case Created created -> System.out.println("created");
+								}
+							}
+						}
+						""");
+		Assertions.assertTrue(statementDiagnostics.stream()
+						.anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR && d.getCode().contains("not.exhaustive")),
+				() -> "模式 switch 语句不穷尽应编译失败, 实际诊断: " + statementDiagnostics);
 		
 		// ③ switch 表达式无论选择器是什么, 都必须穷尽, 否则编译失败:
 		//    int code2 = switch (someObject) { case String s -> 1; };
 		//    → error: the switch expression does not cover all possible input values
+		List<Diagnostic<? extends JavaFileObject>> expressionDiagnostics = compileExpectingFailure(
+				"SwitchExpressionSnippet",
+				"""
+						class SwitchExpressionSnippet {
+							int classify(Object payload) {
+								return switch (payload) {
+									case String text -> 1;
+								};
+							}
+						}
+						""");
+		Assertions.assertTrue(expressionDiagnostics.stream()
+						.anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR && d.getCode().contains("not.exhaustive")),
+				() -> "switch 表达式不穷尽应编译失败, 实际诊断: " + expressionDiagnostics);
+	}
+	
+	class SwitchExpressionSnippet {
+		int classify(Object payload) {
+			return switch (payload) {
+				case String text -> 1;
+				default -> 0; // 不加default 会报错: 'switch' expression does not cover all possible input values
+			};
+		}
+	}
+	
+/*	sealed interface Event permits Created, Dispatched {
+	}
+	
+	record Created() implements Event {
+	}
+	
+	record Dispatched() implements Event {
+	}
+	
+	class PatternSwitchStatementSnippet {
+		void handle(Event event) {
+			switch (event) {
+				case Created created -> System.out.println("created");
+				//case Dispatched dispatched -> System.out.println("dispatched"); # 'switch' statement does not cover all possible input values
+			}
+		}
+	}*/
+	
+	/**
+	 * 编译期错误没法作为普通断言写在同一个编译单元里(写了本类自己就编不过),
+	 * 所以把违规代码写进临时文件, 用 JDK 自带的 javac API 编译并收集诊断。
+	 */
+	private List<Diagnostic<? extends JavaFileObject>> compileExpectingFailure(String simpleName, String source)
+			throws IOException {
+		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+		Assertions.assertNotNull(compiler, "当前 JRE 不含 javac, 无法验证编译期错误");
+		
+		Path snippetDir = Files.createDirectories(tempDir.resolve(simpleName));
+		Path sourceFile = snippetDir.resolve(simpleName + ".java");
+		Files.writeString(sourceFile, source);
+		
+		DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+		try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(diagnostics, null, null)) {
+			Boolean compiled = compiler.getTask(null, fileManager, diagnostics, List.of("-proc:none"), null,
+					fileManager.getJavaFileObjects(sourceFile)).call();
+			Assertions.assertFalse(compiled, () -> "期望编译失败, 实际却编译通过:\n" + source);
+		}
+		return diagnostics.getDiagnostics();
 	}
 	
 	// ========================================================================
@@ -503,6 +597,11 @@ public class Java21SealedRecordSwitchSyntaxDemoTest {
 		Assertions.assertEquals("wild:9", unboxAny(new Box<>(9)));
 		Assertions.assertEquals("null", unboxAny(null));
 	}
+	
+	/**
+	 * 泛型 record: 演示泛型 record 模式。
+	 */
+	//record Box<T>(T value) {}
 	
 	/**
 	 * 选择器静态类型已经是 Box<String>, 写具体实参安全且可校验。

@@ -21,6 +21,7 @@
             <groupId>com.awesomecopilot</groupId>
             <artifactId>commons-lang</artifactId>
             <version>${project.parent.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.awesomecopilot</groupId>
