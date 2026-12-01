@@ -1,14 +1,14 @@
 package com.awesomecopilot.jackson.core;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
-import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class JacksonModulesStudyTest {
 
 	@Test
 	public void testAllRegistedModules() {
 		ObjectMapper mapper = new ObjectMapper();
-		mapper = mapper.rebuild().findAndAddModules().build();
+		mapper.findAndRegisterModules();
 	}
 }

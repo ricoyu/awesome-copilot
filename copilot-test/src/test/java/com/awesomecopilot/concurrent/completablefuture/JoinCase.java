@@ -1,6 +1,6 @@
 package com.awesomecopilot.concurrent.completablefuture;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;

@@ -1,6 +1,6 @@
 package com.awesomecopilot.bitop;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class BitHash {
 

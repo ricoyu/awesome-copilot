@@ -9,7 +9,7 @@ import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
 
 import org.apache.commons.io.FileUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class FileDownloadTest {
 

@@ -1,6 +1,6 @@
 package com.awesomecopilot.methodhandles;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.lang.invoke.MethodHandles;
 

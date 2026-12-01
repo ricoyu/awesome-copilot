@@ -1,10 +1,10 @@
 package com.awesomecopilot.jackson.nested;
 
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.deser.std.StdDeserializer;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
 import java.io.IOException;
 
@@ -29,8 +29,8 @@ public class ProductDeserializer extends StdDeserializer<Product> {
 	}
 	
 	@Override
-	public Product deserialize(JsonParser jp, DeserializationContext ctxt) throws JacksonException {
-		JsonNode productNode = jp.readValueAsTree();
+	public Product deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException, JsonProcessingException {
+		JsonNode productNode = jp.getCodec().readTree(jp);
 		Product product = new Product();
 		product.setId(productNode.get("id").textValue());
 		product.setName(productNode.get("name").textValue());

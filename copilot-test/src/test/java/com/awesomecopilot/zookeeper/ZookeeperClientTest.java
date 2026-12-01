@@ -1,13 +1,13 @@
 package com.awesomecopilot.zookeeper;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.Before;
+import org.junit.Test;
 
 public class ZookeeperClientTest {
 	
 	private ZookeeperClient zookeeperClient;
 	
-	@BeforeEach
+	@Before
 	public void setup() {
 		zookeeperClient = ZookeeperClient.initialize("localhost:2181", 4000);
 	}

@@ -1,6 +1,6 @@
 package com.awesomecopilot.concurrent.threadpool;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;

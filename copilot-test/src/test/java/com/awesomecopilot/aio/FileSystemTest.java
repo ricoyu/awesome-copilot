@@ -4,7 +4,7 @@ import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Path;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class FileSystemTest {
 

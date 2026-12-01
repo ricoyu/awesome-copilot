@@ -1,13 +1,13 @@
 package com.awesomecopilot.kryo;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.common.lang.utils.KryoUtils;
 import com.awesomecopilot.jackson.nested.Product;
 import com.awesomecopilot.jackson.nested.ProductDeserializer;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * <p>
@@ -27,7 +27,7 @@ public class KryoUtilsTest {
 		ObjectMapper objectMapper = new ObjectMapper();
 		SimpleModule simpleModule = new SimpleModule();
 		simpleModule.addDeserializer(Product.class, new ProductDeserializer());
-		objectMapper = objectMapper.rebuild().addModule(simpleModule).build();
+		objectMapper.registerModule(simpleModule);
 		
 		String json = IOUtils.readClassPathFileAsString("nested-json.json");
 		Product product = objectMapper.readValue(json, Product.class);

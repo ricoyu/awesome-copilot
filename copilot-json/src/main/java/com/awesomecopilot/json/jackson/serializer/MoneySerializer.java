@@ -1,9 +1,9 @@
 package com.awesomecopilot.json.jackson.serializer;
 
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ValueSerializer;
-import tools.jackson.databind.SerializationContext;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -26,7 +26,7 @@ import java.util.Locale;
  * @author Rico Yu  ricoyu520@gmail.com
  * @version 1.0
  */
-public class MoneySerializer extends ValueSerializer<BigDecimal> {
+public class MoneySerializer extends JsonSerializer<BigDecimal> {
 
 	/**
 	 * 固定 US Locale 符号: 小数点 '.', 千分位 ',', 避免 JVM 默认 Locale 影响
@@ -44,8 +44,8 @@ public class MoneySerializer extends ValueSerializer<BigDecimal> {
 	});
 
 	@Override
-	public void serialize(BigDecimal value, JsonGenerator jgen, SerializationContext provider) throws JacksonException,
-			JacksonException {
+	public void serialize(BigDecimal value, JsonGenerator jgen, SerializerProvider provider) throws IOException,
+			JsonProcessingException {
 		if (value == null) {
 			jgen.writeString("0.00");
 			return;

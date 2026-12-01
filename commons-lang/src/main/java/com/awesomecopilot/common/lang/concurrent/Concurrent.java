@@ -12,7 +12,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
@@ -57,23 +56,6 @@ public final class Concurrent {
 	 * @on
 	 */
 	private static final ExecutorService IO_POOL = TtlExecutors.getTtlExecutorService(ioConcentratedFixedThreadPool());
-
-	/**
-	 * 虚拟线程通道, 每个任务一条虚拟线程。<p/>
-	 * 不接管默认路径, 只有调用方显式用 submitVirtual / executeVirtual 才会走到这里, 老的
-	 * submit / execute 仍旧落在 IO_POOL 上。<p/>
-	 * 适用: 一次要扇出很多任务且任务大部分时间在等下游(DB/RPC/MQ), 例如并行拉几十路数据。
-	 * 不适用: CPU 密集任务(没有等待可让, 换过去只是多几千条虚拟线程排队等 CPU),
-	 * 以及下游本身有余量却需要限流保护的场景 —— 这个通道没有队列上限, 提交多快就派发多快,
-	 * 拿不到 IO_POOL 那种"队列 2600 满了抛 RejectedExecutionException"的背压信号,
-	 * 需要限流请调用方自己套 Semaphore, 或者继续用 IO_POOL。<p/>
-	 * 上下文传递不用另外包装: TransmittableThreadLocal 本身是 InheritableThreadLocal 的子类,
-	 * 每条任务都新建虚拟线程, 新建那一刻就取到提交线程当时的值(等同提交时刻快照, 提交后父线程改值
-	 * 不影响已提交任务), 所以这里不必像 IO_POOL 那样再套一层 TtlExecutors —— 池线程是复用的,
-	 * 创建时刻可能早于赋值时刻, 才需要包装。该结论由 ConcurrentVirtualChannelTest 实测确认。
-	 */
-	private static final ExecutorService IO_VIRTUAL_POOL = Executors.newThreadPerTaskExecutor(
-			Thread.ofVirtual().name("copilot-vt-", 0).factory());
 
 	/**
 	 * 负责执行延迟任务
@@ -148,31 +130,6 @@ public final class Concurrent {
 		});
 		addCompleteFuture(completableFuture);
 		return new FutureResult<>(completableFuture);
-	}
-
-	/**
-	 * 提交一个异步任务到虚拟线程通道并执行, 语义与 {@link #submit(Supplier)} 一致, 只是执行载体换成
-	 * 每个任务一条虚拟线程
-	 *
-	 * @param <T>
-	 * @param supplier
-	 * @return FutureResult<T>
-	 */
-	public static <T> FutureResult<T> submitVirtual(Supplier<T> supplier) {
-		CompletableFuture<T> completableFuture = CompletableFuture.supplyAsync(supplier, IO_VIRTUAL_POOL);
-		// 与 IO_POOL 路径一样把 future 记进调用方线程的收集器, 否则 await() 以为没事可做就返回了
-		addCompleteFuture(completableFuture);
-		return new FutureResult<>(completableFuture);
-	}
-
-	/**
-	 * 提交一个异步任务到虚拟线程通道并执行, 语义与 {@link #execute(Runnable)} 一致
-	 *
-	 * @param task
-	 */
-	public static void executeVirtual(Runnable task) {
-		CompletableFuture<Void> completableFuture = CompletableFuture.runAsync(task, IO_VIRTUAL_POOL);
-		addCompleteFuture(completableFuture);
 	}
 
 	/**

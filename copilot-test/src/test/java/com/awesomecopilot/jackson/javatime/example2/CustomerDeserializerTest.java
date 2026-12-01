@@ -1,16 +1,14 @@
 package com.awesomecopilot.jackson.javatime.example2;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.PropertyAccessor;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.module.SimpleModule;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.SerializationFeature;
-import tools.jackson.databind.ext.javatime.deser.LocalDateDeserializer;
-import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import com.awesomecopilot.json.jackson.serializer.LocalDateSerializer;
 import com.awesomecopilot.json.jackson.serializer.LocalDateTimeSerializer;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -50,22 +48,21 @@ public class CustomerDeserializerTest {
 				// create formatter, using UTC as timezone
 				.toFormatter().withZone(ZoneOffset.UTC);
 
-		// Jackson 3: java.time 内建; 这里注册的是自定义 formatter ser/deser, 用 SimpleModule + builder 链
-		SimpleModule module = new SimpleModule();
+		ObjectMapper objectMapper = new ObjectMapper();
+		JavaTimeModule module = new JavaTimeModule();
 		// add the LocalDateDeserializer with the custom formatter
 		module.addDeserializer(LocalDate.class, new LocalDateDeserializer(formatter));
 		module.addSerializer(LocalDate.class, new LocalDateSerializer());
 		module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(formatter));
 		module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer());
-		ObjectMapper objectMapper = JsonMapper.builder()
-				.addModule(module)
-				.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
-				.changeDefaultVisibility(vc -> vc
-						.withVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY)
-						.withVisibility(PropertyAccessor.GETTER, JsonAutoDetect.Visibility.PUBLIC_ONLY)
-						.withVisibility(PropertyAccessor.SETTER, JsonAutoDetect.Visibility.PUBLIC_ONLY)
-						.withVisibility(PropertyAccessor.CREATOR, JsonAutoDetect.Visibility.NONE))
-				.build();
+		objectMapper.registerModule(module);
+		
+		objectMapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+		objectMapper.setVisibility(objectMapper.getSerializationConfig().getDefaultVisibilityChecker()
+				.withFieldVisibility(JsonAutoDetect.Visibility.ANY)
+				.withGetterVisibility(JsonAutoDetect.Visibility.PUBLIC_ONLY)
+				.withSetterVisibility(JsonAutoDetect.Visibility.PUBLIC_ONLY)
+				.withCreatorVisibility(JsonAutoDetect.Visibility.NONE));
 		
 		FbProfile fbProfile = new FbProfile();
 		fbProfile.setBirthday(LocalDate.of(1982, 11, 9));

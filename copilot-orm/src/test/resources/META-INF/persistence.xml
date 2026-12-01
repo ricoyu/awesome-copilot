@@ -1,5 +1,7 @@
 <persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.1">
   <persistence-unit name="orm-test">
+    <!-- JPA XSD 要求 mapping-file 位于 class 元素之前(Hibernate 6 严格校验顺序) -->
+    <mapping-file>named-sql/book_namedsql.hbm.xml</mapping-file>
     <!-- 测试实体全部显式列出, 不走包扫描 -->
     <class>com.awesomecopilot.orm.it.entity.Book</class>
     <class>com.awesomecopilot.orm.it.entity.Product</class>
@@ -8,7 +10,6 @@
     <class>com.awesomecopilot.orm.it.entity.ShelfItem</class>
     <class>com.awesomecopilot.orm.it.entity.Shipment</class>
     <class>com.awesomecopilot.orm.it.entity.Note</class>
-    <mapping-file>named-sql/book_namedsql.hbm.xml</mapping-file>
     <properties>
       <property name="jakarta.persistence.jdbc.driver" value="org.h2.Driver"/>
       <property name="jakarta.persistence.jdbc.url" value="jdbc:h2:mem:ormtest;DB_CLOSE_DELAY=-1"/>

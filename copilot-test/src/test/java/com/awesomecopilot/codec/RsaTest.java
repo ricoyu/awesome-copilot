@@ -3,7 +3,7 @@ package com.awesomecopilot.codec;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import lombok.SneakyThrows;
 import org.apache.commons.codec.binary.Base64;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.security.KeyFactory;
 import java.security.KeyPair;

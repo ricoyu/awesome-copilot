@@ -57,8 +57,8 @@ public abstract class AbstractRequestBuilder {
 		}
 		
 		String credentialsString = username + ":" + password;
-		byte[] encodedBytes = Base64.getEncoder().encode(credentialsString.getBytes());
-		String encodedCredentials = new String(encodedBytes);
+		byte[] encodedBytes = Base64.getEncoder().encode(credentialsString.getBytes(UTF8));
+		String encodedCredentials = new String(encodedBytes, UTF8);
 		headers.set(HttpHeaders.AUTHORIZATION, "Basic " + encodedCredentials);
 		
 		return this;

@@ -3,9 +3,7 @@ package com.awesomecopilot.common.lang.concurrent;
 import java.util.Objects;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionHandler;
-import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -70,16 +68,6 @@ public final class CopilotExecutors {
 	 * 线程池饱和策略
 	 */
 	private Object rejectPolicy = ABORT_WITH_REPORT;
-
-	/**
-	 * 是否使用虚拟线程（JDK 21+），{@code true} 时 {@link #build()} 返回
-	 * {@link Executors#newVirtualThreadPerTaskExecutor()} 风格的 ExecutorService。
-	 * <p>
-	 * 虚拟线程模式下，corePoolSize / maximumPoolSize / queueSize / keepAliveTime /
-	 * allowCoreThreadTimeout / prestartAllCoreThreads / rejectPolicy 等平台线程相关
-	 * 参数均不生效，仅 poolName 用于线程命名。
-	 */
-	private boolean useVirtualThreads = false;
 	
 	private CopilotExecutors(String poolName, int corePoolSize, boolean allowCoreThreadTimeOut) {
 		this.poolName = poolName;
@@ -203,24 +191,7 @@ public final class CopilotExecutors {
 		return this;
 	}
 	
-	/**
-	 * 启用虚拟线程模式（JDK 21+），{@link #build()} 将返回一个虚拟线程 ExecutorService，
-	 * 每个任务创建一个新的虚拟线程执行，适合大量短生命周期的 I/O 密集型任务。
-	 * <p>
-	 * 启用后，平台线程池相关参数（核心/最大线程数、队列长度、keepAlive 等）均不生效。
-	 *
-	 * @return CopilotExecutors
-	 */
-	public CopilotExecutors virtualThreads() {
-		this.useVirtualThreads = true;
-		return this;
-	}
-
 	public ExecutorService build() {
-		if (useVirtualThreads) {
-			ThreadFactory factory = Thread.ofVirtual().name(poolName + "-", 0).factory();
-			return Executors.newThreadPerTaskExecutor(factory);
-		}
 		//P2-34: maxPoolSizeToCorePoolSize() 读调用当时的 corePoolSize, 链式顺序颠倒
 		//(先调它再设 core)会让 core > max, 修复前到 ThreadPoolExecutor 构造器才抛一句
 		//没有消息的 IllegalArgumentException。在入口处校验并说明两个值。

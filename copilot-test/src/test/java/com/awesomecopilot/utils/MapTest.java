@@ -1,7 +1,7 @@
 package com.awesomecopilot.utils;
 
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.Collections;
 import java.util.HashMap;

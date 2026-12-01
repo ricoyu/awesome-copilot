@@ -8,7 +8,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class DifferentTimeZoneTest {
 

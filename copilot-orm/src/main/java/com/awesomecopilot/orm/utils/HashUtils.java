@@ -4,6 +4,7 @@ import com.awesomecopilot.orm.exception.NoSuchHashAlgorithmException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
@@ -19,7 +20,7 @@ public final class HashUtils {
 			logger.error("不支持该Hash算法[{}]", "SHA-256");
 			throw new NoSuchHashAlgorithmException(e);
 		}
-		byte[] encodedhash = digest.digest(source.getBytes());
+		byte[] encodedhash = digest.digest(source.getBytes(StandardCharsets.UTF_8));
 		
 		StringBuffer hexString = new StringBuffer();
 	    for (int i = 0; i < encodedhash.length; i++) {

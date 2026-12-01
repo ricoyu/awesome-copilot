@@ -1,12 +1,13 @@
 package com.awesomecopilot.json.jackson.serializer;
 
 import com.awesomecopilot.json.jackson.serializer.annotation.Precision;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.BeanProperty;
-import tools.jackson.databind.DatabindException;
-import tools.jackson.databind.ValueSerializer;
-import tools.jackson.databind.SerializationContext;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.BeanProperty;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.ser.ContextualSerializer;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -18,7 +19,7 @@ import java.math.RoundingMode;
  * ② writeNumber(bd) 替代 floatValue() 保留补零语义;
  * ③ createContextual 判 property != null 防 NPE.
  */
-public class FloatContextualSerializer extends ValueSerializer<Float> {
+public class FloatContextualSerializer extends JsonSerializer<Float> implements ContextualSerializer {
 
 	private int precision = 0;
 
@@ -31,8 +32,8 @@ public class FloatContextualSerializer extends ValueSerializer<Float> {
 	}
 
 	@Override
-	public void serialize(Float value, JsonGenerator gen, SerializationContext serializers)
-			throws JacksonException {
+	public void serialize(Float value, JsonGenerator gen, SerializerProvider serializers)
+			throws IOException, JsonProcessingException {
 		if (precision == 0) {
 			gen.writeNumber(value.floatValue());
 		} else {
@@ -47,8 +48,8 @@ public class FloatContextualSerializer extends ValueSerializer<Float> {
 	}
 
 	@Override
-	public ValueSerializer<?> createContextual(SerializationContext prov, BeanProperty property)
-			throws DatabindException {
+	public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property)
+			throws JsonMappingException {
 		// M5-③ 修复: 根值/List 元素/Map value 上下文 Jackson 传 null, 不判空即 NPE
 		if (property != null) {
 			Precision precision = property.getAnnotation(Precision.class);

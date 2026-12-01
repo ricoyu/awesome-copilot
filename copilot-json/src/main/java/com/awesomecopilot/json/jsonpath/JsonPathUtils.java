@@ -7,14 +7,13 @@ import com.awesomecopilot.json.jsonpath.context.DocumentContext;
 import com.awesomecopilot.json.jsonpath.context.JsonContext;
 import com.awesomecopilot.json.jsonpath.context.JsonPathCache;
 import com.awesomecopilot.json.jsonpath.mapper.JacksonMappingProvider;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.JsonPath;
 import com.jayway.jsonpath.Option;
-import com.jayway.jsonpath.spi.json.Jackson3JsonProvider;
+import com.jayway.jsonpath.spi.json.JacksonJsonProvider;
 import com.jayway.jsonpath.spi.json.JsonProvider;
 import com.jayway.jsonpath.spi.mapper.MappingProvider;
 import org.slf4j.Logger;
@@ -71,7 +70,7 @@ public final class JsonPathUtils {
     static {
         // provider 必须复用全局装饰过的 mapper: 无参构造会自建一个未带装饰配置的 ObjectMapper,
         // 导致 ALLOW_SINGLE_QUOTES 等解析端配置只在一半场景生效(与 JacksonUtils.toObject 行为不一致)
-        JsonProvider jsonProvider = new Jackson3JsonProvider(JacksonUtils.objectMapper());
+        JsonProvider jsonProvider = new JacksonJsonProvider(JacksonUtils.objectMapper());
         MappingProvider mappingProvider = new JacksonMappingProvider(JacksonUtils.objectMapper());
 
         CONFIG = Configuration.builder()
@@ -86,9 +85,8 @@ public final class JsonPathUtils {
      * 一个完整JSON文档(readTree会校验尾部多余内容). 独立实例, 不共享全局装饰mapper,
      * 避免把 Date 装饰等无关配置带进来.
      */
-    private static final ObjectMapper EMBEDDED_JSON_READER = JsonMapper.builder()
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .build();
+    private static final ObjectMapper EMBEDDED_JSON_READER = new ObjectMapper()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     /**
      * 内嵌JSON字符串最大展开层数, 防御异常深嵌套
@@ -155,7 +153,7 @@ public final class JsonPathUtils {
                         obj = unwrappedRoot;
                     }
                 }
-                // Jackson3JsonProvider.parse 产出的是 Map/List 树(非JsonNode), 在这棵树上展开内嵌JSON
+                // JacksonJsonProvider.parse 产出的是 Map/List 树(非JsonNode), 在这棵树上展开内嵌JSON
                 unwrapEmbeddedJson(obj, 0);
             }
             return new JsonContext(obj, CONFIG);
@@ -340,7 +338,7 @@ public final class JsonPathUtils {
         if (result instanceof Collection) {
             return ((Collection<?>) result).isEmpty();
         }
-        // 旧版这里还有一个 org.json.JSONArray 分支, 但 CONFIG 用的是 Jackson3JsonProvider,
+        // 旧版这里还有一个 org.json.JSONArray 分支, 但 CONFIG 用的是 JacksonJsonProvider,
         // 路径结果只会是 Map/List/标量, JSONArray 分支永远走不到, 已删
         return false;
     }
@@ -545,7 +543,7 @@ public final class JsonPathUtils {
             return null;
         }
 
-        // Jackson3JsonProvider 的路径结果只会是 List/Map/标量, 旧版的 org.json.JSONArray 分支永远走不到, 已删
+        // JacksonJsonProvider 的路径结果只会是 List/Map/标量, 旧版的 org.json.JSONArray 分支永远走不到, 已删
         if (result instanceof List) {
             List list = (List) result;
             if (list.size() == 0) {

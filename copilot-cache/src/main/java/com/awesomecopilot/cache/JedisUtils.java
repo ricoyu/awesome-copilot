@@ -18,8 +18,7 @@ import com.awesomecopilot.common.lang.concurrent.CopilotThreadExecutor;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.common.lang.utils.PrimitiveUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.JavaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.GeoCoordinate;
@@ -29,6 +28,7 @@ import redis.clients.jedis.Pipeline;
 import redis.clients.jedis.args.GeoUnit;
 import redis.clients.jedis.resps.GeoRadiusResponse;
 
+import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -57,6 +57,7 @@ import static com.awesomecopilot.json.jackson.JacksonUtils.toJson;
 import static com.awesomecopilot.json.jackson.JacksonUtils.toList;
 import static com.awesomecopilot.json.jackson.JacksonUtils.toObject;
 import static java.lang.String.join;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.MINUTES;
 import static java.util.stream.Collectors.*;
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -588,7 +589,7 @@ public final class JedisUtils {
 	public static String get(byte[] key) {
 		byte[] value = jedisOperations.get(key);
 		if (value != null && value.length > 0) {
-			return new String(value);
+			return new String(value, UTF_8);
 		}
 		return null;
 	}
@@ -1790,7 +1791,7 @@ public final class JedisUtils {
 		public static HSet hset(byte[] key, byte[] field, byte[] value, long ttl) {
 			
 			
-			String zsetKey = timeoutZsetKey(new String(key));
+			String zsetKey = timeoutZsetKey(new String(key, UTF_8));
 			Long result = (Long) evalLua("hash.lua", key, 2,
 				key, // hash key
 					toBytes(zsetKey), // zset key
@@ -1865,7 +1866,7 @@ public final class JedisUtils {
 		public static byte[] hget(byte[] key, byte[] field) {
 			
 			
-			String zsetKey = timeoutZsetKey(new String(key));
+			String zsetKey = timeoutZsetKey(new String(key, UTF_8));
 			byte[] data = (byte[]) evalLua("hash.lua", key, 2,
 				toBytes(key), // hash key
 					toBytes(zsetKey), // zset key
@@ -1910,7 +1911,7 @@ public final class JedisUtils {
 			}
 			try {
 				return JacksonUtils.objectMapper().readValue(UnMarshaller.toString(data), javaType);
-			} catch (JacksonException e) {
+			} catch (IOException e) {
 				log.error("Convert value to Collection type failed", e);
 				throw new JedisValueOperationException(e);
 			}
@@ -1976,7 +1977,7 @@ public final class JedisUtils {
 							(entry) -> {
 								try {
 									return JacksonUtils.objectMapper().readValue(UnMarshaller.toString(entry.getValue()), javaType);
-								} catch (JacksonException e) {
+								} catch (IOException e) {
 									log.error("Convert value to Collection type failed", e);
 									throw new JedisValueOperationException(e);
 								}
@@ -2011,7 +2012,7 @@ public final class JedisUtils {
 							(entry) -> {
 								try {
 									return JacksonUtils.objectMapper().readValue(UnMarshaller.toString(entry.getValue()), javaType);
-								} catch (JacksonException e) {
+								} catch (IOException e) {
 									log.error("Convert value to Collection type failed", e);
 									throw new JedisValueOperationException(e);
 								}

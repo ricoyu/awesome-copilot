@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 
 /**
@@ -30,9 +31,9 @@ public class ByteUtils {
 		// 先检查一下是不是原子类型, 是的话直接toString
 		String primitive = PrimitiveUtils.toString(obj);
 		if (primitive != null) {
-			return primitive.getBytes();
+			return primitive.getBytes(UTF_8);
 		} else if (String.class.isInstance(obj)) {
-			return ((String) obj).getBytes();
+			return ((String) obj).getBytes(UTF_8);
 		} else if (Collection.class.isInstance(obj)) {
 			return JacksonUtils.toBytes(obj);
 		} else {// key不可序列化
@@ -44,26 +45,26 @@ public class ByteUtils {
 		if (value == null) {
 			return new byte[0];
 		}
-		return value.getBytes();
+		return value.getBytes(UTF_8);
 	}
 
 	public static byte[] toBytes(long value) {
-		return String.valueOf(value).getBytes();
+		return String.valueOf(value).getBytes(UTF_8);
 	}
 
 	public static byte[] toBytes(int value) {
-		return String.valueOf(value).getBytes();
+		return String.valueOf(value).getBytes(UTF_8);
 	}
 
 	public static byte[] toBytes(double value) {
-		return String.valueOf(value).getBytes();
+		return String.valueOf(value).getBytes(UTF_8);
 	}
 
 	public static byte[] toBytes(BigDecimal value) {
 		if (value == null) {
 			return new byte[0];
 		}
-		return String.valueOf(value).getBytes();
+		return String.valueOf(value).getBytes(UTF_8);
 	}
 
 	public static byte[] toBytes(long time, TimeUnit timeUnit) {

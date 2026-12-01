@@ -1,10 +1,9 @@
 package com.awesomecopilot.search8x.introspector;
 
 import com.awesomecopilot.search8x.annotation.DocId;
-import tools.jackson.databind.PropertyName;
-import tools.jackson.databind.cfg.MapperConfig;
-import tools.jackson.databind.introspect.Annotated;
-import tools.jackson.databind.introspect.NopAnnotationIntrospector;
+import com.fasterxml.jackson.databind.PropertyName;
+import com.fasterxml.jackson.databind.introspect.Annotated;
+import com.fasterxml.jackson.databind.introspect.NopAnnotationIntrospector;
 
 import java.util.Arrays;
 import java.util.List;
@@ -14,7 +13,7 @@ public class DocIdAnnotationIntrospector extends NopAnnotationIntrospector {
     private static final PropertyName ID_NAME = PropertyName.construct("_id");
     
     @Override
-    public PropertyName findNameForDeserialization(MapperConfig<?> config, Annotated a) {
+    public PropertyName findNameForDeserialization(Annotated a) {
         // 先检查是否有 @DocId
         if (a.hasAnnotation(DocId.class)) {
             // 主名称使用字段本身的名称（通常是 "id"），或者固定为 "id"
@@ -26,7 +25,7 @@ public class DocIdAnnotationIntrospector extends NopAnnotationIntrospector {
     
     // 可选：如果你也希望序列化时把字段输出为 _id
     @Override
-    public PropertyName findNameForSerialization(MapperConfig<?> config, Annotated a) {
+    public PropertyName findNameForSerialization(Annotated a) {
         if (a.hasAnnotation(DocId.class)) {
             return PropertyName.USE_DEFAULT;
         }
@@ -34,7 +33,7 @@ public class DocIdAnnotationIntrospector extends NopAnnotationIntrospector {
     }
     
     @Override
-    public List<PropertyName> findPropertyAliases(MapperConfig<?> config, Annotated a) {
+    public List<PropertyName> findPropertyAliases(Annotated a) {
         if (a.hasAnnotation(DocId.class)) {
             return Arrays.asList(PropertyName.construct("_id"));
         }

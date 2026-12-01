@@ -3,6 +3,8 @@ package com.awesomecopilot.common.lang.utils;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 /**
  * 原子操作帮助类
  * <p>
@@ -238,7 +240,7 @@ public final class PrimitiveUtils {
             return (String) value;
         }
         if (value instanceof byte[]) {
-            return new String((byte[]) value);
+            return new String((byte[]) value, UTF_8);
         }
 
         return null;
@@ -249,7 +251,7 @@ public final class PrimitiveUtils {
     }
 
     private static String toString(byte[] data) {
-        return new String(data);
+        return new String(data, UTF_8);
     }
 
     /**

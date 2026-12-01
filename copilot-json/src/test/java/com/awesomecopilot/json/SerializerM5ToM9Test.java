@@ -6,11 +6,11 @@ import com.awesomecopilot.json.jackson.serializer.LocalDateTimeSerializer;
 import com.awesomecopilot.json.jackson.serializer.MoneySerializer;
 import com.awesomecopilot.json.jackson.serializer.annotation.Precision;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.databind.BeanProperty;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationContext;
-import tools.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.BeanProperty;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import lombok.Data;
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +56,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(Double.class, new DoubleContextualSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		DoubleHolder holder = new DoubleHolder();
 		holder.setValue(2.675d);
@@ -74,7 +74,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(Double.class, new DoubleContextualSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		DoubleHolder holder = new DoubleHolder();
 		holder.setValue(1.0d);
@@ -93,7 +93,7 @@ public class SerializerM5ToM9Test {
 		DoubleContextualSerializer serializer = new DoubleContextualSerializer();
 		// 直接传 null property, 不应抛 NPE
 		ObjectMapper mapper = new ObjectMapper();
-		SerializationContext prov = mapper._serializationContext();
+		SerializerProvider prov = mapper.getSerializerProviderInstance();
 
 		Object result = serializer.createContextual(prov, null);
 		assertThat(result).isSameAs(serializer);
@@ -107,7 +107,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(Double.class, new DoubleContextualSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		List<Double> list = List.of(1.5, 2.5, 3.5);
 		String json = mapper.writeValueAsString(list);
@@ -127,7 +127,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(Float.class, new FloatContextualSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		FloatHolder holder = new FloatHolder();
 		holder.setValue(2.675f);
@@ -142,7 +142,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(Float.class, new FloatContextualSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		FloatHolder holder = new FloatHolder();
 		holder.setValue(1.0f);
@@ -155,7 +155,7 @@ public class SerializerM5ToM9Test {
 	public void m5_float_createContextual_handlesNullProperty() throws Exception {
 		FloatContextualSerializer serializer = new FloatContextualSerializer();
 		ObjectMapper mapper = new ObjectMapper();
-		SerializationContext prov = mapper._serializationContext();
+		SerializerProvider prov = mapper.getSerializerProviderInstance();
 
 		Object result = serializer.createContextual(prov, null);
 		assertThat(result).isSameAs(serializer);
@@ -177,7 +177,7 @@ public class SerializerM5ToM9Test {
 			ObjectMapper mapper = new ObjectMapper();
 			SimpleModule module = new SimpleModule();
 			module.addSerializer(BigDecimal.class, new MoneySerializer());
-			mapper = mapper.rebuild().addModule(module).build();
+			mapper.registerModule(module);
 
 			String json = mapper.writeValueAsString(new BigDecimal("12333.23"));
 			// 修复后: 固定 US 符号, 12,333.23 (不是 12.333,23)
@@ -196,7 +196,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(BigDecimal.class, new MoneySerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		// 2.245 → HALF_UP → 2.25; HALF_EVEN → 2.24
 		String json = mapper.writeValueAsString(new BigDecimal("2.245"));
@@ -212,7 +212,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(BigDecimal.class, new MoneySerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		// Jackson 对 null 值直接写 null, 不调用自定义 serialize()
 		String json = mapper.writeValueAsString((BigDecimal) null);
@@ -224,7 +224,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(BigDecimal.class, new MoneySerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		// 旧实现 format2Currency(5,2) 曾输出 "005.00" (补前导零), 修复后不应
 		String json = mapper.writeValueAsString(new BigDecimal("5"));
@@ -245,7 +245,7 @@ public class SerializerM5ToM9Test {
 		com.awesomecopilot.json.jackson.serializer.LocalDateSerializer serializer =
 				new com.awesomecopilot.json.jackson.serializer.LocalDateSerializer(true);
 		module.addSerializer(LocalDate.class, serializer);
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		LocalDate date = LocalDate.of(2024, 10, 15);
 		String json = mapper.writeValueAsString(date);
@@ -275,7 +275,7 @@ public class SerializerM5ToM9Test {
 		// 注册自定义 LocalDateSerializer (useTimestamp=false)
 		module.addSerializer(LocalDate.class,
 				new com.awesomecopilot.json.jackson.serializer.LocalDateSerializer(false));
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		LocalDateWithFormat obj = new LocalDateWithFormat();
 		obj.setDate(LocalDate.of(2024, 10, 15));
@@ -295,7 +295,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		// 2024-10-15T21:46:40.123 +8
 		LocalDateTime dt = LocalDateTime.of(2024, 10, 15, 21, 46, 40, 123_000_000);
@@ -321,7 +321,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		LocalDateTimeWithFormat obj = new LocalDateTimeWithFormat();
 		obj.setDateTime(LocalDateTime.of(2024, 10, 15, 21, 46, 40));
@@ -348,7 +348,7 @@ public class SerializerM5ToM9Test {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		MixedLocalDateTime obj = new MixedLocalDateTime();
 		obj.setFormatted(LocalDateTime.of(2024, 10, 15, 0, 0));
@@ -381,7 +381,7 @@ public class SerializerM5ToM9Test {
 		com.awesomecopilot.json.jackson.serializer.LocalTimeSerializer serializer =
 				new com.awesomecopilot.json.jackson.serializer.LocalTimeSerializer(true, null);
 		module.addSerializer(LocalTime.class, serializer);
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		LocalTimeTimestampHolder holder = new LocalTimeTimestampHolder();
 		holder.setTime(LocalTime.of(14, 30, 45, 123_000_000));
@@ -411,7 +411,7 @@ public class SerializerM5ToM9Test {
 		module.addSerializer(LocalTime.class,
 				new com.awesomecopilot.json.jackson.serializer.LocalTimeSerializer(
 						java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 
 		LocalTimeStringHolder holder = new LocalTimeStringHolder();
 		holder.setTime(LocalTime.of(14, 30, 45));

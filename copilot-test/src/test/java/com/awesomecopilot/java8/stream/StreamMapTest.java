@@ -1,6 +1,6 @@
 package com.awesomecopilot.java8.stream;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

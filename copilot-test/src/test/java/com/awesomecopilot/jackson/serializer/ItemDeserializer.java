@@ -2,12 +2,12 @@ package com.awesomecopilot.jackson.serializer;
 
 import java.io.IOException;
 
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.deser.std.StdDeserializer;
-import tools.jackson.databind.node.IntNode;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+import com.fasterxml.jackson.databind.node.IntNode;
 
 public class ItemDeserializer extends StdDeserializer<Item> {
 
@@ -28,8 +28,8 @@ public class ItemDeserializer extends StdDeserializer<Item> {
 	 * own Item entity.
 	 */
 	@Override
-	public Item deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
-		JsonNode node = p.readValueAsTree();
+	public Item deserialize(JsonParser p, DeserializationContext ctxt) throws IOException, JsonProcessingException {
+		JsonNode node = p.getCodec().readTree(p);
 		int id = (Integer) ((IntNode) node.get("id")).numberValue();
 		String itemName = node.get("itemName").asText();
 		int userId = (Integer) ((IntNode) node.get("createdBy")).numberValue();

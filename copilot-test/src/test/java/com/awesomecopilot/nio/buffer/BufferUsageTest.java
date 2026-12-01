@@ -1,7 +1,7 @@
 package com.awesomecopilot.nio.buffer;
 
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;

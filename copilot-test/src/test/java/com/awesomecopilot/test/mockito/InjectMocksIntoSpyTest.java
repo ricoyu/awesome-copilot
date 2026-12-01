@@ -1,8 +1,8 @@
 package com.awesomecopilot.test.mockito;
 
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
@@ -27,7 +27,7 @@ public class InjectMocksIntoSpyTest {
 	
 	private MyDictionary spyDic = null;
 	
-	@BeforeEach
+	@Before
 	public void init() {
 		MockitoAnnotations.initMocks(this);
 		spyDic = Mockito.spy(new MyDictionary(wordMap));
@@ -36,7 +36,7 @@ public class InjectMocksIntoSpyTest {
 	@Test
 	public void whenUseInjectMocksAnnotation_thenCorrect() {
 		Mockito.when(wordMap.get("aWord")).thenReturn("aMeaning");
-		Assertions.assertEquals("aMeaning", spyDic.getMeaning("aWord"));
+		Assert.assertEquals("aMeaning", spyDic.getMeaning("aWord"));
 	}
 	
 	public class MyDictionary {

@@ -1,11 +1,8 @@
 package com.awesomecopilot.jackson.inherit;
 
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import tools.jackson.core.*;
-import tools.jackson.databind.*;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
-import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
+import com.fasterxml.jackson.core.*;
+import com.fasterxml.jackson.databind.*;
 
 import java.util.*;
 
@@ -21,13 +18,9 @@ import java.util.*;
  */
 public class InheritDemo {
 	
-	public static void main(String[] args) throws JacksonException {
-		PolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
-				.allowIfSubType(Vehicle.class)
-				.build();
-		ObjectMapper mapper = JsonMapper.builder()
-				.activateDefaultTyping(ptv, DefaultTyping.OBJECT_AND_NON_CONCRETE)
-				.build();
+	public static void main(String[] args) throws JsonProcessingException {
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.enableDefaultTyping();
 		
 		Car car = new Car("Mercedes-Benz", "S500", 5, 250.0);
 		Truck truck = new Truck("Isuzu", "NQR", 7500.0);

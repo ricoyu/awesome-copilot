@@ -1,9 +1,9 @@
 package com.awesomecopilot.json.jackson.serializer;
 
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ValueSerializer;
-import tools.jackson.databind.SerializationContext;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
 
 import java.io.IOException;
 
@@ -18,11 +18,11 @@ import java.io.IOException;
  * @author Rico Yu  ricoyu520@gmail.com
  * @version 1.0
  */
-public class NullKeySerializer extends ValueSerializer<Object> {
+public class NullKeySerializer extends JsonSerializer<Object> {
 
 	@Override
-	public void serialize(Object nullKey, JsonGenerator jsonGenerator, SerializationContext unused)
-			throws JacksonException {
-		jsonGenerator.writeName("");
+	public void serialize(Object nullKey, JsonGenerator jsonGenerator, SerializerProvider unused)
+			throws IOException, JsonProcessingException {
+		jsonGenerator.writeFieldName("");
 	}
 }

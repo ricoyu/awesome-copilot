@@ -3,8 +3,8 @@ package com.awesomecopilot.java8.stream.grouping;
 import com.awesomecopilot.java8.stream.grouping.model.Person;
 import com.awesomecopilot.java8.stream.grouping.model.Pet;
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.Before;
+import org.junit.Test;
 
 import java.util.List;
 import java.util.Map;
@@ -23,7 +23,7 @@ public class MultiLevelGroupingTest {
 
 	private List<Person> persons;
 
-	@BeforeEach
+	@Before
 	public void setup() {
 		Person person1 = new Person("John", "USA", "NYC", new Pet("Max", 5));
 		Person person2 = new Person("Steve", "UK", "London", new Pet("Lucy", 8));

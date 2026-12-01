@@ -8,10 +8,10 @@ import com.awesomecopilot.json.jackson.JacksonUtils;
 import com.awesomecopilot.json.pojo.GoodsEs;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -100,7 +100,7 @@ public class JacksonUtilsTest {
 	}
 	
 	@Test
-	public void testSerDeserPlainString() throws JacksonException {
+	public void testSerDeserPlainString() throws JsonProcessingException {
 		ObjectMapper objectMapper = new ObjectMapper();
 		String str = "aa";
 		System.out.println(str + " , length=" + str.length());
@@ -347,7 +347,7 @@ public class JacksonUtilsTest {
 	}
 
 	@Test
-	public void testSerialzieListStrInPojo() throws JacksonException {
+	public void testSerialzieListStrInPojo() throws JsonProcessingException {
 		Spu spu = new Spu();
 		//spu.setBirthday(LocalDateTime.now());
 		spu.setName("test");

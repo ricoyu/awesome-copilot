@@ -2,13 +2,13 @@ package com.awesomecopilot.json.jackson.serializer;
 
 import com.awesomecopilot.common.lang.utils.StringUtils;
 import com.awesomecopilot.json.jackson.annotation.UnescapeHtml;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.databind.BeanProperty;
-import tools.jackson.databind.DatabindException;
-import tools.jackson.databind.ValueSerializer;
-import tools.jackson.databind.SerializationContext;
-import tools.jackson.databind.ser.std.StdScalarSerializer;
-import tools.jackson.core.JacksonException;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.BeanProperty;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.ser.ContextualSerializer;
+import com.fasterxml.jackson.databind.ser.std.StdScalarSerializer;
 
 import java.io.IOException;
 
@@ -18,10 +18,10 @@ import java.io.IOException;
  * 如果开启了 copilot.filter.xss-enabled, 后端在输出JSON结果给前端时, 会对输出的字符串进行HTML转义。
  * 转义统一走 {@link StringUtils#escapeHtml4(String)}, 幂等且额外转义单引号。
  * <p>
- * 豁免判定通过 createContextual 在 {@link #createContextual} 阶段检查两级注解:
+ * 豁免判定通过 {@link ContextualSerializer} 在 {@link #createContextual} 阶段检查两级注解:
  * ① 字段级 {@link UnescapeHtml} — 仅该字段豁免; ② 类级 {@link UnescapeHtml} — 该类所有字符串字段豁免。
  */
-public class HtmlEscapeStringSerializer extends StdScalarSerializer<String> {
+public class HtmlEscapeStringSerializer extends StdScalarSerializer<String> implements ContextualSerializer {
 
 	/**
 	 * 默认转义实例
@@ -45,7 +45,7 @@ public class HtmlEscapeStringSerializer extends StdScalarSerializer<String> {
 	}
 
 	@Override
-	public void serialize(String value, JsonGenerator gen, SerializationContext provider) throws JacksonException {
+	public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
 		if (value == null) {
 			gen.writeNull();
 			return;
@@ -58,7 +58,7 @@ public class HtmlEscapeStringSerializer extends StdScalarSerializer<String> {
 	}
 
 	@Override
-	public ValueSerializer<?> createContextual(SerializationContext prov, BeanProperty property) throws DatabindException {
+	public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException {
 		if (property != null && property.getMember() != null) {
 			if (hasUnescapeAnnotation(property)) {
 				return NO_ESCAPE_INSTANCE;

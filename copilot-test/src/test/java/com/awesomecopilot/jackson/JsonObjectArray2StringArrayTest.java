@@ -1,9 +1,9 @@
 package com.awesomecopilot.jackson;
 
-import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * <p>

@@ -1,10 +1,10 @@
 package com.awesomecopilot.jackson.customdate;
 
-import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.awesomecopilot.jackson.customserializer.Car;
 import lombok.SneakyThrows;
 import org.apache.commons.lang3.StringUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -34,7 +34,7 @@ public class CustomDateFormatTest {
 		assertThat(StringUtils.isNumeric(dateStr)).isTrue();
 		
 		SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm a z");
-		objectMapper = objectMapper.rebuild().defaultDateFormat(simpleDateFormat).build();
+		objectMapper.setDateFormat(simpleDateFormat);
 		
 		Car car = new Car("Yellow", "Benz");
 		Request request = new Request(car, new Date());

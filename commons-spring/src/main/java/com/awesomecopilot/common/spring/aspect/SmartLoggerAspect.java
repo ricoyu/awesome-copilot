@@ -1,11 +1,10 @@
 package com.awesomecopilot.common.spring.aspect;
 
-import tools.jackson.core.json.JsonReadFeature;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.MapperFeature;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
@@ -30,12 +29,16 @@ public class SmartLoggerAspect {
 
 	private static final Logger log = LoggerFactory.getLogger(SmartLoggerAspect.class);
 
-	private final ObjectMapper objectMapper = JsonMapper.builder()
-		.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
-		.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-		.enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
-		.enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
-		.build();
+	private ObjectMapper objectMapper = new ObjectMapper();
+
+	{
+		objectMapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true);
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		//JSON字符串field允许使用单引号括起来, 标准JSON是不允许的, 只可以使用双引号
+		objectMapper.configure(JsonParser.Feature.ALLOW_SINGLE_QUOTES, true);
+		//对POJO字段排序
+		objectMapper.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true);
+	}
 	
 	@Pointcut("@annotation(com.awesomecopilot.common.spring.annotation.SmartLogger)")
 	public void pointcut() {
@@ -46,7 +49,7 @@ public class SmartLoggerAspect {
 		log.info("方法名: {}", joinPoint.getSignature().getName());
 		try {
 			log.info("参数: {}", objectMapper.writeValueAsString(joinPoint.getArgs()));
-		} catch (JacksonException e) {
+		} catch (JsonProcessingException e) {
 			log.error("序列化方法参数失败: ", e);
 		}
 	}

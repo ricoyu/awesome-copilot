@@ -2,7 +2,7 @@ package com.awesomecopilot.codec;
 
 import com.google.common.hash.Hashing;
 import org.apache.commons.codec.digest.DigestUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import jakarta.xml.bind.DatatypeConverter;
 import java.security.MessageDigest;

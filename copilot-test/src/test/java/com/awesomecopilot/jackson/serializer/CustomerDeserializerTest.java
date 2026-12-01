@@ -1,10 +1,9 @@
 package com.awesomecopilot.jackson.serializer;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.IOException;
 
@@ -15,7 +14,7 @@ public class CustomerDeserializerTest {
 		try {
 			Item itemWithOwner = new ObjectMapper().readValue(IOUtils.readClasspathFileAsInputStream("deserializer.json"), Item.class);
 			System.out.println(itemWithOwner);
-		} catch (JacksonException e) {
+		} catch (IOException e) {
 			e.printStackTrace();
 		}
 	}
@@ -31,12 +30,12 @@ public class CustomerDeserializerTest {
 		ObjectMapper mapper = new ObjectMapper();
 		SimpleModule module = new SimpleModule();
 		module.addDeserializer(Item.class, new ItemDeserializer());
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 		 
 		try {
 			Item readValue = mapper.readValue(IOUtils.readClassPathFileAsString("deserializer2.json"), Item.class);
 			System.out.println(readValue);
-		} catch (JacksonException e) {
+		} catch (IOException e) {
 			e.printStackTrace();
 		}
 	}

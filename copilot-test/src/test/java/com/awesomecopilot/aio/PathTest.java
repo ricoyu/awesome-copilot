@@ -1,7 +1,7 @@
 package com.awesomecopilot.aio;
 
 import org.assertj.core.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.IOException;
 import java.nio.file.FileSystem;

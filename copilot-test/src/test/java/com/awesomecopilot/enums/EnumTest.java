@@ -1,7 +1,7 @@
 package com.awesomecopilot.enums;
 
 import com.awesomecopilot.common.lang.utils.EnumUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.EnumSet;
 import java.util.Iterator;

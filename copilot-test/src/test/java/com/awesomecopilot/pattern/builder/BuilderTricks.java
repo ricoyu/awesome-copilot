@@ -1,7 +1,7 @@
 package com.awesomecopilot.pattern.builder;
 
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import com.google.common.base.Preconditions;
 

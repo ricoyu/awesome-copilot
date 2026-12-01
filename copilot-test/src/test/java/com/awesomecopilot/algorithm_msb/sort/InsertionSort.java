@@ -1,7 +1,7 @@
 package com.awesomecopilot.algorithm_msb.sort;
 
 import com.awesomecopilot.common.lang.utils.ArrayUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class InsertionSort {
 

@@ -1,7 +1,7 @@
 package com.awesomecopilot.algorithm;
 
 import com.awesomecopilot.common.lang.utils.AlgorithmUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.Arrays;
 

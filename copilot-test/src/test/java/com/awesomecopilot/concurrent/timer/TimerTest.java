@@ -2,8 +2,8 @@ package com.awesomecopilot.concurrent.timer;
 
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
+import org.junit.After;
+import org.junit.Test;
 
 import java.util.Date;
 import java.util.Timer;
@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 public class TimerTest {
 	
 	@SneakyThrows
-	@AfterEach
+	@After
 	public void join() {
 		Thread.currentThread().join();
 	}

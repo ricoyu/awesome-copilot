@@ -2,11 +2,10 @@ package com.awesomecopilot.json.jackson.deserializer;
 
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import com.awesomecopilot.common.lang.utils.StringUtils;
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.ValueDeserializer;
-import tools.jackson.core.JacksonException;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
 
 import java.io.IOException;
 import java.util.Date;
@@ -22,7 +21,7 @@ import java.util.Date;
  * @author Rico Yu ricoyu520@gmail.com
  * @version 1.0
  */
-public class DateStr2LongDeserializer extends ValueDeserializer<Long> {
+public class DateStr2LongDeserializer extends JsonDeserializer<Long> {
 	
 	@Override
 	public boolean isCachable() {
@@ -30,11 +29,11 @@ public class DateStr2LongDeserializer extends ValueDeserializer<Long> {
 	}
 	
 	@Override
-	public Long deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
-		JsonToken curr = p.currentToken();
+	public Long deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+		JsonToken curr = p.getCurrentToken();
 		
 		// Usually should just get string value:
-		if (curr == JsonToken.VALUE_STRING || curr == JsonToken.PROPERTY_NAME) {
+		if (curr == JsonToken.VALUE_STRING || curr == JsonToken.FIELD_NAME) {
 			final String source = p.getText();
 			boolean isNumber = StringUtils.isNumeric(source);
 			if (isNumber) {

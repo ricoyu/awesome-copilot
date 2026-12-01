@@ -5,11 +5,10 @@ import com.awesomecopilot.common.lang.utils.StringUtils;
 import com.awesomecopilot.common.lang.vo.OrderBean;
 import com.awesomecopilot.common.lang.vo.OrderBean.DIRECTION;
 import com.awesomecopilot.common.lang.vo.Page;
-import tools.jackson.core.JsonParser;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.deser.std.StdDeserializer;
-import tools.jackson.core.JacksonException;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
 import java.io.IOException;
 import java.util.Iterator;
@@ -40,8 +39,8 @@ public class PageDeserializer extends StdDeserializer<Page> {
 	}
 
 	@Override
-	public Page deserialize(JsonParser jp, DeserializationContext ctxt) throws JacksonException {
-		JsonNode pageNode = ctxt.readTree(jp);
+	public Page deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException {
+		JsonNode pageNode = jp.getCodec().readTree(jp);
 
 		if (!pageNode.isObject()) {
 			return ctxt.reportInputMismatch(Page.class,
@@ -135,7 +134,7 @@ public class PageDeserializer extends StdDeserializer<Page> {
 		return page;
 	}
 
-	private OrderBean parseOrderBean(JsonNode orderNode, DeserializationContext ctxt) throws JacksonException {
+	private OrderBean parseOrderBean(JsonNode orderNode, DeserializationContext ctxt) throws IOException {
 		JsonNode orderByNode = orderNode.get("orderBy");
 		if (orderByNode == null || !orderByNode.isTextual()) {
 			return ctxt.reportInputMismatch(OrderBean.class,

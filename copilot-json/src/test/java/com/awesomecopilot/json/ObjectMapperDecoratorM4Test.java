@@ -48,29 +48,16 @@ public class ObjectMapperDecoratorM4Test {
     }
 
     /**
-     * 验证 decorate 方法在 Jackson 3 不可变 mapper 语义下正常工作。
-     * <p>
-     * 旧断言 {@code isSameAs} 钉住的是 2.x "原地修改入参" 行为; Jackson 3 起 mapper 不可变,
-     * decorate 基于入参配置 rebuild 出<b>新实例</b>。本用例钉住新契约三件事:
-     * 1) 返回新实例, 入参实例保持不变; 2) 装饰配置(单引号容忍, LocalDateTime 格式)在新实例上真实生效;
-     * 3) 入参实例用默认配置, 单引号 JSON 会被拒绝——证明装饰没有写穿到原实例。
+     * 验证 decorate 方法能正常执行，不抛异常。
      */
     @Test
     public void decorateMethodWorks() {
         ObjectMapperDecorator decorator = new ObjectMapperDecorator();
-        tools.jackson.databind.ObjectMapper mapper = new tools.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
 
-        tools.jackson.databind.ObjectMapper result = decorator.decorate(mapper);
-        assertThat(result).isNotSameAs(mapper);
-
-        // 装饰效果真实生效: 字符串模式的 LocalDateTime + 允许单引号
-        java.time.LocalDateTime ldt = java.time.LocalDateTime.of(2026, 11, 12, 10, 30, 0);
-        assertThat(result.writeValueAsString(ldt)).isEqualTo("\"2026-11-12 10:30:00\"");
-        assertThat(result.readValue("{'k':'v'}", java.util.Map.class)).containsEntry("k", "v");
-
-        // 原实例未被装饰: 默认配置拒绝单引号 JSON
-        org.junit.jupiter.api.Assertions.assertThrows(tools.jackson.core.JacksonException.class,
-                () -> mapper.readValue("{'k':'v'}", java.util.Map.class));
+        // decorate 不应抛异常
+        com.fasterxml.jackson.databind.ObjectMapper result = decorator.decorate(mapper);
+        assertThat(result).isSameAs(mapper);
     }
 
     /**

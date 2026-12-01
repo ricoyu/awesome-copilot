@@ -1,6 +1,6 @@
 package com.awesomecopilot.java8.stream;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -42,7 +42,7 @@ import static java.util.stream.Collectors.summingInt;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.Assert.assertSame;
 
 /**
  * http://docs.oracle.com/javase/8/docs/api/java/util/stream/package-summary.html

@@ -1,7 +1,7 @@
 package com.awesomecopilot.hash;
 
 import com.awesomecopilot.codec.HexUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * <p>

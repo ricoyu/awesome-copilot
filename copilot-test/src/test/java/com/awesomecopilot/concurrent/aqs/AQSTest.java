@@ -2,7 +2,7 @@ package com.awesomecopilot.concurrent.aqs;
 
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.LockSupport;

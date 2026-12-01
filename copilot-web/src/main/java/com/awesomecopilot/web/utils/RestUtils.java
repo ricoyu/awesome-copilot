@@ -19,6 +19,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UnsupportedEncodingException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -170,8 +171,13 @@ public final class RestUtils {
 		 * 评审报告 P1-5: 下载必须带上Content-Length, 客户端才能显示进度并校验完整性
 		 */
 		response.setHeader(HttpHeaders.CONTENT_LENGTH, String.valueOf(file.length()));
-		response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + java.net.URLEncoder.encode(filename, java.nio.charset.StandardCharsets.UTF_8));
-
+		try {
+			response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + java.net.URLEncoder.encode(filename, "UTF-8"));
+		} catch (UnsupportedEncodingException e) {
+			log.error("", e);
+			throw new DownloadException("下载文件失败", e);
+		}
+		
 		/*
 		 * 流式拷贝(评审报告 P1-5): 旧实现 IOUtils.readFileAsBytes 先把整个文件读进内存
 		 * 再一次性write, 几十MB文件并发下载几个就可能OOM; Files.copy 内部按固定缓冲区

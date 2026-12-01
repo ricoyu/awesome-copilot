@@ -1,7 +1,7 @@
 package com.awesomecopilot;
 
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * <p>

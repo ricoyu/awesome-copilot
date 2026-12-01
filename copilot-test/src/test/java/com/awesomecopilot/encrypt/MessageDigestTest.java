@@ -1,6 +1,6 @@
 package com.awesomecopilot.encrypt;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;

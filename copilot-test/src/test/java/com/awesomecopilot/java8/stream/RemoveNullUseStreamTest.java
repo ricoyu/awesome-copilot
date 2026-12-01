@@ -1,6 +1,6 @@
 package com.awesomecopilot.java8.stream;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import static java.util.Arrays.asList;
 import static java.util.stream.Collectors.toList;

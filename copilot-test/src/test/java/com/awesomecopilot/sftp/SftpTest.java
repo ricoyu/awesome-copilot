@@ -6,8 +6,8 @@ import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.Session;
 import com.jcraft.jsch.SftpException;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.BeforeClass;
+import org.junit.Test;
 
 /**
  * <p>
@@ -24,7 +24,7 @@ public class SftpTest {
 	
 	private static ChannelSftp sftp;
 	
-	@BeforeAll
+	@BeforeClass
 	public static void setup() {
 		JSch jSch = new JSch();
 		try {

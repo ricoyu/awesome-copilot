@@ -1,7 +1,7 @@
 package com.awesomecopilot.utils;
 
 import com.awesomecopilot.common.lang.utils.MathUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class MathUtilsTest {
 

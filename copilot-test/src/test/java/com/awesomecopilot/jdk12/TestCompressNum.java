@@ -1,6 +1,6 @@
 package com.awesomecopilot.jdk12;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.text.NumberFormat;
 import java.util.Locale;

@@ -1,17 +1,19 @@
 package com.awesomecopilot.jackson;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.type.CollectionType;
+import com.fasterxml.jackson.core.JsonParseException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.type.CollectionType;
 import com.google.common.collect.Lists;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 
 import static org.hamcrest.Matchers.instanceOf;
+import static org.junit.Assert.assertThat;
 
 /**
  * One final note is that the MyDto class needs to have the no-args default
@@ -33,7 +35,7 @@ public class JacksonArrayListTest {
 	 */
 	@Test
 	public void givenJsonArray_whenDeserializingAsArray_thenCorrect()
-			throws IOException {
+			throws JsonParseException, JsonMappingException, IOException {
 
 		ObjectMapper mapper = new ObjectMapper();
 		List<MyDto> listOfDtos = Lists.newArrayList(
@@ -58,7 +60,7 @@ public class JacksonArrayListTest {
 	 */
 	@Test
 	public void givenJsonArray_whenDeserializingAsListWithNoTypeInfo_thenNotCorrect()
-			throws IOException {
+			throws JsonParseException, JsonMappingException, IOException {
 
 		ObjectMapper mapper = new ObjectMapper();
 
@@ -80,7 +82,7 @@ public class JacksonArrayListTest {
 	 */
 	@Test
 	public void givenJsonArray_whenDeserializingAsListWithTypeReferenceHelp_thenCorrect()
-			throws IOException {
+			throws JsonParseException, JsonMappingException, IOException {
 
 		ObjectMapper mapper = new ObjectMapper();
 
@@ -103,7 +105,7 @@ public class JacksonArrayListTest {
 	 */
 	@Test
 	public void givenJsonArray_whenDeserializingAsListWithJavaTypeHelp_thenCorrect()
-			throws IOException {
+			throws JsonParseException, JsonMappingException, IOException {
 		ObjectMapper mapper = new ObjectMapper();
 
 		List<MyDto> listOfDtos = Lists.newArrayList(

@@ -1,13 +1,13 @@
 package com.awesomecopilot.jackson.customdeserializer;
 
-import tools.jackson.core.Version;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.core.Version;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.awesomecopilot.jackson.customserializer.Car;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertTrue;
 
 /**
  * <p>
@@ -28,7 +28,7 @@ public class CustomDeserializerTest {
 		module.addDeserializer(Car.class, new CustomCarDeserializer());
 		
 		ObjectMapper mapper = new ObjectMapper();
-		mapper = mapper.rebuild().addModule(module).build();
+		mapper.registerModule(module);
 		
 		String json = "{ \"color\" : \"Black\", \"type\" : \"BMW\" }";
 		Car car = mapper.readValue(json, Car.class);

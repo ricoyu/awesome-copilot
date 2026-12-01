@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Optional.ofNullable;
@@ -36,6 +37,9 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 public abstract class StringUtils {
 	
+	public static final String DEFAULT_CHARSET = "UTF-8";
+	public static final Charset UTF8_CHARSET = Charset.forName(DEFAULT_CHARSET);
+
 	private static final String FOLDER_SEPARATOR = "/";
 
 	private static final char FOLDER_SEPARATOR_CHAR = '/';
@@ -64,7 +68,11 @@ public abstract class StringUtils {
 		}
 		
 		String bound = origUrl.contains("?") ? "&" : "?";
-		return origUrl + bound + parameterName + "=" + URLEncoder.encode(parameterVal);
+		try {
+			return origUrl + bound + parameterName + "=" + URLEncoder.encode(parameterVal, "utf-8");
+		} catch (UnsupportedEncodingException e) {
+			return null;
+		}
 	}
 	
 	public static String join(CharSequence... elements) {
@@ -184,9 +192,15 @@ public abstract class StringUtils {
 				log.error(e.getMessage(), e);
 			}
 		}
-		return URLEncoder.encode(string);
+		try {
+			return URLEncoder.encode(string, DEFAULT_CHARSET);
+		} catch (UnsupportedEncodingException e) {
+			log.error(e.getMessage(), e);
+		}
+		
+		return null;
 	}
-
+	
 	/**
 	 * URL编码
 	 *
@@ -205,18 +219,21 @@ public abstract class StringUtils {
 				return null;
 			}
 		}
-		return URLDecoder.decode(string);
+		try {
+			return URLDecoder.decode(string, DEFAULT_CHARSET);
+		} catch (UnsupportedEncodingException e) {
+			log.error(e.getMessage(), e);
+		}
+		
+		return null;
 	}
 	
-	/**
-	 * JDK 18+ 默认字符集已固定为 UTF-8，无需显式传参。
-	 */
 	public static byte[] utf8Bytes(String data) {
-		return data.getBytes();
+		return data.getBytes(UTF8_CHARSET);
 	}
-
+	
 	public static String utf8String(byte[] data) {
-		return new String(data);
+		return new String(data, UTF8_CHARSET);
 	}
 	
 	/**
@@ -1143,16 +1160,13 @@ public abstract class StringUtils {
 	}
 	
 	/**
-	 * bytes 转字符串，JDK 18+ 默认使用 UTF-8 编码
+	 * bytes 转 UTF8 编码字符串
 	 *
 	 * @param bytes
 	 * @return String
 	 */
 	public static String toString(byte[] bytes) {
-		if (bytes == null || bytes.length == 0) {
-			return null;
-		}
-		return new String(bytes);
+		return toString(bytes, UTF_8);
 	}
 	
 	/**

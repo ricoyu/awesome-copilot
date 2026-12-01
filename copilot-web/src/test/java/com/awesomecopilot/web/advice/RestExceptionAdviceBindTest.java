@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 没有重写方法可走, 落到父类默认实现: HTTP 400 + RFC7807 ProblemDetail——
  * 与全仓 "HTTP 200 + 统一 Result JSON" 的约定不符, 前端按 code 字段解析会拿到 undefined.
  * 本测试把恢复后的契约固定下来: 200 + Result(code=40002, message 带字段错误).
- * Spring 7.0.3 起父类钩子已删除(javap 核实), handleBindException 改为独立 @ExceptionHandler(BindException.class), 测试直接调用它.
  */
 class RestExceptionAdviceBindTest {
 	
@@ -32,7 +31,7 @@ class RestExceptionAdviceBindTest {
 		br.addError(new FieldError("userForm", "name", "场次名称不能超过200个字符"));
 		BindException e = new BindException(br);
 		
-		var entity = advice.handleBindException(e, new ServletWebRequest(new MockHttpServletRequest()));
+		var entity = advice.handleException(e, new ServletWebRequest(new MockHttpServletRequest()));
 		
 		assertEquals(HttpStatus.OK, entity.getStatusCode(),
 				"表单校验失败必须回 200+Result(评审前该重写方法被注释/删除, 落到父类 400 ProblemDetail)");

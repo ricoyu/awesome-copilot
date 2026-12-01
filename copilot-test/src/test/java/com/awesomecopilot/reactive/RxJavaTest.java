@@ -1,6 +1,6 @@
 package com.awesomecopilot.reactive;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import rx.Observable;
 

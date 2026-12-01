@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Test;
  * 导致处理器出现"未知类型"分支; 17 用 sealed 接口把事件协议封闭成"可枚举集合",
  * 配合 instanceof 模式绑定, 代码量减半且类型安全。
  * <p>
- * 运行前提: 本项目以 maven-compiler-plugin <release>25</release> 编译, 17 的全部定稿
- * 特性天然向下兼容, 可直接编译运行。演示 5 是 Java 21 能力的前瞻对照(sealed + switch
- * 穷尽性), 在 17 上不合法但本项目可直接跑, 仅用于展示演进关系, 不计入 17 特性清单。
+ * 运行前提: 本项目以 maven-compiler-plugin <release>17</release> 编译(17.0.12 分支),
+ * 本文件全部语法均为 17 的定稿特性; 21 能力的前瞻对照(sealed + switch 穷尽性)
+ * 在 17 上不合法, 相应演示保留在 25.0.1 分支, 本分支不收录。
  * ============================================================================
  */
 @DisplayName("Java 17: sealed 封闭类 + instanceof 模式匹配")
@@ -157,7 +157,7 @@ public class Java17SealedAndInstanceOfDemoTest {
 			return "TRANSFER:" + t.fromAccount() + "->" + t.toAccount();
 		} else {
 			// 编译器能证明不可达吗? 不能(17 的 if-else 尚无穷尽性检查, 该能力 21 才由
-			// switch 模式匹配补上, 见 v21/Java21SwitchRecordPatternsDemoTest)
+			// switch 模式匹配补上, 演示见 25.0.1 分支的 v21 目录)
 			throw new IllegalStateException("未知事件: " + event);
 		}
 	}
@@ -204,57 +204,13 @@ public class Java17SealedAndInstanceOfDemoTest {
 				""".formatted(type, payload);
 	}
 	
-	// ------------------------------------------------------------------------
-	// 演示 5(前瞻对照): sealed + switch 模式匹配 —— 这是 Java 21 才定稿的能力
-	// 版本沿革: 预览引入 JDK 17(JEP 406) → JDK 18 二预览(JEP 420)
-	//          → JDK 19 三预览(JEP 427) → JDK 20 四预览(JEP 433) → 定稿 JDK 21(JEP 441);
-	//          其中 record 解构模式为 JDK 19 预览(JEP 405) → JDK 20 二预览(JEP 432)
-	//          → JDK 21 定稿(JEP 440)。
-	// 17 的 switch 不能按类型分支, 本段在 17 上无法编译; 本项目以
-	// release 25 编译, 所以能直接跑。同主题完整版见 v21/Java21SwitchRecordPatternsDemoTest。
-	// 价值: process() 里那个"永远走不到"的 throw, 到这里被编译器彻底消灭 ——
-	// sealed 封闭集合 + switch 穷尽性检查 = 新增事件类型会让所有分发点编译失败。
-	// ------------------------------------------------------------------------
-	
-	@Test
-	@DisplayName("前瞻对照: switch 模式匹配让 sealed 的穷尽性从'注释'变成'编译错误'")
-	void sealedWithSwitchPatternMatching() {
-		// 守卫 + 解构: 未过 MFA 的登录走风险分支(分支顺序即优先级, 守卫分支在前)
-		Assertions.assertEquals("LOGIN-RISK:u-9527",
-				processBySwitch(new LoginEvent("u-9527", "10.20.30.40", false)));
-		Assertions.assertEquals("LOGIN:u-9527/OK",
-				processBySwitch(new LoginEvent("u-9527", "10.20.30.40", true)));
-		Assertions.assertEquals("ALERT:R-01/score=97",
-				processBySwitch(new RiskAlertEvent("R-01", 97)));
-		Assertions.assertEquals("TRANSFER:A1001->B2002",
-				processBySwitch(new TransferEvent("A1001", "B2002", 888_00L)));
-		
-		// 【与 process() 的关键差异】
-		//   1. 新增事件类型只需改 AuditEvent 的 permits, 这条 switch 立刻编译失败,
-		//      而 process() 的 if-else 链编译器无法证明穷尽, 只能靠运行期 throw 兜底;
-		//   2. 若 event 为 null 且没有 case null, switch 会抛 NPE(21 起可显式 case null,
-		//      见 v21 演示)。
-	}
-	
-	/**
-	 * switch 表达式形态: 无 default, 由 sealed 保证穷尽性。
-	 */
-	private static String processBySwitch(AuditEvent event) {
-		return switch (event) {
-			case LoginEvent(String userId, String ip, boolean mfaPassed) when !mfaPassed -> "LOGIN-RISK:" + userId;
-			case LoginEvent(String userId, String ip, boolean mfaPassed) -> "LOGIN:" + userId + "/OK";
-			case RiskAlertEvent(String ruleId, int score) -> "ALERT:" + ruleId + "/score=" + score;
-			case TransferEvent(String from, String to, long cents) -> "TRANSFER:" + from + "->" + to;
-			// 无 default: AuditEvent 已被 sealed 封闭, 编译器可证明上面 4 个分支覆盖全部类型
-		};
-	}
-	
-	// ------------------------------------------------------------------------
+// ------------------------------------------------------------------------
 	// 附注: 本文件各演示类可直接在 IDE 中作为 JUnit 5 运行。
 	// 与后续版本的演进关系:
-	//   - 17: 只能 instanceof 绑定, switch 里还不能对 sealed 做穷尽模式匹配(21 定稿)
-	//   - 21: switch 模式匹配 + record 解构 → process() 可改写为演示 5 的 processBySwitch()
-	//   - 22: 无用变量可写 _(见 v22)
+	//   - 21: switch 模式匹配 + record 解构定稿(JEP 441/440), process() 的 if-else 链
+	//     可改写为由编译器保证穷尽的 switch 形态
+	//   - 22: 无用变量可写 _
+	// 18~25 的演示文件在 25.0.1 分支的 jdk17to25 目录下, 本分支(JDK 17)不保留。
 	// ------------------------------------------------------------------------
 }
 

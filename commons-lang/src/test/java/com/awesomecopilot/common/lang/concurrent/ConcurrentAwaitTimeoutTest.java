@@ -37,7 +37,8 @@ public class ConcurrentAwaitTimeoutTest {
 	// ---------------- 任务卡住(模拟死锁) → 超时返回 false, 主线程不卡死 ----------------
 	
 	@Test
-	@Timeout(value = 30, unit = TimeUnit.SECONDS)
+	// await 本身要耗满 30s, JUnit 超时预算必须大于它, 否则 finally 清理会被超时中断打断
+	@Timeout(value = 45, unit = TimeUnit.SECONDS)
 	public void testAwaitWithTimeoutReturnsFalseWhenTaskStuck() throws InterruptedException {
 		CountDownLatch release = new CountDownLatch(1);
 		CountDownLatch done = new CountDownLatch(1);

@@ -2,7 +2,7 @@ package com.awesomecopilot.redis;
 
 import com.awesomecopilot.common.lang.utils.StringUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisSentinelPool;

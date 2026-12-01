@@ -1,7 +1,7 @@
 package com.awesomecopilot.nacos;
 
 import com.awesomecopilot.networking.utils.HttpUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.HashMap;
 import java.util.Map;

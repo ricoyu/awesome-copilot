@@ -2,7 +2,7 @@ package com.awesomecopilot.utils;
 
 import com.awesomecopilot.common.lang.utils.EnumUtils;
 import com.awesomecopilot.common.lang.utils.ReflectionUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class EnumUtilsTest {
 

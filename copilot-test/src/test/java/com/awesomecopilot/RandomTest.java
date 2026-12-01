@@ -2,7 +2,7 @@ package com.awesomecopilot;
 
 import java.util.Random;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class RandomTest {
 

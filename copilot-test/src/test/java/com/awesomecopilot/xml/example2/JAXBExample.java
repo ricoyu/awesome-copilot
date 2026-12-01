@@ -2,7 +2,7 @@ package com.awesomecopilot.xml.example2;
 
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.Marshaller;

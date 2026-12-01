@@ -1,8 +1,7 @@
 package com.awesomecopilot.json.jackson;
 
 import com.awesomecopilot.common.lang.utils.ReflectionUtils;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,7 +37,7 @@ public class ObjectMapperFactory {
 									Class.forName("com.awesomecopilot.common.spring.context.ApplicationContextHolder");
 							objectMapper = (ObjectMapper) ReflectionUtils.invokeStatic("getBean", achClass, ObjectMapper.class);
 						} catch (ClassNotFoundException e) {
-							log.warn("非Spring环境, 用JsonMapper.builder()自建ObjectMapper");
+							log.warn("非Spring环境, 直接new一个ObjectMapper");
 						} catch (RuntimeException e) {
 							// 容器里没有ObjectMapper bean时 getBean 抛 NoSuchBeanDefinitionException(经反射包装成
 							// RuntimeException往上抛)。不拦的话 JacksonUtils 静态块直接 ExceptionInInitializerError,
@@ -51,7 +50,7 @@ public class ObjectMapperFactory {
 						// 工具类从此用自建实例, 与Web层可能存在的容器bean是两套配置——必须让使用者知道.
 						log.warn("未取得Spring容器中的ObjectMapper(非Spring环境或容器未就绪), JSON工具类使用独立实例; "
 								+ "若应用同时依赖容器bean, 两边的序列化行为可能出现差异");
-						objectMapper = JsonMapper.builder().build();
+						objectMapper = new ObjectMapper();
 						return objectMapper;
 					}
 					return objectMapper;

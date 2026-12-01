@@ -1,8 +1,7 @@
 package com.awesomecopilot.concurrent.thread;
 
-import org.junit.jupiter.api.Assertions;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import org.junit.jupiter.api.Test;
+import org.junit.Assert;
+import org.junit.Test;
 
 /**
  * <p>
@@ -16,13 +15,11 @@ import org.junit.jupiter.api.Test;
  */
 public class DaemonThreadTest {
 	
-	@Test
+	@Test(expected = IllegalThreadStateException.class)
 	public void whenSetDaemonWhileRunning_thenIllegalThreadStateException() {
-		assertThrows(IllegalThreadStateException.class, () -> {
-			Thread daemonThread = new Thread();
-			daemonThread.start();
-			daemonThread.setDaemon(true);
-		});
+		Thread daemonThread = new Thread();
+		daemonThread.start();
+		daemonThread.setDaemon(true);
 	}
 	
 	@Test
@@ -33,7 +30,7 @@ public class DaemonThreadTest {
 		daemonThread.start();
 		userThread.start();
 		
-		Assertions.assertTrue(daemonThread.isDaemon());
-		Assertions.assertFalse(userThread.isDaemon());
+		Assert.assertTrue(daemonThread.isDaemon());
+		Assert.assertFalse(userThread.isDaemon());
 	}
 }

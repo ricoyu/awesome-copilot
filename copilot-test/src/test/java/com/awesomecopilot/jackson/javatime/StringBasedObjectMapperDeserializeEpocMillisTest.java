@@ -2,7 +2,7 @@ package com.awesomecopilot.jackson.javatime;
 
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * <p>

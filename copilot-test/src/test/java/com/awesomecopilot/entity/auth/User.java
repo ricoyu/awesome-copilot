@@ -5,7 +5,7 @@ import com.awesomecopilot.entity.Address;
 import com.awesomecopilot.orm.entity.BaseEntity;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
-import jakarta.validation.constraints.Email;
+import org.hibernate.validator.constraints.Email;
 
 import jakarta.persistence.Basic;
 import jakarta.persistence.Cacheable;

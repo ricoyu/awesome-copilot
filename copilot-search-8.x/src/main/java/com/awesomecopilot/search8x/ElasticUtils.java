@@ -119,9 +119,9 @@ import com.awesomecopilot.search8x.support.SettingsSupport;
 import com.awesomecopilot.search8x.support.UpdateResult;
 import com.awesomecopilot.search8x.vo.Index;
 import com.awesomecopilot.search8x.vo.VersionedDoc;
-import tools.jackson.databind.AnnotationIntrospector;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.AnnotationIntrospector;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import jakarta.json.stream.JsonParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -177,9 +177,8 @@ public final class ElasticUtils {
     public static final ElasticsearchClient INDEX_CLIENT = QUERY_CLIENT;
     
     static {
-        // Jackson 3 mapper 不可变: 旧写法 mapper.registerModule(...) 的返回值若不收集,
-        // 模块不生效也不报错。改经 JacksonUtils.addModule 入口(rebuild 替换全局共享引用), 与 Jackson 2 时代全局注入语义一致。
-        JacksonUtils.addModule(new SimpleModule("docIdIntrospector") {
+        ObjectMapper mapper = JacksonUtils.objectMapper();
+        mapper.registerModule(new SimpleModule("docIdIntrospector") {
             @Override
             public void setupModule(SetupContext context) {
                 // 把自定义 introspector 加到链的最后（优先级高）
@@ -1060,10 +1059,9 @@ public final class ElasticUtils {
      * P1-30 修复: POJO 转 Map 时排除 null 值字段, 防止部分更新时把原有值清掉
      */
     /** 项目统一 Jackson 配置的只读副本(NON_NULL), 与 toMapNonNull 共用; ObjectMapper 配置后线程安全 */
-    private static final tools.jackson.databind.ObjectMapper NON_NULL_MAPPER =
-            JacksonUtils.objectMapper().rebuild()
-                    .changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL))
-                    .build();
+    private static final com.fasterxml.jackson.databind.ObjectMapper NON_NULL_MAPPER =
+            JacksonUtils.objectMapper().copy()
+                    .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL);
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> toMapNonNull(Object obj) {
@@ -1083,7 +1081,7 @@ public final class ElasticUtils {
         try {
             String json = NON_NULL_MAPPER.writeValueAsString(obj);
             return JacksonUtils.toMap(json);
-        } catch (tools.jackson.core.JacksonException e) {
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new ElasticsearchOperationException("Failed to serialize object to JSON", e);
         }
     }

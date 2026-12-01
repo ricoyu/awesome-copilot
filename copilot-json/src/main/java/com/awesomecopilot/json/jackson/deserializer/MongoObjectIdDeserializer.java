@@ -1,11 +1,11 @@
 package com.awesomecopilot.json.jackson.deserializer;
 
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.TreeNode;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.ValueDeserializer;
-import tools.jackson.databind.node.ValueNode;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.TreeNode;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.node.ValueNode;
 
 import java.io.IOException;
 
@@ -28,11 +28,11 @@ import java.io.IOException;
  * @author Rico Yu ricoyu520@gmail.com
  * @version 1.0
  */
-public class MongoObjectIdDeserializer extends ValueDeserializer<String> {
+public class MongoObjectIdDeserializer extends JsonDeserializer<String> {
 	
 	@Override
-	public String deserialize(JsonParser jp, DeserializationContext ctxt) throws JacksonException {
-		TreeNode tree = ctxt.readTree(jp);
+	public String deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException, JsonProcessingException {
+		TreeNode tree = jp.getCodec().readTree(jp);
 		if (tree.isObject()) {
 			ValueNode iod = (ValueNode) tree.get("$oid");
 			if (iod!= null) {

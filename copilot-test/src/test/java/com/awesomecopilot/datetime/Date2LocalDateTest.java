@@ -1,6 +1,6 @@
 package com.awesomecopilot.datetime;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;

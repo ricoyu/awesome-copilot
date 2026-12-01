@@ -22,7 +22,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.TimeZone;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * http://www.importnew.com/16814.html

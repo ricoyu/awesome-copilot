@@ -1,10 +1,10 @@
 package com.awesomecopilot.jackson.deserializer;
 
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.deser.std.StdDeserializer;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
 import java.io.IOException;
 
@@ -13,8 +13,8 @@ public class SimpleGrantedAuthorityDeserializer extends StdDeserializer<SimpleGr
         super(SimpleGrantedAuthority.class);
     }
     @Override
-    public SimpleGrantedAuthority deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
-        JsonNode tree = p.readValueAsTree();
+    public SimpleGrantedAuthority deserialize(JsonParser p, DeserializationContext ctxt) throws IOException, JsonProcessingException {
+        JsonNode tree = p.getCodec().readTree(p);
         return new SimpleGrantedAuthority(tree.get("authority").textValue());
     }
 }

@@ -1,6 +1,6 @@
 package com.awesomecopilot.algorithm_msb.bit_ops;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class PrintBinart01 {
 

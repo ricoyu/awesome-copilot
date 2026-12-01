@@ -1,7 +1,7 @@
 package com.awesomecopilot.generic;
 
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.junit.Assert;
+import org.junit.Test;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -31,10 +31,10 @@ public class TypeReferenceTest {
 		TypeReference<Map<String, Integer>> token = new TypeReference<Map<String, Integer>>() {};
 		
 		Type type = token.getType();
-		Assertions.assertEquals("java.util.Map<java.lang.String, java.lang.Integer>", type.getTypeName());
+		Assert.assertEquals("java.util.Map<java.lang.String, java.lang.Integer>", type.getTypeName());
 		
 		Type[] typeArguments = ((ParameterizedType) type).getActualTypeArguments();
-		Assertions.assertEquals("java.lang.String", typeArguments[0].getTypeName());
-		Assertions.assertEquals("java.lang.Integer", typeArguments[1].getTypeName());
+		Assert.assertEquals("java.lang.String", typeArguments[0].getTypeName());
+		Assert.assertEquals("java.lang.Integer", typeArguments[1].getTypeName());
 	}
 }

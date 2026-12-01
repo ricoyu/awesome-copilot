@@ -7,7 +7,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * FileSystem relies on the java.nio.file.FileStore class to provide information

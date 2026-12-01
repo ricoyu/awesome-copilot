@@ -1,7 +1,7 @@
 package com.awesomecopilot;
 
 import com.awesomecopilot.common.lang.utils.ReflectionUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;

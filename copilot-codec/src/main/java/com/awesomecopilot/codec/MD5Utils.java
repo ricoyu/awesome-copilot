@@ -1,5 +1,6 @@
 package com.awesomecopilot.codec;
 
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
@@ -32,7 +33,7 @@ public final class MD5Utils {
 		}
 		try {
 			MessageDigest md = MessageDigest.getInstance("MD5");
-			byte[] md5Bytes = md.digest(origin.getBytes());
+			byte[] md5Bytes = md.digest(origin.getBytes(StandardCharsets.UTF_8));
 
 			// 4. MD5字节数组（16位）→ 32位int（取前4个字节拼接，行业标准）
 			int hashInt = (md5Bytes[0] & 0xFF)

@@ -30,6 +30,8 @@ import java.util.Base64;
  */
 public final class KryoUtils {
 	
+	private static final String DEFAULT_ENCODING = "UTF-8";
+	
 	/**
 	 * Kryo 实例不是线程安全的(官方文档明确声明, 内部复用 class 注册表和引用解析表),
 	 * 多线程共用一个实例会把字节流写坏。改为每个线程持有自己的实例——

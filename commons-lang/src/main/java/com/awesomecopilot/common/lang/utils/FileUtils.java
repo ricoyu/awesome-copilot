@@ -6,6 +6,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -97,7 +98,7 @@ public final class FileUtils {
 		cleanedName = cleanedName.isBlank() ? "unknown" : cleanedName;
 
 		String hashSource = cleanedName + "_" + suffixPart;
-		String hash = DigestUtils.md5Hex(hashSource.getBytes()).substring(0, 12);
+		String hash = DigestUtils.md5Hex(hashSource.getBytes(StandardCharsets.UTF_8)).substring(0, 12);
 
 		String shortName = cleanedName.length() > 40 ? cleanedName.substring(0, 40) : cleanedName;
 

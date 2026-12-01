@@ -1,17 +1,16 @@
 package com.awesomecopilot.jackson.javatime;
 
-import static org.hamcrest.MatcherAssert.assertThat;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.SerializationFeature;
-import tools.jackson.databind.cfg.DateTimeFeature;
-import tools.jackson.databind.annotation.JsonDeserialize;
-import tools.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.util.ISO8601DateFormat;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.awesomecopilot.jackson.CustomDateDeserializer;
 import org.hamcrest.Matchers;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.IOException;
 import java.text.ParseException;
@@ -20,7 +19,8 @@ import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.TimeZone;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThat;
 
 public class JacksonJavatimeTest {
 
@@ -29,12 +29,12 @@ public class JacksonJavatimeTest {
 	 * format by default (number of milliseconds since January 1st, 1970, UTC).
 	 * 这个测试的重点是：Jackson默认会序列化Date为格林威治时间1970年1月1号以来的毫秒数
 	 * 
-	 * @throws JacksonException
+	 * @throws JsonProcessingException
 	 * @throws ParseException
 	 */
 	@Test
 	public void testSerializeToMiliseconds()
-			throws JacksonException, ParseException {
+			throws JsonProcessingException, ParseException {
 
 		SimpleDateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm");
 		df.setTimeZone(TimeZone.getTimeZone("UTC"));
@@ -53,11 +53,11 @@ public class JacksonJavatimeTest {
 	 * 这次改为序列化Date成ISO格式的日期字符串
 	 * 
 	 * @throws ParseException
-	 * @throws JacksonException
+	 * @throws JsonProcessingException
 	 * @on
 	 */
 	@Test
-	public void testSerializingDateToHumanReableDateStr() throws ParseException, JacksonException {
+	public void testSerializingDateToHumanReableDateStr() throws ParseException, JsonProcessingException {
 		SimpleDateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm");
 		df.setTimeZone(TimeZone.getTimeZone("UTC"));
 
@@ -65,10 +65,9 @@ public class JacksonJavatimeTest {
 		Date date = df.parse(toParse);
 		Event event = new Event("party", date);
 
-		ObjectMapper mapper = JsonMapper.builder()
-				.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
-				.defaultDateFormat(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ"))
-				.build();
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+		mapper.setDateFormat(new ISO8601DateFormat());
 		String result = mapper.writeValueAsString(event);
 		System.out.println(result);
 	}
@@ -77,10 +76,10 @@ public class JacksonJavatimeTest {
 	 * 测试用@JsonFormat注解来格式化json输出
 	 * 
 	 * @throws ParseException
-	 * @throws JacksonException
+	 * @throws JsonProcessingException
 	 */
 	@Test
-	public void testJsonFormatAnnotation() throws ParseException, JacksonException {
+	public void testJsonFormatAnnotation() throws ParseException, JsonProcessingException {
 		SimpleDateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm:ss");
 		df.setTimeZone(TimeZone.getTimeZone("UTC"));
 
@@ -96,10 +95,10 @@ public class JacksonJavatimeTest {
 	/**
 	 * 测试用自定义的序列化器
 	 * @throws ParseException
-	 * @throws JacksonException
+	 * @throws JsonProcessingException
 	 */
 	@Test
-	public void testCustomDateSerializer() throws ParseException, JacksonException {
+	public void testCustomDateSerializer() throws ParseException, JsonProcessingException {
 		SimpleDateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm:ss");
 
 		String toParse = "20-12-2014 02:30:00";
@@ -112,7 +111,7 @@ public class JacksonJavatimeTest {
 	}
 	
 	@Test
-	public void testCustomDateDeserializer() throws JacksonException, IOException {
+	public void testCustomDateDeserializer() throws JsonProcessingException, IOException {
 		String json = "{\"name\":\"party\",\"eventDate\":\"20-12-2014 02:30:00\"}";
 		 
 	    SimpleDateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm:ss");
@@ -123,11 +122,12 @@ public class JacksonJavatimeTest {
 	}
 	
 	@Test
-	public void testSerializeLocalDate() throws JacksonException {
+	public void testSerializeLocalDate() throws JsonProcessingException {
 		LocalDateTime date = LocalDateTime.of(2014, 12, 20, 2, 30);
 		 
-	    // Jackson 3: java.time 内建; WRITE_DATES_AS_TIMESTAMPS 经 builder 关闭
-	    ObjectMapper mapper = JsonMapper.builder().disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS).build();
+	    ObjectMapper mapper = new ObjectMapper();
+	    mapper.registerModule(new JavaTimeModule());
+	    mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 	 
 	    String result = mapper.writeValueAsString(date);
 	    assertThat(result, Matchers.containsString("2014-12-20T02:30"));

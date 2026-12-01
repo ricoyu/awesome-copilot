@@ -2,7 +2,7 @@ package com.awesomecopilot.utils;
 
 import com.awesomecopilot.common.spring.utils.BeanUtils;
 import com.awesomecopilot.json.jackson.JacksonUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.time.LocalDateTime;
 

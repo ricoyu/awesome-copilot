@@ -1,12 +1,12 @@
 package com.awesomecopilot.jackson;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.awesomecopilot.common.lang.utils.IOUtils;
 import com.awesomecopilot.jackson.deserializer.SimpleGrantedAuthority;
 import com.awesomecopilot.jackson.deserializer.SimpleGrantedAuthorityDeserializer;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * <p>
@@ -21,10 +21,10 @@ import org.junit.jupiter.api.Test;
 public class SimpleGrantedAuthorityTest {
 	
 	@Test
-	public void testDeserializer() throws JacksonException {
+	public void testDeserializer() throws JsonProcessingException {
 		String json = IOUtils.readClassPathFileAsString("authorities.json");
 		ObjectMapper objectMapper = new ObjectMapper();
-		objectMapper = objectMapper.rebuild().addModule(new SimpleModule().addDeserializer(SimpleGrantedAuthority.class, new SimpleGrantedAuthorityDeserializer())).build();
+		objectMapper.registerModule(new SimpleModule().addDeserializer(SimpleGrantedAuthority.class, new SimpleGrantedAuthorityDeserializer()));
 		SimpleGrantedAuthority simpleGrantedAuthority = objectMapper.readValue(json, SimpleGrantedAuthority.class);
 		System.out.println(simpleGrantedAuthority.getAuthority());
 		

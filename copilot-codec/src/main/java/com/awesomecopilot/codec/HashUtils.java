@@ -12,6 +12,8 @@ import org.slf4j.LoggerFactory;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.File;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -30,7 +32,9 @@ import java.util.Objects;
 public final class HashUtils {
 	
 	private static final Logger log = LoggerFactory.getLogger(HashUtils.class);
-
+	
+	private static final String CHARSET_UTF8 = "UTF-8";
+	
 	private static final int[] LOOKUP_TABLE = {0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50A5,
 			0x60C6, 0x70E7, 0x8108, 0x9129, 0xA14A, 0xB16B, 0xC18C, 0xD1AD, 0xE1CE, 0xF1EF, 0x1231,
 			0x0210, 0x3273, 0x2252, 0x52B5, 0x4294, 0x72F7, 0x62D6, 0x9339, 0x8318, 0xB37B, 0xA35A,
@@ -110,7 +114,7 @@ public final class HashUtils {
 	 * @return String
 	 */
 	public static String sha256(String source) {
-		byte[] bytes = source.getBytes();
+		byte[] bytes = source.getBytes(StandardCharsets.UTF_8);
 		return sha256(bytes);
 	}
 
@@ -186,14 +190,14 @@ public final class HashUtils {
 		Mac hmacSHA256 = null;
 		try {
 			hmacSHA256 = Mac.getInstance("HmacSHA256");
-			SecretKeySpec secret_key = new SecretKeySpec(secret.getBytes(), "HmacSHA256");
+			SecretKeySpec secret_key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
 			hmacSHA256.init(secret_key);
 		} catch (NoSuchAlgorithmException | InvalidKeyException e) {
 			log.error("", e);
 			throw new HmacSha256Exception(e);
 		}
 		
-		return Base64.encodeBase64String(hmacSHA256.doFinal(message.getBytes()));
+		return Base64.encodeBase64String(hmacSHA256.doFinal(message.getBytes(StandardCharsets.UTF_8)));
 	}
 
 	/**
@@ -211,7 +215,7 @@ public final class HashUtils {
 		try {
 			hmacSHA256 = Mac.getInstance("HmacSHA256");
 			// 密钥按 UTF-8 编码（原代码用默认编码，这里优化为显式 UTF-8，避免编码不一致问题）
-			SecretKeySpec secretKey = new SecretKeySpec(secret.getBytes(), "HmacSHA256");
+			SecretKeySpec secretKey = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
 			hmacSHA256.init(secretKey);
 		} catch (NoSuchAlgorithmException | InvalidKeyException e) {
 			log.error("初始化HmacSHA256失败", e);
@@ -219,7 +223,7 @@ public final class HashUtils {
 		}
 
 		// 1. 计算完整的 HMAC-SHA256 字节数组（32 字节）
-		byte[] hmacBytes = hmacSHA256.doFinal(message.getBytes());
+		byte[] hmacBytes = hmacSHA256.doFinal(message.getBytes(StandardCharsets.UTF_8));
 
 		// 2. 将 32 字节压缩为 int（32 位）：按位异或所有 4 字节分组，保证均匀性
 		int hashCode = 0;
@@ -374,10 +378,14 @@ public final class HashUtils {
 	 * @throws EncodeException 当不支持UTF-8编码时抛出
 	 */
 	private static byte[] encode(final String str) {
-		if (str == null) {
-			throw new IllegalArgumentException("value sent to redis cannot be null");
+		try {
+			if (str == null) {
+				throw new IllegalArgumentException("value sent to redis cannot be null");
+			}
+			return str.getBytes(CHARSET_UTF8);
+		} catch (UnsupportedEncodingException e) {
+			throw new EncodeException(e);
 		}
-		return str.getBytes(); // JDK 18+ 默认 UTF-8
 	}
 	
 }

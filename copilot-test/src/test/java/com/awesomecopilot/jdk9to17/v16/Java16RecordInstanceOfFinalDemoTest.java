@@ -254,7 +254,7 @@ public class Java16RecordInstanceOfFinalDemoTest {
         try (ServerSocketChannel server = opened) {
             server.bind(address);
 
-            Thread clientThread = Thread.ofVirtual().start(() -> {
+            Thread clientThread = new Thread(() -> {
                 try (SocketChannel client = SocketChannel.open(StandardProtocolFamily.UNIX)) {
                     client.connect(address);
                     client.write(ByteBuffer.wrap("ping".getBytes(StandardCharsets.UTF_8)));
@@ -262,6 +262,7 @@ public class Java16RecordInstanceOfFinalDemoTest {
                     throw new UncheckedIOException(e);
                 }
             });
+            clientThread.start();
 
             ByteBuffer buffer = ByteBuffer.allocate(16);
             try (SocketChannel accepted = server.accept()) {

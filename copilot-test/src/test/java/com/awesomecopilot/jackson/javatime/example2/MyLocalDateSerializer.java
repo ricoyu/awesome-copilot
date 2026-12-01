@@ -4,10 +4,9 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.databind.SerializationContext;
-import tools.jackson.databind.ser.std.StdSerializer;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 
 /**
  * Serializer for Java 8 temporal {@link LocalDate}s.
@@ -23,7 +22,7 @@ public class MyLocalDateSerializer extends StdSerializer<LocalDate> {
 	}
 
 	@Override
-	public void serialize(LocalDate date, JsonGenerator generator, SerializationContext provider) throws JacksonException {
+	public void serialize(LocalDate date, JsonGenerator generator, SerializerProvider provider) throws IOException {
 		generator.writeString(date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()+"");
 	}
 }

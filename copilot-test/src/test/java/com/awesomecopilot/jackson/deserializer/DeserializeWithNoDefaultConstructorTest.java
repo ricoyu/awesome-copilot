@@ -1,9 +1,9 @@
 package com.awesomecopilot.jackson.deserializer;
 
-import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.Before;
+import org.junit.Test;
 
 /**
  * 测试序列化/反序列化没有默认构造函数的POJO
@@ -20,7 +20,7 @@ public class DeserializeWithNoDefaultConstructorTest {
 	
 	private OAuth2Authentication oAuth2Authentication;
 	
-	@BeforeEach
+	@Before
 	public void setup() {
 		oAuth2Authentication = new OAuth2Authentication("三少爷", 38);
 	}
@@ -39,7 +39,7 @@ public class DeserializeWithNoDefaultConstructorTest {
 	@Test
 	public void testSerializeWithMixin() {
 		ObjectMapper objectMapper = new ObjectMapper();
-		objectMapper = objectMapper.rebuild().addMixIn(OAuth2Authentication.class, OAuth2AuthenticationMinIn.class).build();
+		objectMapper.addMixIn(OAuth2Authentication.class, OAuth2AuthenticationMinIn.class);
 		String json = objectMapper.writeValueAsString(oAuth2Authentication);
 		System.out.println(json);
 		OAuth2Authentication auth = objectMapper.readValue(json, OAuth2Authentication.class);

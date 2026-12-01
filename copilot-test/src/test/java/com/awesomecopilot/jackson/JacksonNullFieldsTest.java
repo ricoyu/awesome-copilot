@@ -1,14 +1,14 @@
 package com.awesomecopilot.jackson;
 
-import static org.hamcrest.MatcherAssert.assertThat;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.Assert.assertThat;
 
 /**
  * <p>
@@ -40,7 +40,7 @@ public class JacksonNullFieldsTest {
 	@Test
 	public void testgivenNullsIgnoredGlobally_whenWritingObjectWithNullField_thenIgnored() {
 		ObjectMapper mapper = new ObjectMapper();
-		mapper = mapper.rebuild().changeDefaultPropertyInclusion(v -> v.withValueInclusion(JsonInclude.Include.NON_NULL)).build();
+		mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
 		MyDto myDto = new MyDto();
 		String s = mapper.writeValueAsString(myDto);
 		System.out.println(s);

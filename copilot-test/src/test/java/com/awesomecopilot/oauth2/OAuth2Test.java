@@ -2,7 +2,7 @@ package com.awesomecopilot.oauth2;
 
 import com.awesomecopilot.json.jsonpath.JsonPathUtils;
 import com.awesomecopilot.networking.utils.HttpUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class OAuth2Test {
 

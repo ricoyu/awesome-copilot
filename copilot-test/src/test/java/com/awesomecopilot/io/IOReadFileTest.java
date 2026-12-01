@@ -1,9 +1,8 @@
 package com.awesomecopilot.io;
 
-import static org.hamcrest.MatcherAssert.assertThat;
 import lombok.SneakyThrows;
 import org.apache.commons.io.FileUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -12,7 +11,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 
 import static org.hamcrest.Matchers.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.Assert.*;
 
 /**
  * In this tutorial, we'll explore different ways to read from a File in Java.

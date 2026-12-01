@@ -1,6 +1,6 @@
 package com.awesomecopilot.jdk9.java10;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -6,9 +6,9 @@ import org.apache.zookeeper.KeeperException;
 import org.apache.zookeeper.Watcher.Event.KeeperState;
 import org.apache.zookeeper.ZooKeeper;
 import org.apache.zookeeper.data.Stat;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,7 +23,7 @@ public class ZooKeeperTest {
 
 	ZooKeeper zookeeper;
 
-	@BeforeEach
+	@Before
 	public void setup() {
 		CountDownLatch countDownLatch = new CountDownLatch(1);
 		try {
@@ -45,7 +45,7 @@ public class ZooKeeperTest {
 		}
 	}
 	
-	@AfterEach
+	@After
 	public void tearDown() {
 		if (zookeeper != null) {
 			try {

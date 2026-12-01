@@ -1,11 +1,11 @@
 package com.awesomecopilot.jackson.deserializer;
 
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.deser.std.StdDeserializer;
-import tools.jackson.databind.node.IntNode;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+import com.fasterxml.jackson.databind.node.IntNode;
 import com.awesomecopilot.jackson.Item;
 import com.awesomecopilot.jackson.User;
 
@@ -23,8 +23,8 @@ public class ItemDeserializer extends StdDeserializer<Item> {
 
 	@Override
 	public Item deserialize(JsonParser jp, DeserializationContext ctxt)
-			throws JacksonException {
-		JsonNode node = jp.readValueAsTree();
+			throws IOException, JsonProcessingException {
+		JsonNode node = jp.getCodec().readTree(jp);
 		int id = (Integer) ((IntNode) node.get("id")).numberValue();
 		String itemName = node.get("itemName").asText();
 		int userId = (Integer) ((IntNode) node.get("createdBy")).numberValue();

@@ -4,7 +4,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.awesomecopilot.common.lang.utils.IOUtils;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.Objects;
 import java.util.Optional;

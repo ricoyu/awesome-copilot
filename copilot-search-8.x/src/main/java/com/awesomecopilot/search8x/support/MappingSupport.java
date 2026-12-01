@@ -6,12 +6,12 @@ import com.awesomecopilot.search8x.annotation.Field;
 import com.awesomecopilot.search8x.annotation.Index;
 import com.awesomecopilot.search8x.enums.Analyzer;
 import com.awesomecopilot.search8x.enums.FieldType;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.PropertyName;
-import tools.jackson.databind.introspect.AnnotatedMember;
-import tools.jackson.databind.BeanDescription;
-import tools.jackson.databind.introspect.AnnotatedMethod;
-import tools.jackson.databind.introspect.BeanPropertyDefinition;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyName;
+import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
+import com.fasterxml.jackson.databind.BeanDescription;
+import com.fasterxml.jackson.databind.introspect.AnnotatedMethod;
+import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 
 import java.time.LocalDateTime;
 import java.util.Date;
@@ -212,14 +212,7 @@ public final class MappingSupport {
 	private static Map<String, String> jacksonSerializedNames(Class entity) {
 		Map<String, String> names = new HashMap<>();
 		ObjectMapper mapper = JacksonUtils.objectMapper();
-		// Jackson 3 删除了 SerializationConfig.introspect(JavaType), 等价链路经 ClassIntrospector:
-		// forOperation 绑定配置, introspectForSerialization 需要类注解的 AnnotatedClass 作入参。
-		tools.jackson.databind.JavaType javaType = mapper.constructType(entity);
-		tools.jackson.databind.SerializationConfig serConfig = mapper.serializationConfig();
-		tools.jackson.databind.introspect.ClassIntrospector classIntrospector =
-				serConfig.classIntrospectorInstance().forOperation(serConfig);
-		BeanDescription description = classIntrospector.introspectForSerialization(
-				javaType, classIntrospector.introspectClassAnnotations(javaType));
+		BeanDescription description = mapper.getSerializationConfig().introspect(mapper.constructType(entity));
 		for (BeanPropertyDefinition property : description.findProperties()) {
 			PropertyName fullName = property.getFullName();
 			String serialized = (fullName != null && fullName.getSimpleName() != null)

@@ -1,6 +1,6 @@
 package com.awesomecopilot.hash;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

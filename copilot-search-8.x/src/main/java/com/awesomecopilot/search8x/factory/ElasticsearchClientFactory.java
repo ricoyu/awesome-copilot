@@ -5,8 +5,7 @@ import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import co.elastic.clients.transport.rest_client.RestClientTransport;
 import com.awesomecopilot.common.lang.resource.PropertyReader;
 import com.awesomecopilot.json.jackson.ObjectMapperFactory;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.awesomecopilot.search8x.exception.TransportClientInitException;
 import org.apache.http.HttpHost;
 import org.apache.http.auth.AuthScope;
@@ -149,7 +148,7 @@ public final class ElasticsearchClientFactory {
 			ObjectMapper mapper = ObjectMapperFactory.createOrFromBeanFactory();
 			RestClientTransport transport = new RestClientTransport(
 					sharedRestClient,
-					new co.elastic.clients.json.jackson.Jackson3JsonpMapper((JsonMapper) mapper)
+					new JacksonJsonpMapper(mapper)
 			);
 
 			// 8. 创建 ElasticsearchClient

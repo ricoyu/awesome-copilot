@@ -3,7 +3,7 @@ package com.awesomecopilot.cglib;
 import com.awesomecopilot.json.jackson.JacksonUtils;
 import net.sf.cglib.proxy.Enhancer;
 import net.sf.cglib.proxy.Mixin;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class CGLibTest {
 

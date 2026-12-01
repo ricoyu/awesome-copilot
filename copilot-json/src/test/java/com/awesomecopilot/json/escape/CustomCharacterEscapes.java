@@ -1,7 +1,7 @@
 package com.awesomecopilot.json.escape;
 
-import tools.jackson.core.SerializableString;
-import tools.jackson.core.io.CharacterEscapes;
+import com.fasterxml.jackson.core.SerializableString;
+import com.fasterxml.jackson.core.io.CharacterEscapes;
 
 /**
  * <p>

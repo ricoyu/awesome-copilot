@@ -24,6 +24,8 @@ public final class HttpUtils {
 
 	private static final Logger log = LoggerFactory.getLogger(HttpUtils.class);
 	
+	private static String EMPTY_STR = "";
+	private static String UTF_8 = "UTF-8";
 
 	private HttpUtils() {
 

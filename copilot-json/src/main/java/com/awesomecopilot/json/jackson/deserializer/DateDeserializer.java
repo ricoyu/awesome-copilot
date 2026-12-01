@@ -3,12 +3,11 @@ package com.awesomecopilot.json.jackson.deserializer;
 import com.awesomecopilot.common.lang.exception.DateParseException;
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.DatabindException;
-import tools.jackson.databind.ext.javatime.deser.JSR310DateTimeDeserializerBase;
-import tools.jackson.core.JacksonException;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.datatype.jsr310.deser.JSR310DateTimeDeserializerBase;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -83,7 +82,7 @@ public class DateDeserializer extends JSR310DateTimeDeserializerBase<Date> {
 	
 	
 	@Override
-	public Date deserialize(JsonParser parser, DeserializationContext context) throws JacksonException {
+	public Date deserialize(JsonParser parser, DeserializationContext context) throws IOException {
 		if (parser.hasToken(JsonToken.VALUE_STRING)) {
 			String dateStr = parser.getText().trim();
 			if (dateStr.length() == 0) {
@@ -97,7 +96,7 @@ public class DateDeserializer extends JSR310DateTimeDeserializerBase<Date> {
 					LocalDateTime ldt = LocalDateTime.parse(dateStr, _formatter);
 					return DateUtils.toDate(ldt);
 				} catch (DateTimeParseException e) {
-					throw DatabindException.from(parser,
+					throw JsonMappingException.from(parser,
 						"Failed to parse Date value '" + dateStr + "' with formatter '"
 								+ _formatter + "': " + e.getMessage(),
 						e);
@@ -106,10 +105,10 @@ public class DateDeserializer extends JSR310DateTimeDeserializerBase<Date> {
 			try {
 				Date result = DateUtils.parse(dateStr);
 				// M11修复: DateUtils.parse 对无法匹配任何格式的垃圾串(如 "whenever")仅 warn 后返回 null,
-				// 原代码静默返回 null, 与"畸形日期抛异常"两种结局不一致。现统一抛 DatabindException(IOE 子类),
+				// 原代码静默返回 null, 与"畸形日期抛异常"两种结局不一致。现统一抛 JsonMappingException(IOE 子类),
 				// 带原始输入值、字段名, Jackson catch(IOException) 可正常捕获并定位
 				if (result == null) {
-					throw DatabindException.from(parser,
+					throw JsonMappingException.from(parser,
 						"Failed to parse Date value '" + dateStr
 								+ "': not match any known date format");
 				}
@@ -117,8 +116,8 @@ public class DateDeserializer extends JSR310DateTimeDeserializerBase<Date> {
 			} catch (DateParseException e) {
 				// M11修复: 原抛 UnsupportedOperationException(非 IOE) 且不带 cause,
 				// Jackson catch(IOException) 接不住, 异常消息也不含输入值与字段名。
-				// 现改抛 DatabindException, 带原始 cause、输入值, 由 Jackson 统一处理并定位字段
-				throw DatabindException.from(parser,
+				// 现改抛 JsonMappingException, 带原始 cause、输入值, 由 Jackson 统一处理并定位字段
+				throw JsonMappingException.from(parser,
 					"Failed to parse Date value '" + dateStr + "': " + e.getMessage(),
 					e);
 			}

@@ -4,7 +4,7 @@ import com.awesomecopilot.common.lang.concurrent.CopilotExecutors;
 import com.awesomecopilot.common.lang.utils.DateUtils;
 import com.awesomecopilot.networking.utils.HttpUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.Date;
 import java.util.concurrent.CountDownLatch;

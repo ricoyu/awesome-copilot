@@ -1,12 +1,11 @@
 package com.awesomecopilot.json.jackson.serializer;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.databind.BeanProperty;
-import tools.jackson.databind.DatabindException;
-import tools.jackson.databind.ValueSerializer;
-import tools.jackson.databind.SerializationContext;
-import tools.jackson.core.JacksonException;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.BeanProperty;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -18,7 +17,7 @@ import java.time.format.DateTimeFormatter;
  * ① useTimestamp=true 输出数字而非字符串, 与 LocalDateTimeSerializer 保持一致;
  * ② 覆写 createContextual, 处理 @JsonFormat 时保留 useTimestamp.
  */
-public class LocalDateSerializer extends tools.jackson.databind.ext.javatime.ser.LocalDateSerializer {
+public class LocalDateSerializer extends com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer {
 	private static final long serialVersionUID = 1L;
 
 	private ZoneOffset zoneOffset = ZoneOffset.ofHours(+8);
@@ -55,7 +54,7 @@ public class LocalDateSerializer extends tools.jackson.databind.ext.javatime.ser
 	}
 
 	@Override
-	public void serialize(LocalDate date, JsonGenerator g, SerializationContext provider) throws JacksonException {
+	public void serialize(LocalDate date, JsonGenerator g, SerializerProvider provider) throws IOException {
 		if (useTimestamp) {
 			// M7-① 修复: 输出数字而非字符串, 与 LocalDateTimeSerializer 保持一致
 			// (前端按类型分支解析, 字符串/数字互斥必踩)
@@ -70,7 +69,7 @@ public class LocalDateSerializer extends tools.jackson.databind.ext.javatime.ser
 	 * 未覆写时: 字段带 @JsonFormat 走 jsr310 父类分支, 返回父类实例, useTimestamp 静默失效.
 	 */
 	@Override
-	public ValueSerializer<?> createContextual(SerializationContext prov, BeanProperty property) throws DatabindException {
+	public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException {
 		if (property != null) {
 			JsonFormat format = property.getAnnotation(JsonFormat.class);
 			if (format != null && format.pattern() != null && !format.pattern().isEmpty()) {

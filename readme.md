@@ -1,6 +1,6 @@
 # awesome-copilot
 
-Maven 多模块 Java 基础设施工具库集合（groupId `com.awesomecopilot`，JDK 25）。每个模块封装一类基础能力，对外提供 fluent 风格静态门面（`XxxUtils`）。各模块详细能力见其目录下 readme.md，本页只做索引。
+Maven 多模块 Java 基础设施工具库集合（groupId `com.awesomecopilot`，JDK 17）。每个模块封装一类基础能力，对外提供 fluent 风格静态门面（`XxxUtils`）。各模块详细能力见其目录下 readme.md，本页只做索引。
 
 # 模块一览
 

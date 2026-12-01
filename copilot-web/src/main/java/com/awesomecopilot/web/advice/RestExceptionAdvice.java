@@ -16,7 +16,7 @@ import com.awesomecopilot.validation.utils.ValidationUtils;
 import com.awesomecopilot.web.exception.LocalizedException;
 import com.awesomecopilot.web.utils.MessageHelper;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
+import org.springframework.lang.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
@@ -113,21 +113,25 @@ public class RestExceptionAdvice extends ResponseEntityExceptionHandler implemen
 		return super.handleTypeMismatch(ex, headers, status, request);
 	}
 	/**
-	 * 表单提交数据校验失败(非 @RequestBody 那条 @Valid 校验链路, 那条由 handleMethodArgumentNotValid 分发)。
-	 * 出参按全仓统一约定: HTTP 200 + Result(40002, 字段错误列表), 与主路径一致。
+	 * 表单提交数据校验失败(非 @RequestBody 那条 @Valid 校验链路, 那条由父类 handleMethodArgumentNotValid 分发).
+	 * 2025-03-21(e6bea5fd) 此方法被块注释停用, 评审修复轮把注释块整个删除——删除时未核功能是否还需要,
+	 * 属误删(用户指出表单校验出参依赖它). 现在恢复并按全仓统一约定出参: HTTP 200 + Result(40002, 字段错误列表),
+	 * 不再返回 200 空 headers 的旧形态.
 	 * <p>
-	 * 6.x 时代本方法是 @Override 父类 ResponseEntityExceptionHandler.handleBindException 钩子;
-	 * Spring 7.0.3 已删除该钩子(javap 核实: 父类方法表无 handleBindException, handleException 的
-	 * instanceof 分派列表也不含 BindException), 故迁移为独立的 @ExceptionHandler(BindException.class) 注册;
-	 * 父类不再认领 BindException, 不存在 Ambiguous @ExceptionHandler 启动冲突。
-	 * RestExceptionAdviceBindTest 直接调用本方法固定契约(200 + code=40002 + 字段错误透传)。
+	 * 关于 @SuppressWarnings("removal"): 父类钩子 6.0 起被标 forRemoval, IDEA 对"重写该类方法"报错.
+	 * 不改用"另起方法名 + @ExceptionHandler(BindException.class)"的写法——Spring 的
+	 * ExceptionHandlerMethodResolver 对同一异常类型注册两个无重写关系的 handler 会在启动时直接抛
+	 * Ambiguous @ExceptionHandler method mapped, 而父类 handleException 的映射列表里就有 BindException,
+	 * 合法覆盖它的唯一方式就是保持同签名重写. Spring 6.1.5 分派链仍调用此钩子
+	 * (handleException -> :204 -> handleBindException, 由 RestExceptionAdviceBindTest 堆栈证实).
+	 * 未来升级到真正删除该方法(7.x)时, RestExceptionAdviceBindTest 会变红提醒迁移, 不是无声失效.
 	 */
-	@ExceptionHandler(BindException.class)
-	@ResponseStatus(value = HttpStatus.OK)
+	@SuppressWarnings("removal")
+	@Override
 	@ResponseBody
-	protected ResponseEntity<Object> handleBindException(BindException ex, WebRequest request) {
+	protected ResponseEntity<Object> handleBindException(
+			BindException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 		log.info("表单校验失败: {}", ex.getMessage());
-		HttpHeaders headers = new HttpHeaders();
 		headers.add("Content-Type", "application/json");
 		ErrorMessage errorMessage = ValidationUtils.getErrorMessage(ex.getBindingResult());
 		//业务码与消息处理和 handleMethodArgumentNotValid(表单/@RequestBody 校验失败的主路径)完全一致:

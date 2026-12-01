@@ -3,7 +3,7 @@ package com.awesomecopilot.concurrent.queue;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.util.Comparator;
 import java.util.Iterator;

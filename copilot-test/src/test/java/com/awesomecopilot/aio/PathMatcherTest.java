@@ -6,7 +6,7 @@ import java.nio.file.PathMatcher;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * We commonly take advantage of pattern matching to filter out those entries of

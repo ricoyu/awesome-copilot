@@ -23,15 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *   - record: JDK 14 首次预览(JEP 359) → 二预览 JDK 15(JEP 384) → 定稿 JDK 16(JEP 395)。
  *     14 预览期允许 record 被继承(非 final), 从 15 的二预览起改为隐式 final。
  *   - sealed: JDK 17 定稿(JEP 409)之前经历了 JDK 14(JEP 360)/15/16 三轮预览;
- *     "对 sealed 层次做穷尽 switch"的写法依赖 switch 模式匹配, 那是 JDK 21 定稿(JEP 441)的事,
- *     在 JDK 14 当时只能写成"分支 + default 抛异常"。本文件按 JDK 25 语法直接编译运行,
- *     两种写法各留一个用例并注释清楚当年的真实形态。
+ *     "对 sealed 层次做穷尽 switch"的写法依赖 switch 模式匹配, 那是 JDK 21 定稿(JEP 441)的事;
+ *     JDK 17 上只能写成 instanceof 链, "分支 + default 抛异常"是当年的标准形态。
  *   - 有益的空指针提示(JEP 358): JDK 14 引入(JVM 参数 -XX:+ShowCodeDetailsInExceptionMessages
- *     开启), JDK 15 起默认开启, 25 上默认生效(实测)。前提: 字节码带 LocalVariableTable,
+ *     开启), JDK 15 起默认开启, 17 上默认生效。前提: 字节码带 LocalVariableTable,
  *     maven-compiler-plugin 的 debug 参数默认 true, 因此消息里能看到变量名;
  *     若编译不带 -g, 实测变量名会退化成 <local1> 这类槽位号 —— 断言只依赖两种模式下都不变的片段。
- *   - java.net.URL 的多 String 构造器在 JDK 20 被标废弃(实测注解 since="20", forRemoval=false),
- *     替代是 java.net.URI 与 URL.of(URI, base) —— JDK 14 时代还是新 URL(spec) 的地盘, 注释交代。
+ *   - java.net.URL 的多 String 构造器从 JDK 20 起才被标废弃; 本分支基于 JDK 17, 它尚未废弃,
+ *     场景 9 按 17 上的实际注解状态断言, 并演示解析功能不受影响。
  *
  * 一、是什么
  *   switch 表达式把"语句 switch"的 fallthrough 陷阱、破例 default、必须 break 三件套一并取消;
@@ -46,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *   场景 1: 订单状态机分档给审批级别(枚举 selector, 穷尽可不写 default);
  *   场景 2: 报文错误码归类(String selector);
  *   场景 3: 批量折扣按件数分档(int selector + 多标签 + yield 代码块);
- *   场景 4~5: sealed 层次(圆/矩形/三角)算面积 —— JDK 21 式穷尽写法与 JDK 14 式 default 分支形态并存;
+ *   场景 4~5: sealed 层次(圆/矩形/三角)算面积 —— JDK 17 可用的 instanceof 链形态;
  *   场景 6: record 最小形态 —— 14 预览当时的语法边界; 完整能力见 v16;
  *   场景 7: instanceof 模式 + 守卫条件做消息分发;
  *   场景 8: 有益 NPE 消息实测包含"哪个调用 + 哪个引用";
@@ -118,9 +117,9 @@ public class Java14SwitchRecordsInstanceOfDemoTest {
     }
 
     // ------------------------------------------------------------------------
-    // 场景 4~5: sealed + record + switch 的 ADT 雏形。
-    // sealed(JEP 360)在 14 只是预览, "按 sealed 成员穷尽匹配"要等 JDK 21 switch 模式定稿;
-    // 因此这里同时保留"JDK 14 当年写得出"的 default 抛异常形态, 两种风格对照。
+    // 场景 4~5: sealed + record 的 ADT 雏形。
+    // sealed(JEP 360)在 14 只是预览, 17 定稿; "按 sealed 成员穷尽匹配"要等
+    // JDK 21 的 switch 模式定稿, 17 上只能用 instanceof 链逐个分派。
     // ------------------------------------------------------------------------
 
     sealed interface Shape permits Circle, Rect, Triangle {}
@@ -133,36 +132,39 @@ public class Java14SwitchRecordsInstanceOfDemoTest {
     record Triangle(double base, double height) implements Shape {}
 
     @Test
-    @DisplayName("场景4: sealed 层次穷尽匹配(21 定稿写法) —— 三个分支覆盖全部 permits, 不写 default")
-    void sealedPatternSwitchIsExhaustiveWithoutDefault() {
+    @DisplayName("场景4: sealed 层次类型分派(17 instanceof 链形态) —— 三个分支覆盖全部 permits")
+    void sealedTypeDispatchCoversAllPermits() {
         assertEquals(Math.PI, area(new Circle(1.0)), 0.0);
         assertEquals(6.0, area(new Rect(2.0, 3.0)), 0.0);
         assertEquals(10.0, area(new Triangle(4.0, 5.0)), 0.0);
     }
 
     private static double area(Shape shape) {
-        // 注释: 在 JDK 14 上 case 里绑定类型是不可用的(模式匹配 switch 尚未存在),
-        // 只能 instanceof 链或 default throw。这里按 25 的定稿语法直接穷尽 sealed。
-        return switch (shape) {
-            case Circle c -> Math.PI * c.r() * c.r();
-            case Rect r -> r.w() * r.h();
-            case Triangle t -> t.base() * t.height() / 2;
-        };
+        // 注释: switch 模式匹配 21 才定稿, 17 的 case 里不能绑定类型,
+        // sealed 层次只能 instanceof 链逐个分派, 末尾兜一个运行期异常。
+        if (shape instanceof Circle c) {
+            return Math.PI * c.r() * c.r();
+        } else if (shape instanceof Rect r) {
+            return r.w() * r.h();
+        } else if (shape instanceof Triangle t) {
+            return t.base() * t.height() / 2;
+        }
+        throw new IllegalStateException("unreachable: sealed Shape 已被 permits 封闭");
     }
 
     @Test
-    @DisplayName("场景5: 混用分支 + default 分支 —— JDK 14 年代处理未知子类型的标准形态")
-    void mixedSwitchKeepsDefaultBranch() {
+    @DisplayName("场景5: 已知分支 + 兜底分支 —— 21 之前处理未知子类型的标准形态")
+    void describeKeepsFallbackBranch() {
         assertEquals("circle:2.0", describe(new Circle(2.0)));
-        // 只匹配了 Circle, Rect 落入 default: 类名字符串来自 JDK 25 实测
+        // 只匹配了 Circle, Rect 落入兜底分支: 类名字符串来自实测
         assertEquals("unknown:Rect", describe(new Rect(1.0, 1.0)));
     }
 
     private static String describe(Shape shape) {
-        return switch (shape) {
-            case Circle c -> "circle:" + c.r();
-            default -> "unknown:" + shape.getClass().getSimpleName();
-        };
+        if (shape instanceof Circle c) {
+            return "circle:" + c.r();
+        }
+        return "unknown:" + shape.getClass().getSimpleName();
     }
 
     // ------------------------------------------------------------------------
@@ -210,7 +212,7 @@ public class Java14SwitchRecordsInstanceOfDemoTest {
 
     // ------------------------------------------------------------------------
     // 场景 8: 有益的空指针提示(JEP 358, JDK 14 引入/15 起默认开启)。
-    // 消息期望值来自 JDK 25 + javac -g 实测(maven-compiler-plugin 默认 debug=true)。
+    // 消息期望值来自 javac -g 实测(maven-compiler-plugin 默认 debug=true), JEP 358 格式自 15 起稳定。
     // ------------------------------------------------------------------------
 
     @Test
@@ -254,21 +256,19 @@ public class Java14SwitchRecordsInstanceOfDemoTest {
     }
 
     // ------------------------------------------------------------------------
-    // 场景 9: java.net.URL 构造器废弃沿革。JDK 14 时代 URL(String) 仍是主流入口;
-    // JDK 20 起被标注废弃(注解属性实测 since="20", forRemoval=false), 推荐 URI 解析或 URL.of。
+    // 场景 9: java.net.URL 构造器废弃沿革。JDK 14 时代 URL(String) 是主流入口;
+    // 该构造器从 JDK 20 起才被标注 @Deprecated(since="20") —— 本分支基于 JDK 17,
+    // 用例断言 17 上构造器尚未带 Deprecated 注解, 解析功能正常。
     // 本用例只做离线解析, 不产生任何网络访问。
     // ------------------------------------------------------------------------
 
     @Test
-    @DisplayName("场景9: URL(String) 注解实测 —— 20 起废弃但功能不变")
-    void urlStringConstructorDeprecatedSinceTwenty() throws Exception {
+    @DisplayName("场景9: URL(String) 注解实测 —— JDK 17 上尚未废弃, 功能正常")
+    void urlStringConstructorNotDeprecatedOnSeventeen() throws Exception {
         Constructor<?> ctor = URL.class.getConstructor(String.class);
         Deprecated annotation = ctor.getAnnotation(Deprecated.class);
-        assertThat(annotation).isNotNull();
-        assertEquals("20", annotation.since());
-        assertThat(annotation.forRemoval()).isFalse();
+        assertThat(annotation).isNull(); // JDK 20 起才会带上 @Deprecated(since="20")
 
-        @SuppressWarnings("deprecation")
         URL url = new URL("https://example.com/a");
         assertEquals("example.com", url.getHost());
         assertEquals("/a", url.getPath());

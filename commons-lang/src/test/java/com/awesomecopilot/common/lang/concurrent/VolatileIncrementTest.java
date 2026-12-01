@@ -59,7 +59,8 @@ public class VolatileIncrementTest {
 		int lowest = upperBound;
 		int highest = 0;
 		
-		try (ExecutorService pool = Executors.newFixedThreadPool(THREADS)) {
+		ExecutorService pool = Executors.newFixedThreadPool(THREADS);
+		try {
 			for (int i = 0; i < WARMUP; i++) {
 				volatileCount = 0;
 				race(pool, THREADS, () -> volatileCount++, () -> volatileCount);
@@ -79,6 +80,8 @@ public class VolatileIncrementTest {
 					roundsWithLoss++;
 				}
 			}
+		} finally {
+			pool.shutdown();
 		}
 		
 		System.out.printf("volatile: %d/%d 轮出现丢更新, 实测区间=[%d, %d], 理论最大值=%d%n",
@@ -91,7 +94,8 @@ public class VolatileIncrementTest {
 	public void atomicIntegerIncrementIsExact() throws Exception {
 		int upperBound = THREADS * TIMES;
 		
-		try (ExecutorService pool = Executors.newFixedThreadPool(THREADS)) {
+		ExecutorService pool = Executors.newFixedThreadPool(THREADS);
+		try {
 			for (int round = 0; round < ROUNDS; round++) {
 				AtomicInteger atomicCount = new AtomicInteger();
 				int actual = race(pool, THREADS, atomicCount::incrementAndGet, atomicCount::get);
@@ -99,6 +103,8 @@ public class VolatileIncrementTest {
 				assertEquals(upperBound, actual,
 						"CAS 自增在轮次 " + round + " 上丢更新了?");
 			}
+		} finally {
+			pool.shutdown();
 		}
 	}
 	
@@ -106,10 +112,13 @@ public class VolatileIncrementTest {
 	public void singleThreadIncrementIsExact() throws Exception {
 		volatileCount = 0;
 		
-		try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+		ExecutorService pool = Executors.newSingleThreadExecutor();
+		try {
 			int actual = race(pool, 1, () -> volatileCount++, () -> volatileCount);
 			
 			assertEquals(TIMES, actual, "无竞争时 volatile 自增结果就应该等于自增次数");
+		} finally {
+			pool.shutdown();
 		}
 	}
 	

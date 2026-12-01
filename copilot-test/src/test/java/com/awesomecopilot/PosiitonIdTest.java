@@ -1,6 +1,6 @@
 package com.awesomecopilot;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 /**
  * <p>

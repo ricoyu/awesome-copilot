@@ -4,7 +4,7 @@ import com.awesomecopilot.common.lang.utils.IOUtils;
 import org.apache.velocity.VelocityContext;
 import org.apache.velocity.app.Velocity;
 import org.apache.velocity.runtime.RuntimeConstants;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.StringWriter;
 import java.util.Properties;

@@ -12,7 +12,7 @@
         <groupId>com.awesomecopilot</groupId>
         <artifactId>awesome-copilot</artifactId>
         <relativePath>../pom.xml</relativePath>
-        <version>25.0.1</version>
+        <version>17.0.12</version>
     </parent>
 
     <build>
@@ -68,7 +68,8 @@
             <artifactId>spring-webmvc</artifactId>
         </dependency>
 
-        <!-- 版本与 scope(provided)由父 pom dependencyManagement 管理, 与 Spring Framework 7 编译所依据的 Servlet 6.1 一致 -->
+        <!-- 版本与 scope(provided)由父 pom 管理(6.0.0, Boot 3.2.4 BOM), spring-test 6.1 的
+             MockHttpServletRequest 需要的 ServletConnection 即 Servlet 6.0 起提供 -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
@@ -92,6 +93,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-test</artifactId>
+            <scope>test</scope>
         </dependency>
         <!-- ValidationUtils 静态块需要 EL 实现(Hibernate Validator 取消息表达式工厂);
              生产环境由 servlet 容器(tomcat-embed-el)提供, 测试 classpath 需自行带上 -->

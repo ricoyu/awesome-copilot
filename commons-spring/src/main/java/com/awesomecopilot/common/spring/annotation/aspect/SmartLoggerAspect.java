@@ -1,11 +1,10 @@
 package com.awesomecopilot.common.spring.annotation.aspect;
 
-import tools.jackson.core.json.JsonReadFeature;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.MapperFeature;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
@@ -30,11 +29,14 @@ public class SmartLoggerAspect {
 
 	private static Logger log = LoggerFactory.getLogger(SmartLoggerAspect.class);
 
-	private final ObjectMapper objectMapper = JsonMapper.builder()
-		.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-		.enable(JsonReadFeature.ALLOW_SINGLE_QUOTES)
-		.enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
-		.build();
+	private ObjectMapper objectMapper = new ObjectMapper();
+
+	{
+		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		objectMapper.configure(JsonParser.Feature.ALLOW_SINGLE_QUOTES, true);
+		//对POJO字段排序
+		objectMapper.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true);
+	}
 	
 	@Pointcut("@annotation(com.awesomecopilot.common.spring.annotation.SmartLogger)")
 	public void pointcut() {
@@ -45,7 +47,7 @@ public class SmartLoggerAspect {
 		log.info("方法名: {}", joinPoint.getSignature().getName());
 		try {
 			log.info("参数: {}", objectMapper.writeValueAsString(joinPoint.getArgs()));
-		} catch (JacksonException e) {
+		} catch (JsonProcessingException e) {
 			log.info("打印参数报错", e);
 		}
 	}

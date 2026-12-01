@@ -1,6 +1,6 @@
 package com.awesomecopilot.java14;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 public class TestInstanceOf {
 
