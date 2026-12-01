@@ -89,7 +89,7 @@ public enum ErrorTypes implements ErrorType {
     FLOW_EXCEPTION("42901", "template.flow.control", "已被流控"),
     //Sentinel-Dashboard中这个叫熔断, 统一一下, 我这边也叫熔断, 不要用降级
     DEGRADE_EXCEPTION("42902", "template.flow.degrade", "已被熔断"),
-    HOT_PARAM_EXCEPTION("42903", "template.hot.param", "已被热点参数限流"),
+    HOT_PARAM_BLOCK_EXCEPTION("42903", "template.hot.param", "已被热点参数限流"),
     SYSTEM_BLOCK_EXCEPTION("42904", "template.system.control", "已被系统规则限流"),
     AUTHORITY_BLOCK_EXCEPTION("42905", "template.authority.control", "已被授权规则限流"),
     GATEWAY_FLOW_EXCEPTION("42907", "template.gateway.flow", "已被网关限流"),

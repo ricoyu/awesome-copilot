@@ -101,7 +101,7 @@ public class ErrorTypesTest {
 		expectedPrefix.put(ErrorTypes.TOO_MANY_REQUESTS, "429");
 		expectedPrefix.put(ErrorTypes.FLOW_EXCEPTION, "429");
 		expectedPrefix.put(ErrorTypes.DEGRADE_EXCEPTION, "429");
-		expectedPrefix.put(ErrorTypes.HOT_PARAM_EXCEPTION, "429");
+		expectedPrefix.put(ErrorTypes.HOT_PARAM_BLOCK_EXCEPTION, "429");
 		expectedPrefix.put(ErrorTypes.SYSTEM_BLOCK_EXCEPTION, "429");
 		expectedPrefix.put(ErrorTypes.AUTHORITY_BLOCK_EXCEPTION, "429");
 		expectedPrefix.put(ErrorTypes.GATEWAY_FLOW_EXCEPTION, "429");
